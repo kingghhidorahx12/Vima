@@ -20,6 +20,7 @@ import { matchingHttp } from './matching/http.ts';
 import type { MatchingServerTrace } from './matching/trace.ts';
 import type { createProductAuth } from './productAuth.ts';
 import { ProductAuthError } from './productAuth.ts';
+import { GoogleAccessError } from './googleIdentity.ts';
 
 export interface GatewayLog { requestId: string; endpoint: string; durationMs: number; upstreamStatus?: number; count: number; error?: GeospatialErrorCode }
 async function readBody(request: IncomingMessage, maximum: number): Promise<unknown> {
@@ -244,6 +245,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
       }
       category = 'no_result'; reply(404, { error: { code: category } });
     } catch (error) {
+      if (error instanceof GoogleAccessError) { reply(error.status, { error: { code: error.message } }); return; }
       if (error instanceof ProductAuthError) { reply(error.status, { error: { code: error.code } }); return; }
       if (error instanceof MatchingError) { reply(error.status, { error: { code: error.code } }); return; }
       if (error instanceof PricingError) {

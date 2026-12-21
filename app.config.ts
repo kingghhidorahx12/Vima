@@ -9,7 +9,7 @@ const config: ExpoConfig = {
   extra: {
     eas: { projectId: '30422aec-d22b-40f0-8008-c6a316633fd8' },
   },
-  version: '0.0.2',
+  version: variant === 'production' ? '0.0.3' : '0.0.2',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: 'https://u.expo.dev/30422aec-d22b-40f0-8008-c6a316633fd8' },
   scheme: `vima${suffix.replace('.', '-')}`,
@@ -20,6 +20,7 @@ const config: ExpoConfig = {
     icon: './assets/brand/vima_app_icon_final_1024.png',
   },
   android: {
+    ...(variant === 'production' ? { versionCode: 2 } : {}),
     package: `com.kingghhidorahx12.vima${suffix}`,
     icon: './assets/brand/vima_app_icon_final_1024.png',
     adaptiveIcon: {

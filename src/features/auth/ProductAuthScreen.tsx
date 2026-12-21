@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaText } from '../../design/primitives';
@@ -8,6 +8,7 @@ import { textStyle } from '../../design/typography';
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { motionTimings } from '../../motion/timing';
 import { productAuthClient, ProductAuthClientError } from '../../services/auth/productSession';
+import { chooseGoogleAccount, googleAccess } from '../../services/auth/googleAccess';
 import { AccessAction, AccessFrame, AccessNotice, RestorationSurface } from './AccessSurface';
 import { accessErrorMessage, countdown, mexicanPhoneDigits, otpDigits, otpResendSeconds, validMexicanPhone } from './accessModel';
 
@@ -46,11 +47,11 @@ export function ProductAuthScreen() {
     pending.current?.abort(); pending.current = null; setBusy(false); setLoading(false); setRestoreFailed(false);
     setChallenge(''); setRegistrationToken(''); setCode(''); setName(''); setError('');
   }, []);
-  const back = useCallback(() => { if (challenge || registrationToken || loading || restoreFailed) changePhone();
+  const back = useCallback(() => { if (challenge || registrationToken || loading || restoreFailed || pending.current) changePhone();
     else if (router.canGoBack()) router.back(); }, [challenge, registrationToken, loading, restoreFailed, changePhone, router]);
   useFocusEffect(useCallback(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!challenge && !registrationToken && !loading && !restoreFailed) return false;
+      if (!challenge && !registrationToken && !loading && !restoreFailed && !pending.current) return false;
       back(); return true;
     }); return () => listener.remove();
   }, [back, challenge, registrationToken, loading, restoreFailed]));
@@ -65,6 +66,12 @@ export function ProductAuthScreen() {
     finally { if (pending.current === controller) { pending.current = null; setBusy(false); } }
   };
   const remaining = countdown(expiresAt, now); const resendRemaining = countdown(resendAt, now);
+  const google = () => { void run(async signal => {
+    const result = await productAuthClient().signInWithGoogle(chooseGoogleAccount, signal);
+    if (!result || signal.aborted) return;
+    if (result.status === 'authenticated') router.replace('/passenger' as Href);
+    else setRegistrationToken(result.registrationToken);
+  }); };
   const sendCode = () => { if (!validMexicanPhone(phone) || challenge && resendRemaining) return;
     void run(async signal => {
       const value = await productAuthClient().startOtp(`+52${phone}`, signal);
@@ -86,21 +93,27 @@ export function ProductAuthScreen() {
     if (!signal.aborted) router.replace('/passenger' as Href);
   }); };
   if (loading || restoreFailed) return <RestorationSurface error={restoreFailed ? error : ''} onRetry={() => { void restore(); }} onBack={changePhone} />;
-  const step = registrationToken ? 'name' : challenge ? 'otp' : 'phone';
-  const title = step === 'phone' ? 'Entra a Vima' : step === 'otp' ? 'Verifica tu número' : 'Completa tu perfil';
-  return <AccessFrame onBack={step !== 'phone' || router.canGoBack() ? back : undefined}>
+  const step = registrationToken ? 'name' : googleAccess ? 'google' : challenge ? 'otp' : 'phone';
+  const title = step === 'google' || step === 'phone' ? 'Entra a Vima' : step === 'otp' ? 'Verifica tu número' : 'Completa tu perfil';
+  return <AccessFrame onBack={step === 'name' || step === 'otp' || router.canGoBack() ? back : undefined}>
     <ElementEntrance key={step} timing={motionTimings.state} style={styles.content}>
       {notice === 'local_logout' ? <AccessNotice>Sesión cerrada en este dispositivo. No pudimos confirmar el cierre en el servidor.</AccessNotice> : null}
-      {notice === 'session_expired' ? <AccessNotice>Tu sesión venció o fue revocada. Verifica tu número para volver a entrar.</AccessNotice> : null}
+      {notice === 'session_expired' ? <AccessNotice>Tu sesión venció. Inicia sesión de nuevo para continuar.</AccessNotice> : null}
       {notice === 'session_storage' ? <AccessNotice>No pudimos completar la operación de sesión. Reintenta el acceso seguro antes de continuar.</AccessNotice> : null}
-      {step === 'name' ? <View accessibilityLabel="Teléfono verificado" style={[styles.progress, { backgroundColor: theme.roles.border }]}>
+      {step === 'name' ? <View accessibilityLabel={googleAccess ? 'Cuenta de Google verificada' : 'Teléfono verificado'} style={[styles.progress, { backgroundColor: theme.roles.border }]}>
         <View style={[styles.progressComplete, { backgroundColor: theme.roles.positiveStrong }]} /></View> : null}
       <View style={styles.heading}><VimaText variant="h2" style={styles.center}>{title}</VimaText>
         <VimaText variant="bodyRegular" style={[styles.center, { color: theme.roles.textSecondary }]}>
-          {step === 'phone' ? 'Ingresa tu número de teléfono para continuar.' : step === 'otp' ? `Te enviamos un código de 6 dígitos a +52 ${phone}.`
+          {step === 'google' ? 'Elige tu cuenta de Google para entrar o registrarte.' :
+            step === 'phone' ? 'Ingresa tu número de teléfono para continuar.' : step === 'otp' ? `Te enviamos un código de 6 dígitos a +52 ${phone}.`
             : 'Cuéntanos cómo te llamas para preparar tu cuenta de pasajero.'}
         </VimaText></View>
-      {step === 'phone' ? <>
+      {step === 'google' ? <AccessAction label="Continuar con Google" disabled={busy} onPress={google}
+        style={[styles.google, { backgroundColor: theme.roles.elevatedSurface, borderColor: theme.roles.controlMuted }]}>
+        {busy ? <ActivityIndicator color={theme.roles.positiveStrong} /> :
+          <Image source={require('../../../assets/brand/google-sign-in.png')} style={styles.googleIcon} accessible={false} />}
+        <VimaText variant="bodyMedium">{busy ? 'Verificando tu cuenta…' : 'Continuar con Google'}</VimaText>
+      </AccessAction> : step === 'phone' ? <>
         <View style={[styles.phoneField, { backgroundColor: theme.roles.elevatedSurface, borderColor: theme.roles.border }]}>
           <VimaText variant="bodyMedium">🇲🇽  +52</VimaText><View style={[styles.separator, { backgroundColor: theme.roles.border }]} />
           <TextInput accessibilityLabel="Teléfono mexicano" value={phone} onChangeText={value => setPhone(mexicanPhoneDigits(value))}
@@ -141,7 +154,10 @@ export function ProductAuthScreen() {
     </ElementEntrance>
   </AccessFrame>;
 }
-const styles = StyleSheet.create({ content: { flexGrow: 1, justifyContent: 'flex-start', gap: 16, paddingTop: 8, paddingBottom: 24 },
+const styles = StyleSheet.create({
+  google: { minHeight: 54, borderRadius: 27, borderWidth: 1, paddingHorizontal: 16, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
+  googleIcon: { width: 36, height: 36 },
+  content: { flexGrow: 1, justifyContent: 'flex-start', gap: 16, paddingTop: 8, paddingBottom: 24 },
   heading: { gap: 8, marginBottom: 8 }, center: { textAlign: 'center' },
   phoneField: { minHeight: 56, borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   separator: { height: 24, width: 1 }, phoneInput: { ...textStyle({ variant: 'body', weight: 400 }), flex: 1, minHeight: 56, paddingVertical: 0 },

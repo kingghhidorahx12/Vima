@@ -214,8 +214,33 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
     if (generation !== identityGeneration) throw new Error('auth_cancelled');
     return result;
   } };
+  type LoginResult = { status: string; session?: unknown; registrationToken?: string };
+  async function completeLogin(value: LoginResult, generation: number, signal?: AbortSignal) {
+    if (signal?.aborted || generation !== identityGeneration) throw new Error('auth_cancelled');
+    if (value.status === 'authenticated' && value.session) return { status: 'authenticated' as const, session: await accept(value.session, signal, generation, true) };
+    if (value.status === 'registration_required' && typeof value.registrationToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value.registrationToken))
+      return { status: 'registration_required' as const, registrationToken: value.registrationToken };
+    throw new ProductAuthClientError(502, 'invalid_auth_response');
+  }
   return {
     api,
+    async signInWithGoogle(choose: (clientId: string, nonce: string) => Promise<string | null>, signal?: AbortSignal) {
+      const generation = identityGeneration;
+      await requireStorage();
+      const check = () => {
+        if (signal?.aborted || generation !== identityGeneration || snapshot.status === 'closing') throw new Error('auth_cancelled');
+      };
+      check();
+      const challenge = await publicRequest<{ clientId: string; nonce: string }>('/v1/auth/google/start', 'POST', {}, signal);
+      check();
+      if (!object(challenge) || typeof challenge.clientId !== 'string' || !/^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(challenge.clientId) ||
+          typeof challenge.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(challenge.nonce)) throw new ProductAuthClientError(502, 'invalid_auth_response');
+      const idToken = await choose(challenge.clientId, challenge.nonce);
+      check();
+      if (!idToken) return null;
+      const value = await publicRequest<LoginResult>('/v1/auth/google/verify', 'POST', { nonce: challenge.nonce, idToken }, signal);
+      return completeLogin(value, generation, signal);
+    },
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     async mediaHeaders(uri: string, signal?: AbortSignal) {
@@ -237,12 +262,8 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
       const generation = identityGeneration;
       await requireStorage();
       if (snapshot.status === 'closing') throw new Error('auth_cancelled');
-      const value = await publicRequest<{ status: string; session?: unknown; registrationToken?: string }>('/v1/auth/otp/verify', 'POST', { challengeId, code }, signal);
-      if (generation !== identityGeneration) throw new Error('auth_cancelled');
-      if (value.status === 'authenticated' && value.session) return { status: 'authenticated' as const, session: await accept(value.session, signal, generation, true) };
-      if (value.status === 'registration_required' && typeof value.registrationToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value.registrationToken))
-        return { status: 'registration_required' as const, registrationToken: value.registrationToken };
-      throw new ProductAuthClientError(502, 'invalid_auth_response');
+      const value = await publicRequest<LoginResult>('/v1/auth/otp/verify', 'POST', { challengeId, code }, signal);
+      return completeLogin(value, generation, signal);
     },
     async register(registrationToken: string, name: string, signal?: AbortSignal) {
       const generation = identityGeneration;

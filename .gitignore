@@ -2,6 +2,9 @@ node_modules/
 .expo/
 dist/
 android/
+!modules/vima-google/android/
+modules/vima-google/android/build/
+modules/vima-google/android/.gradle/
 ios/
 .env
 .env.*

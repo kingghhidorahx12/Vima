@@ -6,16 +6,19 @@ import { loadPricingConfig } from './pricing/config.ts';
 import { loadPlaceMediaCatalog } from './placeMedia.ts';
 import { loadAuthConfig } from './matching/auth.ts';
 import { createProductAuth, createTwilioVerifyProvider } from './productAuth.ts';
+import { googleFromEnv } from './googleIdentity.ts';
 
 const config = gatewayConfig();
 const key = process.env.TOMTOM_API_KEY;
 const pricing = await loadPricingConfig(process.env.VIMA_PRICING_CONFIG_PATH);
-if (process.env.VIMA_PRODUCT_AUTH_PROVIDER && process.env.VIMA_PRODUCT_AUTH_PROVIDER !== 'twilio') throw new Error('invalid_product_auth_provider');
-const productAuthEnabled = !config.qa && process.env.VIMA_PRODUCT_AUTH_PROVIDER === 'twilio';
+const provider = process.env.VIMA_PRODUCT_AUTH_PROVIDER;
+if (provider && provider !== 'twilio' && provider !== 'google') throw new Error('invalid_product_auth_provider');
+const productAuthEnabled = !config.qa && !!provider;
 const productAuth = productAuthEnabled
   ? createProductAuth({ runtimeDir: config.runtimeDir ?? '.runtime', secret: process.env.VIMA_PRODUCT_AUTH_SECRET ?? '',
-    provider: createTwilioVerifyProvider({ accountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
-      serviceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? '', authToken: process.env.TWILIO_AUTH_TOKEN ?? '' }) })
+    ...(provider === 'google' ? { google: googleFromEnv(process.env) } :
+      { provider: createTwilioVerifyProvider({ accountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
+        serviceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? '', authToken: process.env.TWILIO_AUTH_TOKEN ?? '' }) }) })
   : undefined;
 const server = createGateway(config, createTomTomAdapter(key, config), {
   pricing,

@@ -76,7 +76,7 @@ export function ProductAccountScreen() {
       </View></View></AccessCard>
     {confirmLogout ? <AccessCard>
       <VimaText variant="bodyMedium">¿Cerrar sesión en este dispositivo?</VimaText>
-      <VimaText variant="bodySmall">Podrás volver a entrar con un código SMS.</VimaText>
+      <VimaText variant="bodySmall">Podrás volver a entrar con la misma cuenta.</VimaText>
       <VimaButton danger label="Confirmar cierre de sesión" loading={busy} onPress={() => { void logout(); }} />
       <VimaButton secondary label="Conservar sesión" disabled={busy} onPress={() => setConfirmLogout(false)} />
     </AccessCard> : <VimaButton secondary danger label="Cerrar sesión" onPress={() => setConfirmLogout(true)} />}

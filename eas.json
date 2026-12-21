@@ -32,7 +32,8 @@
       "android": { "buildType": "apk" },
       "env": {
         "EXPO_PUBLIC_VIMA_VARIANT": "production",
-        "EXPO_PUBLIC_VIMA_AUTH_MODE": "product"
+        "EXPO_PUBLIC_VIMA_AUTH_MODE": "product",
+        "EXPO_PUBLIC_VIMA_API_BASE_URL": "https://vima-gateway-product-production.up.railway.app"
       }
     },
     "production": {

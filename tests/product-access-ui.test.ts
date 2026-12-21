@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { createMapHarness } = require('./support/map-renderer.cjs');
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 const account = { accountId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', displayName: 'María López', capabilities: ['passenger'] };
-function harness(auth: Record<string, unknown>, dark = false) {
+function harness(auth: Record<string, unknown>, dark = false, googleAccess = false) {
   const calls: unknown[][] = []; let back: (() => boolean) | undefined;
   const router = { replace: (route: unknown) => calls.push(['replace', route]), back: () => calls.push(['back']),
     canGoBack: () => true, dismissAll: () => calls.push(['dismiss']) };
@@ -20,6 +20,7 @@ function harness(auth: Record<string, unknown>, dark = false) {
     Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
     BackHandler: { addEventListener: (_event: string, callback: () => boolean) => { back = callback; return { remove() {} }; } } };
   const h = createMapHarness({ reduced: true, fileOverrides: {
+    'src/services/auth/googleAccess.ts': { googleAccess, chooseGoogleAccount: async () => 'fake' },
     'src/services/auth/productSession.ts': { productAuthClient: () => auth, ProductAuthClientError },
     'src/design/themes/index.tsx': { useVimaTheme: () => theme,
       useVimaThemeControl: () => ({ name: dark ? 'dark' : 'light', toggleTheme: () => calls.push(['theme']) }) },
@@ -201,6 +202,34 @@ test('About Vima is a discrete final Profile section in both themes, without rep
       assert.equal(about.findAllByType('Pressable' as never).length, 0);
       assert.ok(button(tree, 'Cambiar apariencia'));
       assert.equal(h.calls.length, 0); // Metadata reading has no session/update/navigation side effect.
+    } finally { await h.act(async () => tree.unmount()); }
+  }
+});
+
+test('Android product offers only Google, ignores repeat taps, and routes existing and new accounts', async () => {
+  for (const dark of [false, true]) {
+    let attempts = 0;
+    const h = harness({ current: async () => null,
+      signInWithGoogle: async () => {
+        attempts++;
+        if (attempts === 1) return null;
+        return dark ? { status: 'registration_required', registrationToken: 'grant' } : { status: 'authenticated', session: account };
+      },
+      register: async (grant: string, name: string) => { assert.equal(grant, 'grant'); assert.equal(name, 'María López'); },
+    }, dark, true);
+    const tree: ReactTestRenderer = await h.renderAuth();
+    try {
+      assert.equal(tree.root.findAllByProps({ accessibilityLabel: 'Teléfono mexicano' }).length, 0);
+      assert.equal(tree.root.findAllByProps({ testID: 'product-otp-field' }).length, 0);
+      await h.act(async () => { const press = button(tree, 'Continuar con Google').props.onPress; press(); press(); });
+      assert.equal(attempts, 1);
+      assert.equal(h.calls.length, 0);
+      await h.act(async () => button(tree, 'Continuar con Google').props.onPress());
+      if (dark) {
+        await h.act(async () => input(tree, 'Nombre completo').props.onChangeText('María López'));
+        await h.act(async () => button(tree, 'Continuar').props.onPress());
+      }
+      assert.deepEqual(h.calls.at(-1), ['replace', '/passenger']);
     } finally { await h.act(async () => tree.unmount()); }
   }
 });
