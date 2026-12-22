@@ -14,7 +14,7 @@ export interface AuthoritativeRideQuote extends RoutePreview {
   distanceMeters: number; durationSeconds: number; durationSource: 'traffic' | 'static';
   price: PriceBreakdown;
 }
-export type QuoteResponse = { status: 'priced'; quote: AuthoritativeRideQuote } |
+export type QuoteResponse = { status: 'priced'; quote: AuthoritativeRideQuote; alternatives?: readonly AuthoritativeRideQuote[] } |
   { status: 'unpriced'; reason: 'pricing_not_configured' | 'pricing_unavailable'; routePreview: RoutePreview };
 export interface QuoteRequest extends QuoteDraft { operationId: string }
 /** Future request boundary; no request endpoint is enabled by pricing. */

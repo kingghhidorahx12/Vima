@@ -80,3 +80,11 @@ export function RouteLayer({ id, data, appearance, state, activeTone, reveal = t
           'line-color': visualTokens.colors.accentBlueSoft }} />
     </AnimatedSource> : null}</>;
 }
+
+/** Comparison paths stay static below the selected route. */
+export function AlternateRouteLayer({ id, data, width }: { id: string; data: RouteFeature; width: number }) {
+  return <GeoJSONSource id={id + '-source'} data={JSON.stringify(data)}>
+    <Layer id={id} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+      paint={{ 'line-width': Math.max(2, width - 1), 'line-color': routeColor('active', 'accentBlue'), 'line-opacity': 0.48 }} />
+  </GeoJSONSource>;
+}

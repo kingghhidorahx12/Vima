@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { createTomTomAdapter } from '../gateway/tomtom.ts';
+import { createGateway } from '../gateway/server.ts';
+import { gatewayConfig } from '../gateway/config.ts';
+import { createAuthConfig } from '../gateway/matching/auth.ts';
+import { createQuoteService } from '../gateway/pricing/service.ts';
+import { createApiClient, ApiError } from '../src/services/api/client.ts';
+import { createGeospatialClient } from '../src/services/geospatial/client.ts';
+import { createPassengerLiveGateway } from '../src/services/geospatial/passengerGateway.ts';
+import { createMatchingClient } from '../src/services/matching/client.ts';
+import { decodeQuoteResponse } from '../src/services/pricing/normalize.ts';
+import { syntheticDraft, syntheticPricing, syntheticRoute } from './support/pricing-fixture.ts';
+
+const draft = { ...syntheticDraft, operationId: 'route-options-example-1' };
+const profile = { status: 'ready' as const, config: syntheticPricing() };
+const primaryPath = [[0.2, 0.2], [0.4, 0.5], [0.8, 0.8]];
+const alternatePath = [[0.2, 0.2], [0.6, 0.3], [0.8, 0.8]];
+const providerRoute = (coordinates: number[][], lengthInMeters: number, travelDurationInSeconds: number, trafficDelayDurationInSeconds: number, sections: unknown) => ({
+  summary: { lengthInMeters, travelDurationInSeconds, trafficDelayDurationInSeconds },
+  legs: [{ path: { type: 'LineString', coordinates } }], sections,
+});
+const primary = providerRoute(primaryPath, 18_000, 1100, 240, { traffic: [
+  { iconCategory: 'jam' }, { iconCategory: 'roadWorks', eventId: 'synthetic-1' }, { iconCategory: 'roadWorks' },
+] });
+const alternate = providerRoute(alternatePath, 11_000, 1150, 70, { traffic: [{ iconCategory: 'accident' }, { iconCategory: 'laneClosed' }], toll: [{}] });
+const signal = () => ({ signal: new AbortController().signal });
+
+test('Orbis groups real alternatives in one live route request and omits duplicate paths', async () => {
+  const calls: unknown[] = [];
+  const adapter = createTomTomAdapter('test-key', gatewayConfig({}), async (_url, init) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return Response.json({ routes: [primary, alternate, primary] });
+  });
+  const points = { origin: draft.origin.coordinate, destination: draft.destination.coordinate, stops: [] };
+  const options = await adapter.routeOptions(points, signal());
+  assert.equal(calls.length, 1);
+  assert.equal((calls[0] as { maxPathAlternativeRoutes: number }).maxPathAlternativeRoutes, 2);
+  assert.equal((calls[0] as { traffic: string }).traffic, 'live');
+  assert.equal(options.length, 2);
+  assert.deepEqual(options[0]?.conditions, { tollRoad: false, notices: ['traffic', 'works'] });
+  assert.deepEqual(options[1]?.conditions, { tollRoad: true, notices: ['accident', 'laneClosed'] });
+  assert.equal(options[1]?.trafficDurationSeconds, 1150);
+  assert.equal(options[1]?.durationSeconds, 1080);
+  assert.equal((await adapter.route(points, signal())).conditions, undefined);
+  assert.equal((calls[1] as { maxPathAlternativeRoutes: number }).maxPathAlternativeRoutes, 0);
+});
+
+test('a provider rejecting alternatives falls back to one route without retrying quota failures', async () => {
+  const points = { origin: draft.origin.coordinate, destination: draft.destination.coordinate, stops: [] };
+  for (const status of [400, 429]) {
+    const calls: number[] = [];
+    const adapter = createTomTomAdapter('test-key', gatewayConfig({}), async (_url, init) => {
+      const { maxPathAlternativeRoutes } = JSON.parse(String(init?.body));
+      calls.push(maxPathAlternativeRoutes);
+      return maxPathAlternativeRoutes ? new Response(null, { status }) : Response.json({ routes: [primary] });
+    });
+    if (status === 429) {
+      await assert.rejects(adapter.routeOptions(points, signal()), { code: 'network_recoverable' });
+      assert.deepEqual(calls, [2]);
+    } else {
+      const routes = await adapter.routeOptions(points, signal());
+      assert.equal(routes.length, 1);
+      assert.deepEqual(routes[0]?.geometry.geometry.coordinates, primaryPath);
+      assert.deepEqual(calls, [2, 0]);
+    }
+  }
+});
+
+test('option quotes expire together, stay idempotent and reject cross-draft options on decode', async () => {
+  let now = 1_800_000_000_000, calls = 0;
+  const adapter = createTomTomAdapter('test-key', gatewayConfig({}), async () => {
+    calls++;
+    return Response.json({ routes: [primary, alternate] });
+  });
+  const quotes = createQuoteService(adapter, gatewayConfig({}), profile, () => now);
+  const [first, retry] = await Promise.all([quotes.quote(draft, signal(), 'rider', true), quotes.quote(draft, signal(), 'rider', true)]);
+  assert.equal(calls, 1);
+  assert.deepEqual(first, retry);
+  assert.equal(first.status, 'priced');
+  const other = first.alternatives![0]!;
+  assert.notEqual(first.quote.id, other.id);
+  assert.notEqual(first.quote.price.totalMinor, other.price.totalMinor);
+  assert.deepEqual(quotes.store.lookupOwned(other.id, 'rider'), { status: 'priced', quote: other });
+  assert.equal(quotes.store.lookupOwned(other.id, 'other'), undefined);
+  assert.deepEqual(decodeQuoteResponse(first), first);
+  assert.throws(() => decodeQuoteResponse({ ...first, alternatives: [{ ...other, id: first.quote.id }] }));
+  assert.throws(() => decodeQuoteResponse({ ...first, alternatives: [{ ...other, destination: { ...draft.destination, coordinate: [0.7, 0.9] } }] }));
+  now = first.quote.expiresAt;
+  assert.equal(quotes.store.lookup(first.quote.id), undefined);
+  assert.equal(quotes.store.lookup(other.id), undefined);
+});
+
+test('Passenger submits the chosen option ID and the active trip returns that exact route and price', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'vima-route-options-test-'));
+  const rider = 'f'.repeat(40), stranger = 'e'.repeat(40);
+  const cfg = { ...gatewayConfig({}), runtimeDir: directory };
+  const adapter = createTomTomAdapter('test-key', cfg, async () => Response.json({ routes: [primary, alternate] }));
+  const server = createGateway(cfg, adapter, { configured: true, pricing: profile, auth: createAuthConfig({ accounts: [
+    { accountId: 'route-owner', role: 'passenger', token: rider }, { accountId: 'another-account', role: 'passenger', token: stranger },
+  ] }) });
+  t.after(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); await rm(directory, { recursive: true, force: true }); });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  const transport = (token: string | null) => createApiClient('https://gateway.test', async () => token, {
+    fetcher: (url, init) => {
+      const { pathname, search } = new URL(String(url));
+      return fetch(base + pathname + search, init);
+    },
+  });
+  const anonymous = await fetch(base + '/v1/passenger/quote-options', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
+  assert.equal(anonymous.status, 401);
+  const api = transport(rider);
+  const client = createGeospatialClient(api, 4000);
+  const matching = createMatchingClient(api);
+  const mobile = createPassengerLiveGateway(client, async () => null, undefined, undefined, undefined,
+    { matching, accountId: 'route-owner', available: true, compareRoutes: true });
+  const options = await mobile.quote(syntheticDraft, undefined, draft.operationId);
+  const chosen = options.alternatives?.[0];
+  assert.ok(chosen?.pricing?.status === 'priced');
+  const chosenQuote = chosen.pricing.quote;
+  const notOwner = createMatchingClient(transport(stranger));
+  await assert.rejects(notOwner.request(chosen.id, 'example-request-by-non-owner'));
+  const trip = await mobile.request(chosen, 'example-chosen-route-request');
+  assert.equal(trip.quote.id, chosenQuote.id);
+  assert.deepEqual(trip.quote.route, chosenQuote.route.geometry);
+  assert.equal(trip.quote.price?.amount ?? (trip.quote.pricing?.status === 'priced' ? trip.quote.pricing.quote.price.totalMinor / 100 : undefined),
+    chosenQuote.price.totalMinor / 100);
+  const restored = await mobile.activeRequest?.();
+  assert.equal(restored?.quote.id, chosenQuote.id);
+  assert.deepEqual(restored?.quote.route, chosenQuote.route.geometry);
+  const legacy = await client.quote({ ...draft, operationId: 'route-legacy-single-1' });
+  assert.ok(legacy.status === 'priced' && legacy.alternatives === undefined);
+});
+
+test('a client on a previous Gateway falls back only when the route-options endpoint is absent', async () => {
+  const path: string[] = [];
+  const client = createGeospatialClient({ request: async req => {
+    path.push(req.path);
+    if (req.path.endsWith('/quote-options')) throw new ApiError(404, 'no_result');
+    return req.decode({ status: 'unpriced', reason: 'pricing_not_configured',
+      routePreview: { ...draft, route: syntheticRoute, id: 'single', createdAt: 1, expiresAt: 1000 } });
+  } }, 1000);
+  const v = await client.quote(draft, undefined, true);
+  assert.equal(v.status, 'unpriced');
+  assert.deepEqual(path, ['/v1/passenger/quote-options', '/v1/passenger/quotes']);
+});

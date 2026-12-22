@@ -39,11 +39,15 @@ export function createGeospatialClient(api: ApiClient, timeoutMs: number) {
     } finally { clearTimeout(timer); input.signal?.removeEventListener('abort', abort); }
   }
   return {
-    quote(input: QuoteRequest, signal?: AbortSignal) {
+    quote(input: QuoteRequest, signal?: AbortSignal, compareRoutes = false) {
       const place = ({ id, name, address, coordinate }: QuoteRequest['origin']) => ({ id, name, address, coordinate });
-      return request({ path: '/v1/passenger/quotes', method: 'POST', body: { operationId: input.operationId,
-        origin: place(input.origin), destination: place(input.destination), stops: input.stops.map(place) },
-        decode: decodeQuoteResponse, signal }, 'route_unavailable');
+      const body = { operationId: input.operationId, origin: place(input.origin), destination: place(input.destination), stops: input.stops.map(place) };
+      const send = (path: string) => request({ path, method: 'POST', body, decode: decodeQuoteResponse, signal }, 'route_unavailable');
+      if (!compareRoutes) return send('/v1/passenger/quotes');
+      return send('/v1/passenger/quote-options').catch(error => {
+        if (!(error instanceof GeospatialError) || error.code !== 'no_result') throw error;
+        return send('/v1/passenger/quotes');
+      });
     },
     async startPlacesSession(signal?: AbortSignal): Promise<PlacesSession> {
       const sessionId = await request({ path: '/v1/geospatial/places/sessions', method: 'POST',

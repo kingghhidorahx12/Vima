@@ -59,6 +59,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const [followUpResults, setFollowUpResults] = useState<{ query: string; results: readonly PlaceSuggestion[] }>();
   const quoteOperation = useRef<{ draft: string; id: string } | undefined>(undefined);
   const [quoteExpired, setQuoteExpired] = useState(false);
+  const [routeSelection, setRouteSelection] = useState<{ groupId: string; quoteId: string }>();
   const requestId = useRef<string | null>(null);
   const cancelCommand = useRef<{ fingerprint: string; id: string } | undefined>(undefined);
   const contributionRequest = useRef<{ fingerprint: string; id: string } | undefined>(undefined);
@@ -156,8 +157,19 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const commandPending = commandCurrent && command.isPending;
   const pending = requestPending || commandPending || resolving;
   const phase = useMatchingProjection(trip.data, passengerPhase(trip.data, editing, confirming, requestPending), gateway.source === 'server');
+  const quoteGroupId = quote.data?.id;
+  const routeChoices = quote.data ? [quote.data, ...(quote.data.alternatives ?? [])] : [];
+  const selectedQuote = routeSelection && routeSelection.groupId === quoteGroupId
+    ? routeChoices.find(option => option.id === routeSelection.quoteId) ?? quote.data : quote.data;
+  const canChooseRoute = phase === 'confirm' && !pending && !ambiguousRequest && !quote.isFetching && !!quoteGroupId;
+  const chooseRoute = (quoteId: string) => {
+    if (!canChooseRoute || locked.current || !quoteGroupId) return;
+    if (quoteId === selectedQuote?.id || !routeChoices.some(option => option.id === quoteId)) return;
+    requestId.current = null;
+    setRouteSelection({ groupId: quoteGroupId, quoteId });
+  };
   const activeQuote = ambiguousRequest || requestPending ? request.variables?.snapshot :
-    phase === 'home' || phase === 'confirm' || phase === 'requesting' ? quote.data : trip.data?.quote;
+    phase === 'home' || phase === 'confirm' || phase === 'requesting' ? selectedQuote : trip.data?.quote;
 
   const applyPlace = (value: Place, target: 'origin' | 'destination') => {
     if (pending || ambiguousRequest || isMatching(phase) || phase === 'assigned') return;
@@ -262,12 +274,12 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     finally { if (selection.current === controller) { selection.current = undefined; setResolving(false); } }
   };
   const submit = async () => {
-    if (!activeReady || locked.current || phase !== 'confirm' || (ambiguousRequest ? connection !== 'online' || pending : !canRequest(quote.data, connection, pending, gateway))) return;
+    if (!activeReady || locked.current || phase !== 'confirm' || (ambiguousRequest ? connection !== 'online' || pending : !canRequest(selectedQuote, connection, pending, gateway))) return;
     locked.current = true;
     requestId.current ??= operationId(); // Keep on ambiguous failure/retry.
     const fence = identity.capture();
     try {
-      const confirmed = await request.mutateAsync({ snapshot: ambiguousRequest ? request.variables!.snapshot : quote.data!, fence, id: requestId.current });
+      const confirmed = await request.mutateAsync({ snapshot: ambiguousRequest ? request.variables!.snapshot : selectedQuote!, fence, id: requestId.current });
       if (!identity.isCurrent(fence)) return;
       identity.adoptTripIdentity(confirmed.receipt, confirmed.origin, fence);
       locked.current = false;
@@ -353,7 +365,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     [...(geography.data ?? []), ...(recents.data ?? [])],
     followUpResults?.query === search ? followUpResults.results : places.data,
     followUpResults?.query === search || !places.isPlaceholderData ? search : undefined) : [];
-  return { activeReady, activeError, phase, connection, quoteExpired, origin, currentLocation: location.data ?? null, originStatus, destination, quote: activeQuote, trip: trip.data, pending,
+  return { activeReady, activeError, phase, connection, quoteExpired, origin, currentLocation: location.data ?? null, originStatus, destination, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
     locationAvailable: !!location.data, locationLoading: location.isPending, canUseCurrentLocation: validPlace(location.data),
     savedPicker, useCurrentLocationForSavedSlot, field, search, setSearch: (value: string) => {
       cancelSelection(); setFollowUpResults(undefined);
@@ -366,7 +378,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     popular: discovery.data?.popular ?? [], featured: discovery.data?.featured ?? [],
     saveFavorite, removeFavorite, removeSavedSlot, confirmLocations,
     loadingPlaces: !!search.trim() && (places.isFetching || resolving), loadingQuote: quote.isFetching, error,
-    canSubmit: activeReady && phase === 'confirm' && (ambiguousRequest ? connection === 'online' && !pending : canRequest(quote.data, connection, pending, gateway)), choosePlace, chooseMapCoordinate,
+    canSubmit: activeReady && phase === 'confirm' && (ambiguousRequest ? connection === 'online' && !pending : canRequest(selectedQuote, connection, pending, gateway)), choosePlace, chooseMapCoordinate,
     contributePlace, submitSearch, submit, act, edit, schedule,
     returnHome: () => {
       // Back never cancels or abandons an in-flight/active ride.

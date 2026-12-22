@@ -1,5 +1,11 @@
 # Estado real del proyecto
 
+## Passenger — comparación de rutas
+
+- Passenger productivo compara hasta tres recorridos de TomTom con tiempo con tráfico, distancia, tarifa estimada y avisos viales disponibles. El panel destaca el menor tiempo y la menor tarifa cuando hay una sola opción que cumple el criterio.
+- El Gateway cotiza cada opción con las tarifas vigentes y guarda la opción elegida en el viaje. Si TomTom rechaza la petición de alternativas por formato, vuelve a la ruta única. Un límite de cuota no dispara otra consulta.
+- El APK Android con Google usa runtime 0.0.3 y canal product-access-preview. Publicación coordinada con el Gateway productivo de Railway. La prueba física del comparador y el acceso de Gasolinera Bombatevi por Carretera a Toxi siguen pendientes.
+
 ## Passenger P1 — versión y zoom QA 57021, preparación OTA 2026-10-15
 
 - Base real d7c9cbc, OTA de referencia 01a140b9-9aca-783d-90ef-6e927f761971.

@@ -19,6 +19,7 @@ import { SearchInputGlow, SearchPulse, useSearchCycle, useSearchFocusBorder } fr
 import { VimaLaunchSurface } from '../../motion/VimaLaunchSurface';
 import { motionDistances, motionTimings } from '../../motion/timing';
 import { PassengerMap, type PassengerMapConfig } from './PassengerMap';
+import { RouteChoices, RouteNotices } from './RouteChoices';
 import { PassengerRideShell } from './PassengerRideShell';
 import { PassengerBottomNavigation, bottomNavigationHeight } from './PassengerBottomNavigation';
 import { routeFitCandidate, usePassengerRouteFit } from './usePassengerRouteFit';
@@ -142,10 +143,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const homeNormal = flow.phase === 'home' && flow.field === null && flow.destination === null;
   const navVisible = homeNormal;
   const navHeight = navVisible ? bottomNavigationHeight(bottomInset) : 0;
-  const draftKey = `${flow.origin?.id ?? ''}:${flow.destination?.id ?? ''}:${flow.quote?.pricing ? flow.quote.id : ''}`;
+  const draftKey = `${flow.origin?.id ?? ''}:${flow.destination?.id ?? ''}:${flow.quote?.pricing ? flow.quoteGroupId ?? flow.quote.id : ''}`;
   const reviewing = (flow.phase === 'confirm' && reviewedDraft !== draftKey) || (flow.phase === 'home' && !!flow.destination);
   const scene = flow.field ? 'search' : reviewing ? 'reviewing' : flow.phase === 'home' ? 'home'
     : flow.phase === 'confirm' || flow.phase === 'requesting' ? flow.phase : matching ? 'matching' : flow.phase;
+  const compareRoutes = flow.phase === 'confirm' && !reviewing && !flow.field && flow.routeChoices.length > 1;
   const confirmationPillVisible = flow.phase === 'confirm' && !reviewing && flow.field === null;
   const topOcclusion = topFrameShift + Math.max(matching ? 0 : Math.max(chromeBottom, topChromeHeight),
     confirmationPillVisible ? confirmationPillTop + confirmationPillHeight : 0) + 12;
@@ -552,15 +554,16 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {!flow.recents.length ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
       </> : flow.phase === 'confirm' || flow.phase === 'requesting' ? <>
         {addressFields}
-        {flow.destination ? <DestinationSummary place={flow.destination} resolveMedia={gateway.resolvePlaceMedia} /> : null}
+        {!compareRoutes && flow.destination ? <DestinationSummary place={flow.destination} resolveMedia={gateway.resolvePlaceMedia} /> : null}
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
         {flow.quote ? <>
-          <View style={styles.metrics}>
+          {compareRoutes ? <RouteChoices options={flow.routeChoices} selected={flow.quote.id} onChoose={flow.chooseRoute}
+            disabled={!flow.canChooseRoute} /> : <><View style={styles.metrics}>
             <Metric icon="car" value={`${flow.quote.durationMinutes} min`} label="Duración" />
             <Metric icon="route" value={`${flow.quote.distanceKm} km`} label="Distancia" />
             <Metric icon="payment" value={quotePrice ? money(quotePrice.amount, quotePrice.currency) : 'Precio no disponible'}
               label={quotePrice ? 'Precio estimado' : 'Sin tarifa'} emphasis={!!quotePrice} />
-          </View>
+          </View><RouteNotices quote={flow.quote} /></>}
           <View style={[styles.paymentRow, { backgroundColor: theme.roles.subtleSurface }]}><View style={[styles.paymentIcon,
             { backgroundColor: theme.roles.elevatedSurface }]}><VimaGlyph name="payment" color={theme.roles.control} /></View>
             <VimaText variant="bodySmall" style={[styles.fill, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
@@ -637,7 +640,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           setMapUserControlled(true); if (homeFloatingSearch) setHomePanNeedsRecenter(true); },
           onPress: event => { setIncident(null); if (pickingMap) setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
-        mapContent={<PassengerMap quote={flow.quote} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
+        mapContent={<PassengerMap quote={flow.quote} alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
           ready={mapReady} searchPresentationActive={flow.field !== null}

@@ -1,4 +1,4 @@
-import type { PassengerGateway } from '../../features/passenger/model.ts';
+import type { PassengerGateway, RideQuote } from '../../features/passenger/model.ts';
 import type { GeospatialClient } from './client.ts';
 import { createPlaceSearch } from './search.ts';
 import { geospatialClientConfig } from './config.ts';
@@ -7,13 +7,14 @@ import { createPlaceMediaResolver } from './placeMedia.ts';
 import type { MatchingClient } from '../matching/client.ts';
 import { GeospatialError } from './contracts.ts';
 import { approvedLocalPlaces } from './localPlaces.ts';
+import type { QuoteResponse } from '../pricing/contracts.ts';
 
 const toPlace = (place: SavedPlace) => ({ ...place, id: place.canonicalId });
 
 /** Quotes and requests share Vima authority; capability is obtained from the authenticated backend. */
 export function createPassengerLiveGateway(client: GeospatialClient, locate: PassengerGateway['locate'],
   personal?: PersonalPlacesRepository, installationId?: () => Promise<string>, mediaBaseUrl?: string,
-  live?: { matching: MatchingClient; accountId: string; available: boolean }): PassengerGateway {
+  live?: { matching: MatchingClient; accountId: string; available: boolean; compareRoutes?: boolean }): PassengerGateway {
   const search = createPlaceSearch(client, geospatialClientConfig.debounceMs);
   const unavailable = async (): Promise<never> => { throw new Error('Servicio no disponible'); };
   return {
@@ -58,15 +59,21 @@ export function createPassengerLiveGateway(client: GeospatialClient, locate: Pas
     },
     async quote(draft, signal, operationId) {
       if (!operationId) throw new Error('quote_operation_required');
-      const pricing = await client.quote({ ...draft, operationId }, signal);
-      const snapshot = pricing.status === 'priced' ? pricing.quote : pricing.routePreview;
-      const locations = (value: typeof draft) => JSON.stringify([value.origin, ...value.stops, value.destination]
-        .map(place => [place.id, place.coordinate]));
-      if (locations(snapshot) !== locations(draft)) throw new GeospatialError('route_unavailable');
-      const route = snapshot.route;
-      return { ...draft, id: snapshot.id, pricing, route: route.geometry, paymentMethod: 'Efectivo',
-        durationMinutes: Math.ceil((route.trafficDurationSeconds ?? route.durationSeconds) / 60),
-        distanceKm: Math.round(route.distanceMeters / 100) / 10 };
+      const response = await client.quote({ ...draft, operationId }, signal, live?.compareRoutes);
+      const locations = (value: typeof draft) => JSON.stringify([value.origin, ...value.stops, value.destination].map(place => [place.id, place.coordinate]));
+      const expected = locations(draft);
+      const toQuote = (pricing: QuoteResponse): RideQuote => {
+        const snapshot = pricing.status === 'priced' ? pricing.quote : pricing.routePreview;
+        if (locations(snapshot) !== expected) throw new GeospatialError('route_unavailable');
+        const route = snapshot.route;
+        return { ...draft, id: snapshot.id, pricing, route: route.geometry, paymentMethod: 'Efectivo',
+          durationMinutes: Math.ceil((route.trafficDurationSeconds ?? route.durationSeconds) / 60),
+          distanceKm: Math.round(route.distanceMeters / 100) / 10 };
+      };
+      if (response.status !== 'priced') return toQuote(response);
+      const primary = toQuote({ status: 'priced', quote: response.quote });
+      const alternatives = response.alternatives?.map(quote => toQuote({ status: 'priced', quote }));
+      return alternatives?.length ? { ...primary, alternatives } : primary;
     },
     request: live?.available ? (quote, id, context) => live.matching.request(quote.id, id, context) : unavailable,
     activeRequest: live?.available ? live.matching.activeRequest : undefined,

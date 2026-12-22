@@ -5,13 +5,18 @@ export function freezeSnapshot<T>(value: T): T {
   return value;
 }
 const snapshot = (value: QuoteResponse) => value.status === 'priced' ? value.quote : value.routePreview;
+function pricedChoices(value: QuoteResponse) {
+  if (value.status !== 'priced' || !value.alternatives?.length) return [value];
+  return [value.quote, ...value.alternatives].map(quote => ({ status: 'priced' as const, quote }));
+}
 export function createQuoteStore(now = Date.now, maximum = 500) {
   const operations = new Map<string, { fingerprint: string; promise: Promise<QuoteResponse>; value?: QuoteResponse }>();
   const quotes = new Map<string, QuoteResponse>();
   const owners = new Map<string, string>();
   const cleanup = () => {
     for (const [id, entry] of operations) if (entry.value && snapshot(entry.value).expiresAt <= now()) {
-      operations.delete(id); quotes.delete(snapshot(entry.value).id); owners.delete(snapshot(entry.value).id);
+      operations.delete(id);
+      for (const choice of pricedChoices(entry.value)) { quotes.delete(snapshot(choice).id); owners.delete(snapshot(choice).id); }
     }
   };
   return {
@@ -30,7 +35,11 @@ export function createQuoteStore(now = Date.now, maximum = 500) {
       const entry: { fingerprint: string; promise: Promise<QuoteResponse>; value?: QuoteResponse } = {
         fingerprint, promise: Promise.resolve().then(create).then(result => {
           const value = freezeSnapshot(structuredClone(result)); entry.value = value;
-          quotes.set(snapshot(value).id, value); if (owner) owners.set(snapshot(value).id, owner); return value;
+          for (const choice of pricedChoices(value)) {
+            const { id } = snapshot(choice);
+            quotes.set(id, freezeSnapshot(choice)); if (owner) owners.set(id, owner);
+          }
+          return value;
         }).catch(error => { operations.delete(key); throw error; }),
       };
       operations.set(key, entry); return entry.promise;

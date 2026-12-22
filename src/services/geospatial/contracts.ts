@@ -13,7 +13,14 @@ export interface PlaceSuggestion {
   readonly image?: PlaceImageRef;
 }
 export interface ResolvedPlace extends PlaceSuggestion { readonly coordinate: Coordinate }
+export const routeNoticeKinds = ['traffic', 'accident', 'works', 'laneClosed', 'roadClosed', 'hazard', 'incident'] as const;
+export type RouteNoticeKind = typeof routeNoticeKinds[number];
+export interface RouteConditions {
+  readonly tollRoad: boolean;
+  readonly notices: readonly RouteNoticeKind[];
+}
 export interface RouteResult {
+  readonly conditions?: RouteConditions;
   readonly geometry: RouteFeature;
   readonly bounds: Bounds;
   readonly distanceMeters: number;

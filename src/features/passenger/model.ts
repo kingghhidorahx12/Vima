@@ -29,6 +29,8 @@ export interface RideQuote extends RideDraft {
   readonly price?: { readonly amount: number; readonly currency: string };
   readonly paymentMethod?: string;
   readonly pricing?: QuoteResponse;
+  /** Selectable quotes for the same draft, issued and priced by Vima. */
+  readonly alternatives?: readonly RideQuote[];
 }
 export interface Assignment {
   readonly id: string;

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { fitBounds, normalizeCoordinate, type Coordinate } from '../src/map/models.ts';
-import { GeospatialError, type GeospatialErrorCode, type PlaceSuggestion, type ResolvedPlace, type RouteRequest } from '../src/services/geospatial/contracts.ts';
+import { GeospatialError, type GeospatialErrorCode, type PlaceSuggestion, type ResolvedPlace, type RouteConditions, type RouteNoticeKind, type RouteRequest, type RouteResult } from '../src/services/geospatial/contracts.ts';
 import { decodePlace, decodeRoute } from '../src/services/geospatial/normalize.ts';
 import type { GatewayConfig } from './config.ts';
 import { allowFields, record } from './validation.ts';
@@ -125,7 +125,25 @@ export function normalizeProviderSearch(value: unknown): ProviderChoice[] {
       regionId: regionForText(address) }, reference: detailsReference(v, type, id) }];
   });
 }
-export function normalizeProviderRoute(value: unknown) {
+function normalizeRouteConditions(value: unknown): RouteConditions | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const sections = value as Record<string, unknown>;
+  const kinds: Record<string, RouteNoticeKind> = { jam: 'traffic', accident: 'accident',
+    roadworks: 'works', laneclosed: 'laneClosed', roadclosed: 'roadClosed',
+    dangerousconditions: 'hazard', flooding: 'hazard', ice: 'hazard', fog: 'hazard', rain: 'hazard', wind: 'hazard', brokendownvehicle: 'hazard' };
+  const notices = new Set<RouteNoticeKind>();
+  if (Array.isArray(sections.traffic)) for (const raw of sections.traffic) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const category = raw.iconCategory;
+    if (typeof category === 'string' && category) {
+      const normalized = category.replace(/[^a-z]/gi, '').toLowerCase();
+      notices.add(Object.hasOwn(kinds, normalized) ? kinds[normalized]! : 'incident');
+    } else if (typeof raw.eventId === 'string' && raw.eventId) notices.add('incident');
+  }
+  return { tollRoad: Array.isArray(sections.toll) && sections.toll.length > 0, notices: [...notices] };
+}
+
+export function normalizeProviderRoute(value: unknown, includeConditions = false) {
   const routes = record(value).routes;
   if (!Array.isArray(routes)) throw new GeospatialError('invalid_result');
   if (!routes.length) throw new GeospatialError('no_result');
@@ -149,7 +167,30 @@ export function normalizeProviderRoute(value: unknown) {
   return decodeRoute({ geometry: { type: 'Feature', properties: {}, geometry: lines.length === 1
     ? { type: 'LineString', coordinates: lines[0] } : { type: 'MultiLineString', coordinates: lines } },
     bounds: { southwest: bounds.slice(0, 2), northeast: bounds.slice(2) },
-    distanceMeters: summary.lengthInMeters, durationSeconds: live - delay, trafficDurationSeconds: live });
+    distanceMeters: summary.lengthInMeters, durationSeconds: live - delay, trafficDurationSeconds: live,
+    ...(includeConditions ? { conditions: normalizeRouteConditions(route.sections) } : {}) });
+}
+
+export function normalizeProviderRouteOptions(value: unknown): RouteResult[] {
+  const primary = normalizeProviderRoute(value, true);
+  const { routes } = record(value) as { routes: unknown[] };
+  const options = [primary];
+  const paths = new Set([JSON.stringify(primary.geometry.geometry)]);
+  for (const route of routes.slice(1, 3)) {
+    try {
+      const alternative = normalizeProviderRoute({ routes: [route] }, true);
+      const path = JSON.stringify(alternative.geometry.geometry);
+      if (!paths.has(path)) { options.push(alternative); paths.add(path); }
+    } catch { /* The provider's valid primary route remains bookable. */ }
+  }
+  return options;
+}
+
+function routeBody(input: RouteRequest, maxPathAlternativeRoutes = 0) {
+  const point = (coordinate: Coordinate) => ({ type: 'Point', coordinates: coordinate });
+  return { routePlanningLocations: { origin: point(input.origin), destination: point(input.destination),
+    ...(input.stops.length ? { waypoints: { type: 'MultiPoint', coordinates: input.stops } } : {}) },
+    travelMode: 'car', traffic: 'live', maxPathAlternativeRoutes };
 }
 
 export function createTomTomAdapter(key: string | undefined, config: GatewayConfig, fetcher: typeof fetch = fetch,
@@ -192,6 +233,11 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       if (error instanceof GeospatialError) throw error;
       throw new GeospatialError(error instanceof TypeError ? 'network_recoverable' : unavailable);
     } finally { clearTimeout(timer); }
+  }
+  function calculateRoute(input: RouteRequest, context: UpstreamContext, count = 0) {
+    const fields = 'summary(lengthInMeters,travelDurationInSeconds,trafficDelayDurationInSeconds),legs.path';
+    return request('/maps/orbis/routing/routes/calculate', 3, 'routes(' + fields + (count ? ',sections)' : ')'),
+      context, 'route_unavailable', routeBody(input, count));
   }
   return {
     async search(input: string, bias: Coordinate | undefined, autocomplete: boolean, context: UpstreamContext) {
@@ -243,12 +289,16 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       return results.length ? normalizeProviderPlace(results[0]) : null;
     },
     async route(input: RouteRequest, context: UpstreamContext) {
-      const point = (coordinate: Coordinate) => ({ type: 'Point', coordinates: coordinate });
-      return normalizeProviderRoute(await request('/maps/orbis/routing/routes/calculate', 3,
-        'routes(summary(lengthInMeters,travelDurationInSeconds,trafficDelayDurationInSeconds),legs.path)', context, 'route_unavailable',
-        { routePlanningLocations: { origin: point(input.origin), destination: point(input.destination),
-          ...(input.stops.length ? { waypoints: { type: 'MultiPoint', coordinates: input.stops } } : {}) },
-          travelMode: 'car', traffic: 'live', maxPathAlternativeRoutes: 0 }));
+      return normalizeProviderRoute(await calculateRoute(input, context));
+    },
+    async routeOptions(input: RouteRequest, context: UpstreamContext) {
+      try {
+        return normalizeProviderRouteOptions(await calculateRoute(input, context, 2));
+      } catch (error) {
+        // When Orbis rejects the option request, retain the existing single-route service.
+        if (context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
+        return [normalizeProviderRoute(await calculateRoute(input, context))];
+      }
     },
   };
 }

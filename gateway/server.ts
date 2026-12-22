@@ -146,12 +146,13 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
         response.end(bytes); return;
       }
       if (path.includes('?')) throw new GeospatialError('invalid_result');
-      if (request.method === 'POST' && path === '/v1/passenger/quotes') {
+      if (request.method === 'POST' && (path === '/v1/passenger/quotes' || path === '/v1/passenger/quote-options')) {
         endpoint = 'passenger.quotes';
+        const includeOptions = path === '/v1/passenger/quote-options';
         const principal = request.headers.authorization ? auth?.authenticate(request.headers.authorization) : undefined;
-        if (request.headers.authorization && !principal) throw new MatchingError(401, 'unauthorized');
+        if ((includeOptions || request.headers.authorization) && !principal) throw new MatchingError(401, 'unauthorized');
         if (principal && principal.role !== 'passenger') throw new MatchingError(403, 'forbidden');
-        const result = await quotes.quote(await readBody(request, config.maxBodyBytes), context, principal?.accountId);
+        const result = await quotes.quote(await readBody(request, config.maxBodyBytes), context, principal?.accountId, includeOptions);
         count = 1; reply(200, result); return;
       }
       if (request.method === 'POST' && path === '/v1/geospatial/place-signals') {

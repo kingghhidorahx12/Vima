@@ -87,7 +87,7 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
     const client = createGeospatialClient(session.api, geospatialClientConfig.timeoutMs);
     return createPassengerLiveGateway(client, signal => locateCurrentPlace(signal, client.reverseGeocode),
       mobilePersonalPlaces, mobileInstallationId, process.env.EXPO_PUBLIC_VIMA_API_BASE_URL,
-      { matching: session.matching, accountId: session.identity.accountId, available: session.identity.matchingAvailable });
+      { matching: session.matching, accountId: session.identity.accountId, available: session.identity.matchingAvailable, compareRoutes: true });
   });
   return <PassengerScreen gateway={gateway} mapConfig={passengerMapConfig} boundaries={{ call() {}, safety() {},
     account: () => router.push('/account' as Href),

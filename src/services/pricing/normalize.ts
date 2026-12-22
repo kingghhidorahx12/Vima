@@ -1,11 +1,32 @@
 import { GeospatialError } from '../geospatial/contracts.ts';
 import { decodePlace, decodeRoute } from '../geospatial/normalize.ts';
-import type { QuoteResponse, PriceBreakdown } from './contracts.ts';
+import type { AuthoritativeRideQuote, QuoteResponse, PriceBreakdown } from './contracts.ts';
 const fail = (): never => { throw new GeospatialError('invalid_result'); };
 function object(v: unknown): Record<string, unknown> { if (!v || typeof v !== 'object' || Array.isArray(v)) fail(); return v as Record<string, unknown>; }
 function integer(v: unknown, signed = false): number { if (typeof v !== 'number' || !Number.isSafeInteger(v) || !signed && v < 0) fail(); return v as number; }
 function text(v: unknown): string { if (typeof v !== 'string' || !v.trim() || v.length > 256) fail(); return v as string; }
 export function decodeQuoteResponse(value: unknown): QuoteResponse {
+  const response = object(value);
+  const primary = decodeSingleQuoteResponse(response);
+  if (response.alternatives === undefined) return primary;
+  if (primary.status !== 'priced') return fail();
+  if (!Array.isArray(response.alternatives) || response.alternatives.length > 2) return fail();
+  const stops = (q: AuthoritativeRideQuote) => JSON.stringify([q.origin, ...q.stops, q.destination].map(p => [p.id, p.coordinate]));
+  const ids = new Set([primary.quote.id]);
+  const reference = stops(primary.quote);
+  const alternatives = response.alternatives.map(raw => {
+    const parsed = decodeSingleQuoteResponse({ status: 'priced', quote: raw });
+    if (parsed.status !== 'priced') return fail();
+    const option = parsed.quote;
+    if (ids.has(option.id) || stops(option) !== reference || option.createdAt !== primary.quote.createdAt ||
+      option.expiresAt !== primary.quote.expiresAt || option.configVersion !== primary.quote.configVersion ||
+      option.profile !== primary.quote.profile || option.overrideId !== primary.quote.overrideId) return fail();
+    ids.add(option.id); return option;
+  });
+  return { ...primary, ...(alternatives.length ? { alternatives } : {}) };
+}
+
+function decodeSingleQuoteResponse(value: unknown): QuoteResponse {
   const response = object(value);
   if (response.status !== 'priced' && response.status !== 'unpriced') fail();
   const q = object(response.status === 'priced' ? response.quote : response.routePreview);

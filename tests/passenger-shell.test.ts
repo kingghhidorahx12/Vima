@@ -1497,3 +1497,41 @@ test('cold Passenger layout remeasures after the first real frame without restar
     globalThis.requestAnimationFrame = previousFrame; globalThis.cancelAnimationFrame = previousCancel;
   }
 });
+
+test('Passenger chooses a route with its price and notices, and submits that quote without revisiting addresses', async () => {
+  const { syntheticPricing, syntheticRoute } = await import('./support/pricing-fixture.ts');
+  const { priceTrip } = await import('../gateway/pricing/engine.ts');
+  const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
+  let chosenId: string | undefined;
+  const gateway = { ...fixture.gateway, async quote(draft: Parameters<typeof fixture.gateway.quote>[0]) {
+    const main = fixtureQuote(draft);
+    const now = Date.now(), config = syntheticPricing();
+    const make = (id: string, alt: boolean) => {
+      const route = { ...syntheticRoute, geometry: main.route, distanceMeters: alt ? 6000 : 10000,
+        trafficDurationSeconds: alt ? 1020 : 900, conditions: { tollRoad: alt, notices: alt ? ['works' as const] : ['traffic' as const] } };
+      const priced = priceTrip({ config, profile: 'URBANO', routeMetrics: route });
+      return { ...main, id, durationMinutes: route.trafficDurationSeconds / 60, distanceKm: route.distanceMeters / 1000,
+        pricing: { status: 'priced' as const, quote: { ...draft, id, createdAt: now, expiresAt: now + 900000, route,
+        configVersion: config.version, profile: 'URBANO' as const, distanceMeters: route.distanceMeters, ...priced } } };
+    };
+    return { ...make('best-route', false), alternatives: [make('alternate-route', true)] };
+  }, async request(quote: Parameters<typeof fixture.gateway.request>[0], requestId: string) {
+    chosenId = quote.id; return fixture.gateway.request(quote, requestId);
+  } };
+  const tree: ReactTestRenderer = await h.render(gateway);
+  const option = (index: number) => tree.root.find(n => typeof n.type === 'string' && n.props.accessibilityRole === 'radio' &&
+    n.props.accessibilityLabel.startsWith(index === 0 ? 'Ruta recomendada' : 'Alternativa 1'));
+  try {
+    await settle(); await press(tree, '¿A dónde vamos?');
+    await press(tree, fixturePlaces[1]!.name + ', ' + fixturePlaces[1]!.address);
+    await settle(); await press(tree, 'Confirmar ubicaciones'); await settle();
+    assert.equal(option(0).props.accessibilityState.checked, true);
+    assert.match(option(0).props.accessibilityLabel, /Menor tiempo.*15 min/);
+    assert.match(option(1).props.accessibilityLabel, /Menor tarifa.*17 min.*Obras viales.*Con peaje/);
+    await act(async () => option(1).props.onPress());
+    assert.equal(option(1).props.accessibilityState.checked, true);
+    await press(tree, 'Solicitar viaje'); await settle();
+    assert.equal(chosenId, 'alternate-route');
+    assert.equal(h.mounted.map, 1);
+  } finally { await act(async () => tree.unmount()); h.client.clear(); fixture.controls.dispose(); }
+});

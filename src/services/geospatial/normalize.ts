@@ -1,5 +1,5 @@
 import { normalizeBounds, normalizeCoordinate } from '../../map/models.ts';
-import { GeospatialError, type PlaceSuggestion, type ResolvedPlace, type RouteResult } from './contracts.ts';
+import { GeospatialError, routeNoticeKinds, type PlaceSuggestion, type ResolvedPlace, type RouteConditions, type RouteNoticeKind, type RouteResult } from './contracts.ts';
 import { parsePlaceImageRef } from './placeMedia.ts';
 
 function object(value: unknown): Record<string, unknown> {
@@ -59,6 +59,13 @@ export function decodeSignalAck(value: unknown) {
   if (typeof v.accepted !== 'boolean') throw new GeospatialError('invalid_result');
   return { accepted: v.accepted };
 }
+function routeConditions(value: unknown): RouteConditions {
+  const conditions = object(value);
+  const { tollRoad, notices } = conditions;
+  if (typeof tollRoad !== 'boolean' || !Array.isArray(notices) || notices.length > routeNoticeKinds.length ||
+    !notices.every((notice): notice is RouteNoticeKind => routeNoticeKinds.some(kind => kind === notice))) throw new Error();
+  return { tollRoad, notices: [...new Set<RouteNoticeKind>(notices)] };
+}
 export function decodeRoute(value: unknown): RouteResult {
   try {
     const v = object(value);
@@ -82,6 +89,7 @@ export function decodeRoute(value: unknown): RouteResult {
       geometry: { type: 'Feature', properties: {}, geometry: geometry.type === 'LineString'
         ? { type: 'LineString', coordinates: normalized[0]! } : { type: 'MultiLineString', coordinates: normalized } },
       bounds, distanceMeters: number(v.distanceMeters), durationSeconds: number(v.durationSeconds),
+      ...(v.conditions === undefined ? {} : { conditions: routeConditions(v.conditions) }),
       ...(v.trafficDurationSeconds === undefined ? {} : { trafficDurationSeconds: number(v.trafficDurationSeconds) }),
     };
   } catch { throw new GeospatialError('invalid_result'); }
