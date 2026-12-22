@@ -525,3 +525,25 @@ test('both passenger fit intents use measured occlusion and exclude exterior mar
     } finally { await h.act(async () => tree.unmount()); }
   }
 });
+
+test('route bubbles render on actual paths and can select an alternative', async () => {
+  const h = createMapHarness({ reduced: true });
+  const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
+  const option = (id: string, latitude: number, minutes: number) => ({ id, distanceKm: 2, durationMinutes: minutes,
+    route: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-99.1, latitude], [-99.0, latitude]] } } });
+  const options = [option('a', 19.0, 8), option('b', 19.01, 9)];
+  let chosen = '';
+  const tree: ReactTestRenderer = await h.render(React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
+    choose: (id: string) => { chosen = id; } }));
+  try {
+    const markers = tree.root.findAllByType('MapLibreMarker' as never);
+    assert.equal(markers.length, 2);
+    assert.equal(markers[1]!.props.anchor, 'bottom');
+    assert.equal(markers[1]!.props.lngLat[1], 19.01);
+    const radios = tree.root.findAll(node => node.type === ('Pressable' as never) && node.props.accessibilityRole === 'radio');
+    assert.equal(radios[0]!.props.accessibilityState.checked, true);
+    assert.equal(radios[1]!.props.accessibilityState.checked, false);
+    await h.act(async () => radios[1]!.props.onPress());
+    assert.equal(chosen, 'b');
+  } finally { await h.act(async () => tree.unmount()); }
+});

@@ -1,0 +1,7 @@
+# Jerarquía vial de Atlacomulco
+
+El extracto público [atlacomulco-road-hierarchy.json](atlacomulco-road-hierarchy.json) contiene datos de © OpenStreetMap contributors bajo la [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Consulta la [atribución y licencia de OpenStreetMap](https://www.openstreetmap.org/copyright). El archivo contiene fecha y límites geográficos.
+
+La cobertura va de −100 a −99.68 de longitud y de 19.71 a 19.925 de latitud e incluye toda la región aprobada de cotización actual. El archivo se obtuvo mediante cuatro consultas de mapa a la API pública de OpenStreetMap, divididas en el centro de esos límites. Se conservaron geometrías de vías motorizadas, clase, nombre o referencia e ID. Los enlaces heredan la clase de su vía. Para Vima, el [tramo de Paseo del Jazmín Oriente](https://www.openstreetmap.org/way/288653962) tiene prioridad de colectora por la clasificación local acordada. Esto no altera el mapa de OpenStreetMap.
+
+TomTom calcula rutas válidas y conserva ETA, cierres, sentido y geometría. El Gateway mide cuánto se recorre en cada clase dentro de esas rutas. Considera orientación y proximidad para distinguir cruces y vías paralelas. Si falta cobertura o la coincidencia es ambigua, conserva el orden del proveedor o usa los tramos de autopista que éste suministra. El extracto no se consulta en red durante las cotizaciones. Para ampliar cobertura se obtiene el extracto público para las nuevas regiones y se revalida la separación de rutas, la distancia y el tiempo.

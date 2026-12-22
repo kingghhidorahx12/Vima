@@ -18,7 +18,7 @@ export function createPassengerLiveGateway(client: GeospatialClient, locate: Pas
   const search = createPlaceSearch(client, geospatialClientConfig.debounceMs);
   const unavailable = async (): Promise<never> => { throw new Error('Servicio no disponible'); };
   return {
-    scope: `vima-geospatial-live${live ? `:${live.accountId}` : ''}`, source: 'server', locate,
+    scope: `vima-geospatial-live${live ? `:${live.accountId}` : ''}`, source: 'server', routeComparison: !!live?.compareRoutes, locate,
     resolvePlaceMedia: mediaBaseUrl ? createPlaceMediaResolver(mediaBaseUrl) : undefined,
     paymentReady: true, tripRequestAvailable: live?.available === true,
     recentPlaces: async () => (await personal?.recents() ?? []).map(toPlace),

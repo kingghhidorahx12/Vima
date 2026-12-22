@@ -4,6 +4,7 @@ import { GeospatialError, type GeospatialErrorCode, type PlaceSuggestion, type R
 import { decodePlace, decodeRoute } from '../src/services/geospatial/normalize.ts';
 import type { GatewayConfig } from './config.ts';
 import { allowFields, record } from './validation.ts';
+import { preferMainRoads } from './roadPreference.ts';
 import type { DiscoverReference, PlaceReference, ProviderReference } from './state.ts';
 import { regionForText } from '../src/services/geospatial/regionalRanking.ts';
 
@@ -174,16 +175,16 @@ export function normalizeProviderRoute(value: unknown, includeConditions = false
 export function normalizeProviderRouteOptions(value: unknown): RouteResult[] {
   const primary = normalizeProviderRoute(value, true);
   const { routes } = record(value) as { routes: unknown[] };
-  const options = [primary];
+  const options = [{ route: primary, sections: record(routes[0]).sections }];
   const paths = new Set([JSON.stringify(primary.geometry.geometry)]);
   for (const route of routes.slice(1, 3)) {
     try {
       const alternative = normalizeProviderRoute({ routes: [route] }, true);
       const path = JSON.stringify(alternative.geometry.geometry);
-      if (!paths.has(path)) { options.push(alternative); paths.add(path); }
+      if (!paths.has(path)) { options.push({ route: alternative, sections: record(route).sections }); paths.add(path); }
     } catch { /* The provider's valid primary route remains bookable. */ }
   }
-  return options;
+  return preferMainRoads(options);
 }
 
 function routeBody(input: RouteRequest, maxPathAlternativeRoutes = 0) {

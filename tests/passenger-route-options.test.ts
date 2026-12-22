@@ -5,8 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { createTomTomAdapter } from '../gateway/tomtom.ts';
+import { createTomTomAdapter, normalizeProviderRouteOptions } from '../gateway/tomtom.ts';
 import { createGateway } from '../gateway/server.ts';
+import { readFileSync } from 'node:fs';
 import { gatewayConfig } from '../gateway/config.ts';
 import { createAuthConfig } from '../gateway/matching/auth.ts';
 import { createQuoteService } from '../gateway/pricing/service.ts';
@@ -150,4 +151,35 @@ test('a client on a previous Gateway falls back only when the route-options endp
   const v = await client.quote(draft, undefined, true);
   assert.equal(v.status, 'unpriced');
   assert.deepEqual(path, ['/v1/passenger/quote-options', '/v1/passenger/quotes']);
+});
+
+test('ranks roads by hierarchy throughout Atlacomulco, independent of destination and street name', () => {
+  const { roads } = JSON.parse(readFileSync(new URL('../gateway/data/atlacomulco-road-hierarchy.json', import.meta.url), 'utf8')) as {
+    roads: [number, string, string, number[][]][];
+  };
+  const local = roads.find(([id]) => id === 288652057)!;
+  for (const id of [60438781, 137741264]) {
+    const arterial = roads.find(([roadId]) => roadId === id)!;
+    const previous = providerRoute(local[3], 1500, 300, 0, {});
+    const preferred = providerRoute(arterial[3], 1560, 315, 0, {});
+    const routes = normalizeProviderRouteOptions({ routes: [previous, preferred] });
+    assert.equal(routes[0]?.conditions?.roadSource, 'openstreetmap');
+    assert.equal(routes[0]?.conditions?.mainRoad, arterial[2]);
+    assert.equal(routes[0]?.distanceMeters, 1560);
+    assert.equal(routes[1]?.distanceMeters, 1500);
+    for (const extra of [providerRoute(arterial[3], 2100, 315, 0, {}), providerRoute(arterial[3], 1560, 550, 0, {}),
+      providerRoute(arterial[3], 1560, 315, 0, { traffic: [{ iconCategory: 'roadClosed' }] })]) {
+      assert.equal(normalizeProviderRouteOptions({ routes: [previous, extra] })[0]?.distanceMeters, 1500);
+    }
+  }
+});
+
+test('falls back to meaningful provider motorway sections outside the regional road data', () => {
+  const general = providerRoute([[-98, 19], [-98.01, 19], [-98.02, 19]], 2300, 300, 0, {});
+  const motorway = providerRoute([[-98, 19], [-98.01, 19.001], [-98.02, 19]], 2350, 310, 0, {
+    motorway: [{ startPathIndex: 0, endPathIndex: 2 }],
+  });
+  const routes = normalizeProviderRouteOptions({ routes: [general, motorway] });
+  assert.equal(routes[0]?.conditions?.mainRoad, 'autopista');
+  assert.equal(routes[0]?.distanceMeters, 2350);
 });

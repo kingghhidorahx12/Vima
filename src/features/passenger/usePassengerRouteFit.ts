@@ -31,15 +31,28 @@ export function routeFitCandidate(quote: RideQuote | undefined, origin: Place | 
   } catch { return undefined; }
 }
 
-export function usePassengerRouteFit({ quote, origin, destination, reviewing, confirming, searchActive, ready,
+export function usePassengerRouteFit({ quote, origin, destination, comparison, locationsOnly = false, reviewing, confirming, searchActive, ready,
   measuredSheetHeight, confirmationRequest, matching = false, viewport, userControlled = false, recenterRequest }: {
-  quote?: RideQuote; origin: Place | null; destination: Place | null;
+  quote?: RideQuote; origin: Place | null; destination: Place | null; comparison?: readonly RideQuote[]; locationsOnly?: boolean;
   reviewing: boolean; confirming: boolean; searchActive: boolean; ready: boolean;
   measuredSheetHeight?: number; confirmationRequest?: number;
   matching?: boolean; phase?: string; userControlled?: boolean; recenterRequest?: number;
   viewport?: { width: number; height: number; topOcclusion: number };
 }): PassengerRouteFitIntent | undefined {
-  const candidate = useMemo(() => routeFitCandidate(quote, origin, destination), [quote, origin, destination]);
+  const candidate = useMemo(() => {
+    if (locationsOnly) {
+      if (!origin || !destination) return;
+      try {
+        const coordinates = [normalizeCoordinate(origin.coordinate), normalizeCoordinate(destination.coordinate)];
+        return { key: JSON.stringify(coordinates), coordinates };
+      } catch { return undefined; }
+    }
+    if (comparison?.length) {
+      const routes = comparison.map(option => routeFitCandidate(option, origin, destination)).filter(option => !!option);
+      if (routes.length > 1) return { key: JSON.stringify(routes.map(option => option.key)), coordinates: routes.flatMap(option => option.coordinates) };
+    }
+    return routeFitCandidate(quote, origin, destination);
+  }, [quote, origin, destination, comparison, locationsOnly]);
   const lastToken = useRef<string | undefined>(undefined);
   const serial = useRef(0);
   const [issued, setIssued] = useState<{ token: string; intent: PassengerRouteFitIntent }>();

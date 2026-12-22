@@ -13,6 +13,7 @@ import type { VehicleMotionConfig } from '../../map/vehicleMotion';
 import type { RequestState } from '../../services/matching/contracts';
 import type { Assignment, Place, RideQuote } from './model';
 import { PassengerMapPin, PassengerUserLocation } from './PassengerMapPin';
+import { RouteMapOptions, type RouteMapSelection } from './RouteMapOptions';
 import { visualTokens as t } from '../../design/tokens';
 import type { PassengerRouteFitIntent } from './usePassengerRouteFit';
 import { locationCtaHeight, mapControlSize, passengerPinClearance } from './mapCameraFootprint';
@@ -25,9 +26,9 @@ export interface PassengerMapConfig {
   readonly viewport: (quote: RideQuote | undefined, assignment: Assignment | undefined, origin: Place | null) => CameraTarget;
   readonly vehicleMotion: VehicleMotionConfig;
 }
-export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, locationCtaVisible = false, searchPresentationActive,
+export function PassengerMap({ quote, alternateRoutes, routeSelection, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, locationCtaVisible = false, searchPresentationActive,
   cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect }: {
-  quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
+  quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; routeSelection?: RouteMapSelection; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
   ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; locationCtaVisible?: boolean; layersMenuOpen?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
   recenter?: RecenterIntent; fitRoute?: Omit<PassengerRouteFitIntent, 'sheetHeight'> & { sheetHeight?: number }; northRequest?: number;
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
@@ -116,6 +117,7 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     {showCurrentLocation ? <PassengerUserLocation place={currentLocation!} active={active} /> : null}
     {visibleOrigin ? <PassengerMapPin place={visibleOrigin} kind="origin" /> : null}
     {!searchPresentationActive && (quote?.destination ?? destination) ? <PassengerMapPin place={(quote?.destination ?? destination)!} kind="destination" /> : null}
+    {!searchPresentationActive && routeSelection ? <RouteMapOptions {...routeSelection} /> : null}
     {manualSelection ? <PassengerMapPin place={{ id: 'manual-selection', name: '', address: '', coordinate: manualSelection.coordinate }}
       kind={manualSelection.kind} /> : null}
   </>;

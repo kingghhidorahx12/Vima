@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useCriticalTripCommand, tripKey, tripQueryOptions } from '../trip/queries';
 import { canRequest, isMatching, passengerPhase, passengerTrip, validDraft, validPlace, type OriginStatus, type PassengerGateway, type PassengerTrip, type Place, type RideQuote } from './model';
 import { requestPassengerRide } from './requests';
@@ -158,7 +158,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const pending = requestPending || commandPending || resolving;
   const phase = useMatchingProjection(trip.data, passengerPhase(trip.data, editing, confirming, requestPending), gateway.source === 'server');
   const quoteGroupId = quote.data?.id;
-  const routeChoices = quote.data ? [quote.data, ...(quote.data.alternatives ?? [])] : [];
+  const routeChoices = useMemo(() => quote.data ? [quote.data, ...(quote.data.alternatives ?? [])] : [], [quote.data]);
   const selectedQuote = routeSelection && routeSelection.groupId === quoteGroupId
     ? routeChoices.find(option => option.id === routeSelection.quoteId) ?? quote.data : quote.data;
   const canChooseRoute = phase === 'confirm' && !pending && !ambiguousRequest && !quote.isFetching && !!quoteGroupId;
@@ -365,7 +365,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     [...(geography.data ?? []), ...(recents.data ?? [])],
     followUpResults?.query === search ? followUpResults.results : places.data,
     followUpResults?.query === search || !places.isPlaceholderData ? search : undefined) : [];
-  return { activeReady, activeError, phase, connection, quoteExpired, origin, currentLocation: location.data ?? null, originStatus, destination, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
+  return { activeReady, activeError, phase, connection, quoteExpired, origin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
     locationAvailable: !!location.data, locationLoading: location.isPending, canUseCurrentLocation: validPlace(location.data),
     savedPicker, useCurrentLocationForSavedSlot, field, search, setSearch: (value: string) => {
       cancelSelection(); setFollowUpResults(undefined);

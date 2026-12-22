@@ -17,6 +17,8 @@ export const routeNoticeKinds = ['traffic', 'accident', 'works', 'laneClosed', '
 export type RouteNoticeKind = typeof routeNoticeKinds[number];
 export interface RouteConditions {
   readonly tollRoad: boolean;
+  readonly mainRoad?: string;
+  readonly roadSource?: 'openstreetmap';
   readonly notices: readonly RouteNoticeKind[];
 }
 export interface RouteResult {

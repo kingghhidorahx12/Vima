@@ -58,6 +58,7 @@ export type Connection = 'online' | 'offline' | 'reconnecting';
 
 /** Internal UI adapter, not a declaration of backend endpoints or cancellation rules. */
 export interface PassengerGateway extends TripGateway, RealtimeTransport {
+  readonly routeComparison?: boolean;
   activeRequest?(signal?: AbortSignal, context?: TripRequestContext): Promise<PassengerTrip | null>;
   readonly scope: string;
   readonly source: 'server' | 'fixture';

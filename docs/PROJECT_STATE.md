@@ -2,6 +2,9 @@
 
 ## Passenger — comparación de rutas
 
+- La revisión muestra los pines de origen y destino. Tras confirmar, las alternativas aparecen con tiempo y tarifa sobre su trazado. El panel inferior tiene el resumen de la selección, acceso a avisos y la acción de solicitar. Se conserva la opción elegida hasta crear el viaje.
+- Entre alternativas válidas se comparan autopistas, periféricos, avenidas y calles locales con la jerarquía vial de toda la zona operativa de Atlacomulco. Si la cobertura de las clases no permite comparar, se conservan las opciones del proveedor con su información de autopistas. Los límites combinan distancia y ETA con tráfico. Un ahorro de al menos 15% en distancia admite hasta tres minutos adicionales. Una ruta con aviso de cierre no sube en el orden. La clasificación se calcula localmente en el Gateway con el [extracto vial](../gateway/data/README.md).
+
 - Passenger productivo compara hasta tres recorridos de TomTom con tiempo con tráfico, distancia, tarifa estimada y avisos viales disponibles. El panel destaca el menor tiempo y la menor tarifa cuando hay una sola opción que cumple el criterio.
 - El Gateway cotiza cada opción con las tarifas vigentes y guarda la opción elegida en el viaje. Si TomTom rechaza la petición de alternativas por formato, vuelve a la ruta única. Un límite de cuota no dispara otra consulta.
 - El APK Android con Google usa runtime 0.0.3 y canal product-access-preview. Publicación coordinada con el Gateway productivo de Railway. La prueba física del comparador y el acceso de Gasolinera Bombatevi por Carretera a Toxi siguen pendientes.

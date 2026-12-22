@@ -61,10 +61,13 @@ export function decodeSignalAck(value: unknown) {
 }
 function routeConditions(value: unknown): RouteConditions {
   const conditions = object(value);
-  const { tollRoad, notices } = conditions;
+  const { tollRoad, notices, mainRoad, roadSource } = conditions;
+  if (roadSource !== undefined && roadSource !== 'openstreetmap') throw new Error();
+  if (mainRoad !== undefined && (typeof mainRoad !== 'string' || !mainRoad.trim() || mainRoad.length > 80)) throw new Error();
   if (typeof tollRoad !== 'boolean' || !Array.isArray(notices) || notices.length > routeNoticeKinds.length ||
     !notices.every((notice): notice is RouteNoticeKind => routeNoticeKinds.some(kind => kind === notice))) throw new Error();
-  return { tollRoad, notices: [...new Set<RouteNoticeKind>(notices)] };
+  return { tollRoad, notices: [...new Set<RouteNoticeKind>(notices)], ...(mainRoad === undefined ? {} : { mainRoad }),
+    ...(roadSource === undefined ? {} : { roadSource }) };
 }
 export function decodeRoute(value: unknown): RouteResult {
   try {

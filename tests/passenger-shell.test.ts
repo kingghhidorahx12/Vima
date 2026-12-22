@@ -6,6 +6,7 @@ import { act, create, type ReactTestRenderer, type ReactTestInstance } from 'rea
 import { createPassengerFixtureGateway } from '../src/dev/passenger/gateway.ts';
 import { fixturePlaces, fixtureQuote } from '../src/dev/passenger/fixtures.ts';
 import { glyphCodepoints } from '../src/design/glyphs.ts';
+import type { RideQuote } from '../src/features/passenger/model.ts';
 import { routeFitCandidate, usePassengerRouteFit } from '../src/features/passenger/usePassengerRouteFit.ts';
 
 const require = createRequire(import.meta.url);
@@ -1498,12 +1499,12 @@ test('cold Passenger layout remeasures after the first real frame without restar
   }
 });
 
-test('Passenger chooses a route with its price and notices, and submits that quote without revisiting addresses', async () => {
+test('Passenger reviews pins, compares on the map and submits the selected quote', async () => {
   const { syntheticPricing, syntheticRoute } = await import('./support/pricing-fixture.ts');
   const { priceTrip } = await import('../gateway/pricing/engine.ts');
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   let chosenId: string | undefined;
-  const gateway = { ...fixture.gateway, async quote(draft: Parameters<typeof fixture.gateway.quote>[0]) {
+  const gateway = { ...fixture.gateway, routeComparison: true, async quote(draft: Parameters<typeof fixture.gateway.quote>[0]) {
     const main = fixtureQuote(draft);
     const now = Date.now(), config = syntheticPricing();
     const make = (id: string, alt: boolean) => {
@@ -1519,17 +1520,28 @@ test('Passenger chooses a route with its price and notices, and submits that quo
     chosenId = quote.id; return fixture.gateway.request(quote, requestId);
   } };
   const tree: ReactTestRenderer = await h.render(gateway);
-  const option = (index: number) => tree.root.find(n => typeof n.type === 'string' && n.props.accessibilityRole === 'radio' &&
-    n.props.accessibilityLabel.startsWith(index === 0 ? 'Ruta recomendada' : 'Alternativa 1'));
+  const map = () => host(tree, 'PassengerMapContent').props;
   try {
     await settle(); await press(tree, '¿A dónde vamos?');
     await press(tree, fixturePlaces[1]!.name + ', ' + fixturePlaces[1]!.address);
-    await settle(); await press(tree, 'Confirmar ubicaciones'); await settle();
-    assert.equal(option(0).props.accessibilityState.checked, true);
-    assert.match(option(0).props.accessibilityLabel, /Menor tiempo.*15 min/);
-    assert.match(option(1).props.accessibilityLabel, /Menor tarifa.*17 min.*Obras viales.*Con peaje/);
-    await act(async () => option(1).props.onPress());
-    assert.equal(option(1).props.accessibilityState.checked, true);
+    await settle(); await mapLayout(tree);
+    assert.equal(map().quote, undefined);
+    assert.equal(map().alternateRoutes, undefined);
+    assert.equal(map().routeSelection, undefined);
+    assert.ok(map().origin && map().destination);
+    await press(tree, 'Confirmar ubicaciones'); await settle();
+    assert.equal(map().routeSelection.selected, 'best-route');
+    assert.deepEqual(map().routeSelection.options.map((option: RideQuote) => option.id), ['best-route', 'alternate-route']);
+    assert.ok(id(tree, 'passenger-compact-route-summary'));
+    const interaction = host(tree, 'SheetBoundary').props.interaction;
+    assert.ok(interaction.height - interaction.targetOffset <= interaction.height * 0.40 + 1);
+    assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 0);
+    await press(tree, 'Cambiar ruta, 1 de 2');
+    assert.equal(map().routeSelection.selected, 'alternate-route');
+    assert.equal(map().quote.id, 'alternate-route');
+    await press(tree, 'Avisos de la ruta');
+    assert.ok(tree.root.findAllByType('Modal' as never).length);
+    await press(tree, 'Volver al mapa');
     await press(tree, 'Solicitar viaje'); await settle();
     assert.equal(chosenId, 'alternate-route');
     assert.equal(h.mounted.map, 1);

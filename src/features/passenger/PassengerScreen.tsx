@@ -19,7 +19,7 @@ import { SearchInputGlow, SearchPulse, useSearchCycle, useSearchFocusBorder } fr
 import { VimaLaunchSurface } from '../../motion/VimaLaunchSurface';
 import { motionDistances, motionTimings } from '../../motion/timing';
 import { PassengerMap, type PassengerMapConfig } from './PassengerMap';
-import { RouteChoices, RouteNotices } from './RouteChoices';
+import { RouteNotices, RouteSelectionSummary } from './RouteChoices';
 import { PassengerRideShell } from './PassengerRideShell';
 import { PassengerBottomNavigation, bottomNavigationHeight } from './PassengerBottomNavigation';
 import { routeFitCandidate, usePassengerRouteFit } from './usePassengerRouteFit';
@@ -143,11 +143,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const homeNormal = flow.phase === 'home' && flow.field === null && flow.destination === null;
   const navVisible = homeNormal;
   const navHeight = navVisible ? bottomNavigationHeight(bottomInset) : 0;
-  const draftKey = `${flow.origin?.id ?? ''}:${flow.destination?.id ?? ''}:${flow.quote?.pricing ? flow.quoteGroupId ?? flow.quote.id : ''}`;
+  const routingOnMap = !!gateway.routeComparison;
+  const draftKey = routingOnMap ? JSON.stringify([flow.origin?.coordinate, flow.destination?.coordinate, flow.draftRevision]) : `${flow.origin?.id ?? ''}:${flow.destination?.id ?? ''}:${flow.quote?.pricing ? flow.quoteGroupId ?? flow.quote.id : ''}`;
   const reviewing = (flow.phase === 'confirm' && reviewedDraft !== draftKey) || (flow.phase === 'home' && !!flow.destination);
   const scene = flow.field ? 'search' : reviewing ? 'reviewing' : flow.phase === 'home' ? 'home'
     : flow.phase === 'confirm' || flow.phase === 'requesting' ? flow.phase : matching ? 'matching' : flow.phase;
-  const compareRoutes = flow.phase === 'confirm' && !reviewing && !flow.field && flow.routeChoices.length > 1;
+  const compactConfirmation = routingOnMap && !reviewing && !flow.field && (flow.phase === 'confirm' || flow.phase === 'requesting');
+  const reviewLocationsOnly = routingOnMap && reviewing && !flow.field;
+  const mapRouteSelection = compactConfirmation && flow.phase === 'confirm' && flow.quote?.pricing?.status === 'priced'
+    ? { options: flow.routeChoices, selected: flow.quote.id, disabled: !flow.canChooseRoute, choose: flow.chooseRoute } : undefined;
+  const compareRoutes = !!mapRouteSelection && mapRouteSelection.options.length > 1;
+  const selectedRouteIndex = mapRouteSelection?.options.findIndex(option => option.id === mapRouteSelection.selected) ?? 0;
   const confirmationPillVisible = flow.phase === 'confirm' && !reviewing && flow.field === null;
   const topOcclusion = topFrameShift + Math.max(matching ? 0 : Math.max(chromeBottom, topChromeHeight),
     confirmationPillVisible ? confirmationPillTop + confirmationPillHeight : 0) + 12;
@@ -210,6 +216,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       const targetOffset = sheetFrameHeight - panelHeight;
       return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
     }
+    if (compactConfirmation) {
+      const maximum = sheetFrameHeight * 0.40;
+      const measured = contentMeasure?.key === measureKey && headerMeasure?.key === measureKey;
+      const visibleHeight = Math.min(maximum, measured && naturalHeight ? naturalHeight : 160);
+      const targetOffset = sheetFrameHeight - visibleHeight;
+      return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
+    }
     const base = rideSheetGeometry(sheetFrameHeight, snap);
     if (flow.field || !naturalHeight) return createRideSheetInteraction(sheetFrameHeight, base.targetOffset, [base.targetOffset]);
     // Content determines the single valid rest position while preserving the current drag range.
@@ -217,7 +230,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     const visibleHeight = Math.min(maximum, Math.max(sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[0]! / 100, naturalHeight));
     const targetOffset = sheetFrameHeight - visibleHeight;
     return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
-  }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch]);
+  }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch,
+    compactConfirmation, contentMeasure?.key, headerMeasure?.key, measureKey]);
   const measuredForCurrentGeneration = headerMeasure?.key === measureKey && contentMeasure?.key === measureKey &&
     viewportMeasure?.key === measureKey;
   const actualSheetHeight = measuredForCurrentGeneration ? viewportMeasure.height + headerHeight : undefined;
@@ -233,6 +247,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const routeCanRecenter = useMemo(() => routeViewportActive && !reviewing && !!routeFitCandidate(flow.quote, flow.origin, flow.destination),
     [routeViewportActive, reviewing, flow.quote, flow.origin, flow.destination]);
   const routeFit = usePassengerRouteFit({ quote: flow.quote, origin: flow.origin, destination: flow.destination,
+    comparison: compareRoutes ? flow.routeChoices : undefined, locationsOnly: reviewLocationsOnly,
     reviewing, confirming: (flow.phase === 'confirm' || flow.phase === 'requesting') && !reviewing,
     matching, phase: flow.phase, searchActive: flow.field !== null, userControlled: mapUserControlled,
     recenterRequest: routeRecenterRequest, viewport: { width: mapWidth, height, topOcclusion },
@@ -432,7 +447,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       onTouchStart={() => { dismissKeyboard(); setIncident(null); }} onScrollBeginDrag={dismissKeyboard}
       onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; setPulseVisible(scrollOffset.current < pulseHeight.current); }}>
-      <View ref={contentNode} testID="passenger-sheet-content" style={[styles.content, homeFloatingSearch && styles.homeContent,
+      <View ref={contentNode} testID="passenger-sheet-content" style={[styles.content, homeFloatingSearch && styles.homeContent, compactConfirmation && styles.routeConfirmationContent,
         !navVisible && { paddingBottom: base + bottomInset }]}
         onLayout={(event) => { if (currentMeasureKey.current === measureKey) setContentMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
       {flow.field && pickingMap ? <>
@@ -499,7 +514,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </>}
       </> : reviewing ? <>
         {addressFields}
-        {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {!reviewLocationsOnly && flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {reviewLocationsOnly ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
+          Confirma los puntos para ver las rutas sugeridas.
+        </VimaText> : null}
         {gateway.saveFavorite && flow.destination ? <TextAction
           label={flow.favorites.some(place => (place.canonicalId ?? place.id) === (flow.destination?.canonicalId ?? flow.destination?.id))
             ? 'En Favoritos' : 'Agregar a Favoritos'} onPress={() => {
@@ -508,7 +526,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               ? flow.removeFavorite(id) : flow.saveFavorite(place));
           }} /> : null}
         <VimaButton label="Confirmar ubicaciones"
-          disabled={!validDraft(flow.origin, flow.destination) || flow.phase !== 'home' && (!flow.quote || flow.loadingQuote)} onPress={() => {
+          disabled={!validDraft(flow.origin, flow.destination) || !routingOnMap && flow.phase !== 'home' && (!flow.quote || flow.loadingQuote)} onPress={() => {
             setMapUserControlled(false); setReviewedDraft(draftKey);
             setRouteFitRequestId(++routeFitSerial.current);
             void flow.confirmLocations();
@@ -552,18 +570,27 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.recents.slice(0, homeRecentLimit).map((place) => <PlaceRow key={place.id} place={place} rich presentation="list" resolveMedia={gateway.resolvePlaceMedia}
           onPress={() => choosePlace(place, 'destination')} />)}
         {!flow.recents.length ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
+      </> : compactConfirmation ? <>
+        {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {flow.quote ? <RouteSelectionSummary key={flow.quote.id} quote={flow.quote} index={Math.max(0, selectedRouteIndex)} count={mapRouteSelection?.options.length ?? 0}
+          disabled={!flow.canChooseRoute} onNext={() => {
+            if (!mapRouteSelection?.options.length) return;
+            const next = mapRouteSelection.options[(selectedRouteIndex + 1) % mapRouteSelection.options.length];
+            if (next) flow.chooseRoute(next.id);
+          }} /> : null}
+        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit(); }} haptic="requestRide"
+          loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.phase === 'confirm' || flow.phase === 'requesting' ? <>
         {addressFields}
-        {!compareRoutes && flow.destination ? <DestinationSummary place={flow.destination} resolveMedia={gateway.resolvePlaceMedia} /> : null}
+        {flow.destination ? <DestinationSummary place={flow.destination} resolveMedia={gateway.resolvePlaceMedia} /> : null}
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
         {flow.quote ? <>
-          {compareRoutes ? <RouteChoices options={flow.routeChoices} selected={flow.quote.id} onChoose={flow.chooseRoute}
-            disabled={!flow.canChooseRoute} /> : <><View style={styles.metrics}>
+          <View style={styles.metrics}>
             <Metric icon="car" value={`${flow.quote.durationMinutes} min`} label="Duración" />
             <Metric icon="route" value={`${flow.quote.distanceKm} km`} label="Distancia" />
             <Metric icon="payment" value={quotePrice ? money(quotePrice.amount, quotePrice.currency) : 'Precio no disponible'}
               label={quotePrice ? 'Precio estimado' : 'Sin tarifa'} emphasis={!!quotePrice} />
-          </View><RouteNotices quote={flow.quote} /></>}
+          </View><RouteNotices quote={flow.quote} />
           <View style={[styles.paymentRow, { backgroundColor: theme.roles.subtleSurface }]}><View style={[styles.paymentIcon,
             { backgroundColor: theme.roles.elevatedSurface }]}><VimaGlyph name="payment" color={theme.roles.control} /></View>
             <VimaText variant="bodySmall" style={[styles.fill, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
@@ -640,7 +667,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           setMapUserControlled(true); if (homeFloatingSearch) setHomePanNeedsRecenter(true); },
           onPress: event => { setIncident(null); if (pickingMap) setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
-        mapContent={<PassengerMap quote={flow.quote} alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
+        mapContent={<PassengerMap quote={reviewLocationsOnly ? undefined : flow.quote} routeSelection={mapRouteSelection}
+          alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
           ready={mapReady} searchPresentationActive={flow.field !== null}
@@ -681,7 +709,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </>}
       </View>
       {confirmationPillVisible ? <FloatingScreenTitle
-        title="Confirma tu viaje"
+        title={compareRoutes ? 'Elige tu ruta' : 'Confirma tu viaje'}
         top={topFrameShift + confirmationPillTop} /> : null}
       {mapReady && controlsFit ? <View pointerEvents="box-none"
         testID="passenger-map-controls"
@@ -722,7 +750,7 @@ function SmallPin({ color }: { color: string }) {
   return <View accessible={false} style={styles.pinBox}><View style={[styles.pinShape, { backgroundColor: color }]} />
     <View style={[styles.pinCore, { backgroundColor: theme.roles.onAction }]} /></View>;
 }
-function FloatingScreenTitle({ title, top }: { title: 'Confirma tu viaje'; top: number }) {
+function FloatingScreenTitle({ title, top }: { title: 'Confirma tu viaje' | 'Elige tu ruta'; top: number }) {
   const theme = useVimaTheme();
   return <ElementEntrance key={title} testID="passenger-confirmation-pill" pointerEvents="none" exit
     timing={motionTimings.state} style={[styles.floatingTitle, { top, backgroundColor: theme.roles.elevatedSurface }]}>
@@ -853,6 +881,7 @@ function TextAction({ label, onPress, disabled, danger = false }: { label: strin
 
 const [xs, sm, md, lg, base] = t.spacing.scalePx as [number, number, number, number, number];
 const styles = StyleSheet.create({
+  routeConfirmationContent: { gap: 8, paddingTop: 4 },
   fill: { flex: 1 }, center: { textAlign: 'center' },
   root: { flex: 1 },
   primarySurface: { flex: 1 },
