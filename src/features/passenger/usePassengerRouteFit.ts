@@ -31,6 +31,14 @@ export function routeFitCandidate(quote: RideQuote | undefined, origin: Place | 
   } catch { return undefined; }
 }
 
+export function locationFitCandidate(origin: Place | null, destination: Place | null) {
+  if (!origin || !destination) return undefined;
+  try {
+    const coordinates = [normalizeCoordinate(origin.coordinate), normalizeCoordinate(destination.coordinate)];
+    return { key: JSON.stringify(coordinates), coordinates };
+  } catch { return undefined; }
+}
+
 export function usePassengerRouteFit({ quote, origin, destination, comparison, locationsOnly = false, reviewing, confirming, searchActive, ready,
   measuredSheetHeight, confirmationRequest, matching = false, viewport, userControlled = false, recenterRequest }: {
   quote?: RideQuote; origin: Place | null; destination: Place | null; comparison?: readonly RideQuote[]; locationsOnly?: boolean;
@@ -40,13 +48,7 @@ export function usePassengerRouteFit({ quote, origin, destination, comparison, l
   viewport?: { width: number; height: number; topOcclusion: number };
 }): PassengerRouteFitIntent | undefined {
   const candidate = useMemo(() => {
-    if (locationsOnly) {
-      if (!origin || !destination) return;
-      try {
-        const coordinates = [normalizeCoordinate(origin.coordinate), normalizeCoordinate(destination.coordinate)];
-        return { key: JSON.stringify(coordinates), coordinates };
-      } catch { return undefined; }
-    }
+    if (locationsOnly) return locationFitCandidate(origin, destination);
     if (comparison?.length) {
       const routes = comparison.map(option => routeFitCandidate(option, origin, destination)).filter(option => !!option);
       if (routes.length > 1) return { key: JSON.stringify(routes.map(option => option.key)), coordinates: routes.flatMap(option => option.coordinates) };
@@ -59,8 +61,9 @@ export function usePassengerRouteFit({ quote, origin, destination, comparison, l
   const key = candidate && !searchActive && (reviewing ? `review:${candidate.key}`
     : (confirming && confirmationRequest || matching) ? `route:${candidate.key}` : undefined);
   // Only settled, measured geometry authorizes another fit. Re-renders, animation
-  // frames and GPS samples never create intents. Reviewing retains its existing fit.
-  const geometry = !reviewing && viewport ? JSON.stringify([
+  // frames and GPS samples never create intents. Product pin review also waits for the visible viewport.
+  const fitVisibleViewport = !reviewing || locationsOnly;
+  const geometry = fitVisibleViewport && viewport ? JSON.stringify([
     viewport.width, viewport.height, viewport.topOcclusion, measuredSheetHeight,
   ].map(value => Math.round(value ?? 0))) : '';
   const viewportWidth = viewport?.width; const viewportHeight = viewport?.height;
@@ -75,7 +78,7 @@ export function usePassengerRouteFit({ quote, origin, destination, comparison, l
     setIssued({ token, intent: { sequence: ++serial.current, coordinates: candidate.coordinates,
       sheetHeight: measuredSheetHeight, confirmationBottomPadding: confirming ? 28 : 0,
       ...(viewportWidth !== undefined && viewportHeight !== undefined ? { viewportSize: { width: viewportWidth, height: viewportHeight } } : {}),
-      ...(!reviewing ? { safetyMargin: passengerRouteSafetyMargin } : {}) } });
-  }, [candidate, key, token, measuredSheetHeight, ready, confirming, reviewing, userControlled, viewportWidth, viewportHeight]);
+      ...(fitVisibleViewport ? { safetyMargin: passengerRouteSafetyMargin } : {}) } });
+  }, [candidate, key, token, measuredSheetHeight, ready, confirming, fitVisibleViewport, userControlled, viewportWidth, viewportHeight]);
   return ready && !userControlled && token && issued?.token === token ? issued.intent : undefined;
 }

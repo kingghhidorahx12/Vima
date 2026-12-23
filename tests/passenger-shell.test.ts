@@ -1521,23 +1521,57 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
   } };
   const tree: ReactTestRenderer = await h.render(gateway);
   const map = () => host(tree, 'PassengerMapContent').props;
+  const nativeMap = () => host(tree, 'NativeMapBoundary');
+  const label = (quoteId: string) => 'route-map-choice-' + quoteId;
+  const withId = (testID: string) => tree.root.findAll(node => node.props.testID === testID);
+  const region = { nativeEvent: { userInteraction: true, center: [0, 0], bearing: 0 } };
   try {
     await settle(); await press(tree, '¿A dónde vamos?');
     await press(tree, fixturePlaces[1]!.name + ', ' + fixturePlaces[1]!.address);
     await settle(); await mapLayout(tree);
     assert.equal(map().quote, undefined);
     assert.equal(map().alternateRoutes, undefined);
-    assert.equal(map().routeSelection, undefined);
     assert.ok(map().origin && map().destination);
+    const pinCoordinates = [map().origin.coordinate, map().destination.coordinate];
+    h.projection.project = async () => [-30, 300]; // GPS outside the viewport after pin fit.
+    await act(async () => nativeMap().props.onDidFinishLoadingMap());
+    await measure(tree);
+    await new Promise(resolve => setTimeout(resolve, 170)); await settle();
+    assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
+    assert.equal(map().fitRoute.safetyMargin, 28);
+    assert.equal(withId('passenger-location-cta').length, 0);
+    assert.equal(withId('passenger-review-recenter').length, 0);
+    assert.equal(withId(label('best-route')).length, 0);
+    await act(async () => nativeMap().props.onTouchStart());
+    assert.equal(withId('passenger-review-recenter').length, 0);
+    await act(async () => nativeMap().props.onRegionWillChange(region));
+    assert.ok(id(tree, 'passenger-review-recenter'));
+    assert.equal(map().fitRoute, undefined);
+    await press(tree, 'Recentrar ubicaciones');
+    assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
+    assert.equal(withId('passenger-review-recenter').length, 0);
+
+    h.projection.project = async (point: number[]) => pinCoordinates.some(([lng, lat]: number[]) => point[0] === lng && point[1] === lat)
+      ? [320, 140] : [160, 225];
     await press(tree, 'Confirmar ubicaciones'); await settle();
-    assert.equal(map().routeSelection.selected, 'best-route');
-    assert.deepEqual(map().routeSelection.options.map((option: RideQuote) => option.id), ['best-route', 'alternate-route']);
+    await measure(tree);
+    await act(async () => nativeMap().props.onRegionDidChange(region));
+    assert.equal(map().quote.id, 'best-route');
+    assert.deepEqual(map().alternateRoutes.map((option: RideQuote) => option.id), ['alternate-route']);
+    assert.ok(id(tree, label('best-route')).props.accessibilityState.checked);
+    assert.equal(nativeMap().findAll(node => node.props.testID === label('best-route')).length, 0);
+    assert.equal(withId(label('alternate-route')).length, 0); // Overlapping labels use the panel action.
+
+    await act(async () => nativeMap().props.onRegionWillChange(region));
+    assert.equal(withId(label('best-route')).length, 0);
+    h.projection.project = async () => { throw new Error('Projection unavailable'); };
+    await act(async () => nativeMap().props.onRegionDidChange(region));
+    assert.equal(withId(label('best-route')).length, 0);
     assert.ok(id(tree, 'passenger-compact-route-summary'));
     const interaction = host(tree, 'SheetBoundary').props.interaction;
     assert.ok(interaction.height - interaction.targetOffset <= interaction.height * 0.40 + 1);
     assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 0);
     await press(tree, 'Cambiar ruta, 1 de 2');
-    assert.equal(map().routeSelection.selected, 'alternate-route');
     assert.equal(map().quote.id, 'alternate-route');
     await press(tree, 'Avisos de la ruta');
     assert.ok(tree.root.findAllByType('Modal' as never).length);

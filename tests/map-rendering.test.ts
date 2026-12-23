@@ -526,24 +526,42 @@ test('both passenger fit intents use measured occlusion and exclude exterior mar
   }
 });
 
-test('route bubbles render on actual paths and can select an alternative', async () => {
+test('route labels project real paths and ignore a late projection during camera movement', async () => {
   const h = createMapHarness({ reduced: true });
   const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
   const option = (id: string, latitude: number, minutes: number) => ({ id, distanceKm: 2, durationMinutes: minutes,
     route: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-99.1, latitude], [-99.0, latitude]] } } });
   const options = [option('a', 19.0, 8), option('b', 19.01, 9)];
+  const origin = [-99.1, 19.0]; const destination = [-99.0, 19.01];
+  const projected: number[][] = [];
+  let pending: Promise<void> | undefined;
+  const map = { current: { project: async ([lng, lat]: number[]) => {
+    projected.push([lng!, lat!]);
+    await pending;
+    return [90 + (lng! + 99.1) * 1450, lat! < 19.005 ? 190 : 310];
+  } } };
   let chosen = '';
-  const tree: ReactTestRenderer = await h.render(React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
-    choose: (id: string) => { chosen = id; } }));
+  const scene = (cameraRevision?: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
+    choose: (id: string) => { chosen = id; }, map, cameraRevision, origin, destination, top: 80, right: 320, bottom: 500 });
+  const tree: ReactTestRenderer = await h.render(scene(0));
+  const radios = () => tree.root.findAll(node => node.type === ('Pressable' as never) && node.props.accessibilityRole === 'radio');
   try {
-    const markers = tree.root.findAllByType('MapLibreMarker' as never);
-    assert.equal(markers.length, 2);
-    assert.equal(markers[1]!.props.anchor, 'bottom');
-    assert.equal(markers[1]!.props.lngLat[1], 19.01);
-    const radios = tree.root.findAll(node => node.type === ('Pressable' as never) && node.props.accessibilityRole === 'radio');
-    assert.equal(radios[0]!.props.accessibilityState.checked, true);
-    assert.equal(radios[1]!.props.accessibilityState.checked, false);
-    await h.act(async () => radios[1]!.props.onPress());
+    assert.equal(tree.root.findAllByType('MapLibreMarker' as never).length, 0);
+    assert.ok(projected.some(([lng, lat]) => lng! > -99.1 && lng! < -99.0 && lat === 19.01));
+    assert.equal(radios().length, 2);
+    assert.equal(radios()[0]!.props.accessibilityState.checked, true);
+    assert.equal(radios()[1]!.props.accessibilityState.checked, false);
+    await h.act(async () => radios()[1]!.props.onPress());
     assert.equal(chosen, 'b');
+
+    const late = Promise.withResolvers<void>(); pending = late.promise;
+    await h.act(async () => tree.update(scene(1)));
+    assert.equal(radios().length, 0);
+    await h.act(async () => tree.update(scene()));
+    await h.act(async () => late.resolve());
+    assert.equal(radios().length, 0);
+    pending = undefined;
+    await h.act(async () => tree.update(scene(2)));
+    assert.equal(radios().length, 2);
   } finally { await h.act(async () => tree.unmount()); }
 });

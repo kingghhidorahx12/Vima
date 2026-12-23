@@ -2,6 +2,8 @@
 
 ## Passenger — comparación de rutas
 
+- El video Android del 23 de diciembre muestra pantalla gris a partir de «Confirmar ubicaciones». Se republicó de forma temporal la OTA de 5cbaa23 en el mismo canal. La corrección monta las etiquetas como controles de React Native encima del mapa. Las proyecta al asentarse la cámara y conserva «Cambiar ruta» si una etiqueta se superpone, queda fuera del área útil o falla la proyección. Los trazados siguen siendo los de las cotizaciones.
+- En la revisión se encuadran sólo los dos pines usando la altura visible. El control «Recentrar ubicaciones» aparece arriba tras desplazar el mapa. El GPS queda disponible en Home. Repetición del recorrido en Android pendiente.
 - La revisión muestra los pines de origen y destino. Tras confirmar, las alternativas aparecen con tiempo y tarifa sobre su trazado. El panel inferior tiene el resumen de la selección, acceso a avisos y la acción de solicitar. Se conserva la opción elegida hasta crear el viaje.
 - Entre alternativas válidas se comparan autopistas, periféricos, avenidas y calles locales con la jerarquía vial de toda la zona operativa de Atlacomulco. Si la cobertura de las clases no permite comparar, se conservan las opciones del proveedor con su información de autopistas. Los límites combinan distancia y ETA con tráfico. Un ahorro de al menos 15% en distancia admite hasta tres minutos adicionales. Una ruta con aviso de cierre no sube en el orden. La clasificación se calcula localmente en el Gateway con el [extracto vial](../gateway/data/README.md).
 

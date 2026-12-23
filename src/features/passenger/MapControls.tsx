@@ -101,7 +101,9 @@ function LayerMenuRow({ layer, available, checked, onPress }: {
   </Pressable></Animated.View>;
 }
 
-export function LocationCTA({ busy, onPress, label = 'Tu ubicación' }: { busy: boolean; onPress: () => void; label?: string }) {
+export function LocationCTA({ busy, onPress, label = 'Tu ubicación', iconOnly = false }: {
+  busy: boolean; onPress: () => void; label?: string; iconOnly?: boolean;
+}) {
   const { reducedMotion } = useMotionPolicy();
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
@@ -109,12 +111,14 @@ export function LocationCTA({ busy, onPress, label = 'Tu ubicación' }: { busy: 
   return <ElementEntrance><Animated.View style={feedback.style}><Pressable accessibilityRole="button" accessibilityLabel={label}
     accessibilityState={{ busy }} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     onPress={() => { void semanticHaptics('toggle'); onPress(); }}
-    style={({ pressed }) => [styles.location, presentation.floating,
+    style={({ pressed }) => [styles.location, iconOnly && styles.locationIcon, presentation.floating,
       pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }]}>
     {busy && !reducedMotion ? <ActivityIndicator size="small" color={theme.roles.location} />
       : <VimaGlyph name="recenter" color={theme.roles.location} />}
-    <VimaText variant="bodySmall">{label}</VimaText>
-    <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
+    {!iconOnly ? <>
+      <VimaText variant="bodySmall">{label}</VimaText>
+      <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
+    </> : null}
   </Pressable></Animated.View></ElementEntrance>;
 }
 
@@ -163,6 +167,7 @@ export function MapControl({ label, icon, onPress, disabled = false, active = fa
   </Animated.View>;
 }
 const styles = StyleSheet.create({
+  locationIcon: { width: locationCtaHeight, paddingHorizontal: 0, justifyContent: 'center' },
   location: { ...surfaces.floating, borderRadius: t.radii.pillPx, minHeight: locationCtaHeight, flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: t.spacing.scalePx[2], gap: t.spacing.scalePx[1] },
   buttonDisabled: { opacity: 0.5 },

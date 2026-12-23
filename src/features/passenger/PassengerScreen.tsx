@@ -20,9 +20,10 @@ import { VimaLaunchSurface } from '../../motion/VimaLaunchSurface';
 import { motionDistances, motionTimings } from '../../motion/timing';
 import { PassengerMap, type PassengerMapConfig } from './PassengerMap';
 import { RouteNotices, RouteSelectionSummary } from './RouteChoices';
+import { RouteMapOptions } from './RouteMapOptions';
 import { PassengerRideShell } from './PassengerRideShell';
 import { PassengerBottomNavigation, bottomNavigationHeight } from './PassengerBottomNavigation';
-import { routeFitCandidate, usePassengerRouteFit } from './usePassengerRouteFit';
+import { routeFitCandidate, locationFitCandidate, usePassengerRouteFit } from './usePassengerRouteFit';
 import { isMatching, validDraft, type Assignment, type OriginStatus, type PassengerGateway, type Place, type RideQuote } from './model';
 import { usePassengerFlow } from './usePassengerFlow';
 import { matchingPolicy } from './matchingPolicy';
@@ -87,6 +88,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [topChromeHeight, setTopChromeHeight] = useState(0);
   const [visibleSheetMeasure, setVisibleSheetMeasure] = useState<{ key: string; height: number }>();
   const nativeMap = useRef<VimaMapRef>(null);
+  const cameraRevision = useRef(0);
+  const [settledCamera, setSettledCamera] = useState<number | undefined>(0);
   const homeSearchPress = usePressFeedback();
   const errorPress = usePressFeedback();
   const backPress = usePressFeedback();
@@ -244,8 +247,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const routeSheetSettled = settledSheetHeight !== undefined && visibleSheetHeight !== undefined &&
     Math.abs(visibleSheetHeight - settledSheetHeight) < 1;
   const routeViewportActive = !flow.field && (reviewing || flow.phase === 'confirm' || flow.phase === 'requesting' || matching);
-  const routeCanRecenter = useMemo(() => routeViewportActive && !reviewing && !!routeFitCandidate(flow.quote, flow.origin, flow.destination),
-    [routeViewportActive, reviewing, flow.quote, flow.origin, flow.destination]);
+  const routeCanRecenter = useMemo(() => routeViewportActive && (reviewLocationsOnly
+    ? !!locationFitCandidate(flow.origin, flow.destination)
+    : !reviewing && !!routeFitCandidate(flow.quote, flow.origin, flow.destination)),
+    [routeViewportActive, reviewLocationsOnly, reviewing, flow.quote, flow.origin, flow.destination]);
   const routeFit = usePassengerRouteFit({ quote: flow.quote, origin: flow.origin, destination: flow.destination,
     comparison: compareRoutes ? flow.routeChoices : undefined, locationsOnly: reviewLocationsOnly,
     reviewing, confirming: (flow.phase === 'confirm' || flow.phase === 'requesting') && !reviewing,
@@ -270,6 +275,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const locationCtaVisible = mapReady && locationFits &&
     (routeCanRecenter ? mapUserControlled : locationVisibility.outside || centered ||
       homeFloatingSearch && homePanNeedsRecenter && !!flow.currentLocation);
+  const reviewRecenterVisible = reviewLocationsOnly && routeCanRecenter && locationCtaVisible;
   const announcedAssignment = useRef<string | undefined>(undefined);
   useEffect(() => {
     scrollOffset.current = 0;
@@ -655,7 +661,12 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       <PassengerRideShell trip={flow.trip} mapViewportStyle={[styles.mapViewport, { backgroundColor: theme.roles.background }]}
         map={{ ref: nativeMap, compass: false,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
-          onRegionWillChange: locationVisibility.start, onRegionDidChange: event => {
+          onRegionWillChange: event => {
+            locationVisibility.start();
+            if (reviewLocationsOnly && event.nativeEvent.userInteraction) setMapUserControlled(true);
+            if (compactConfirmation) setSettledCamera(undefined);
+          }, onRegionDidChange: event => {
+            if (compactConfirmation) setSettledCamera(++cameraRevision.current);
           if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing);
           locationVisibility.settled();
           const target = pendingCenter.current;
@@ -664,10 +675,16 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             void semanticHaptics('pinCorrect');
           }
         }, onTouchStart: () => { pendingCenter.current = null; setRecentering(false); dismissKeyboard();
-          setMapUserControlled(true); if (homeFloatingSearch) setHomePanNeedsRecenter(true); },
+          if (!reviewLocationsOnly) setMapUserControlled(true);
+          if (homeFloatingSearch) setHomePanNeedsRecenter(true); },
           onPress: event => { setIncident(null); if (pickingMap) setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
-        mapContent={<PassengerMap quote={reviewLocationsOnly ? undefined : flow.quote} routeSelection={mapRouteSelection}
+        mapOverlay={compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection && flow.origin && flow.destination
+          ? <RouteMapOptions {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
+            origin={flow.origin.coordinate} destination={flow.destination.coordinate}
+            top={topOcclusion} right={mapWidth - (controlsFit ? t.spacing.mobileHorizontalMarginPx + mapControlSize + 8 : 8)}
+            bottom={usefulHeight - (locationCtaVisible ? locationCtaHeight + t.spacing.scalePx[2]! : 0)} /> : null}
+        mapContent={<PassengerMap quote={reviewLocationsOnly ? undefined : flow.quote}
           alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
@@ -677,7 +694,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             kind: flow.field === 'origin' && searchAction === 'map' ? 'origin' : 'destination' } : null}
           cameraMode={routeViewportActive || mapUserControlled ? 'user-controlled' : 'automatic'} config={mapConfig}
           topOcclusion={topOcclusion}
-          locationCtaVisible={locationCtaVisible}
+          locationCtaVisible={locationCtaVisible && !reviewRecenterVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           layersMenuOpen={layersOpen}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
@@ -722,7 +739,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             onPress={() => setNorthRequest(value => (value ?? 0) + 1)} />}
           open={layersOpen} onOpen={() => setLayersOpen((value) => !value)} onToggle={toggleMapLayer} />
       </View> : null}
-      {locationCtaVisible ?
+      {reviewRecenterVisible ? <View testID="passenger-review-recenter" pointerEvents="box-none"
+        style={[styles.reviewRecenter, { top: topFrameShift + 8 }]}>
+        <LocationCTA busy={false} onPress={recenterMap} label="Recentrar ubicaciones" iconOnly />
+      </View> : null}
+      {locationCtaVisible && !reviewRecenterVisible ?
         <View testID="passenger-location-cta" pointerEvents="box-none"
           style={[styles.locationCTA, { bottom: (homeFloatingSearch ? bottomFootprint + t.spacing.scalePx[1]!
             : height - usefulHeight + t.spacing.scalePx[2]!) }]}>
@@ -1000,4 +1021,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: sm, borderRadius: t.radii.pillPx },
   mapControls: { position: 'absolute', right: t.spacing.mobileHorizontalMarginPx },
   locationCTA: { position: 'absolute', alignSelf: 'center' },
+  reviewRecenter: { position: 'absolute', right: t.spacing.mobileHorizontalMarginPx },
 });
