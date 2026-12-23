@@ -219,14 +219,15 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       const targetOffset = sheetFrameHeight - panelHeight;
       return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
     }
+    const base = rideSheetGeometry(sheetFrameHeight, snap);
     if (compactConfirmation) {
+      const minimum = sheetFrameHeight - base.maxOffset;
       const maximum = sheetFrameHeight * 0.40;
       const measured = contentMeasure?.key === measureKey && headerMeasure?.key === measureKey;
-      const visibleHeight = Math.min(maximum, measured && naturalHeight ? naturalHeight : 160);
+      const visibleHeight = Math.max(minimum, Math.min(maximum, measured ? naturalHeight : minimum));
       const targetOffset = sheetFrameHeight - visibleHeight;
       return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
     }
-    const base = rideSheetGeometry(sheetFrameHeight, snap);
     if (flow.field || !naturalHeight) return createRideSheetInteraction(sheetFrameHeight, base.targetOffset, [base.targetOffset]);
     // Content determines the single valid rest position while preserving the current drag range.
     const maximum = flow.phase === 'home' && !reviewing ? sheetFrameHeight * 0.60 : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[2]! / 100;

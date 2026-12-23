@@ -1499,6 +1499,39 @@ test('cold Passenger layout remeasures after the first real frame without restar
   }
 });
 
+test('Passenger confirms locations on a tall Android viewport with the real sheet validator', async () => {
+  const fixture = createPassengerFixtureGateway(clock);
+  const h = createHarness({}, { realRideSheet: true });
+  const gateway = { ...fixture.gateway, routeComparison: true };
+  const tree: ReactTestRenderer = await h.render(gateway);
+  const sheet = () => tree.root.findByType(h.load('src/design/components/VimaRideSheet.tsx').VimaRideSheet);
+  try {
+    await settle();
+    await mapLayout(tree, 820);
+    await press(tree, '¿A dónde vamos?');
+    await press(tree, fixturePlaces[1]!.name + ', ' + fixturePlaces[1]!.address);
+    assert.equal(host(tree, 'PassengerMapContent').props.quote, undefined);
+    await press(tree, 'Confirmar ubicaciones');
+    assert.ok(id(tree, 'passenger-compact-route-summary'));
+    const initial = sheet().props.interaction;
+    assert.equal(initial.height, 820);
+    assert.equal(initial.targetOffset, initial.maxOffset);
+
+    const measurePanel = async (height: number) => {
+      await act(async () => {
+        id(tree, 'passenger-sheet-header').props.onLayout({ nativeEvent: { layout: { height: 28 } } });
+        id(tree, 'passenger-sheet-content').props.onLayout({ nativeEvent: { layout: { height } } });
+      });
+      const { height: frame, targetOffset } = sheet().props.interaction;
+      return frame - targetOffset;
+    };
+    assert.equal(await measurePanel(100), initial.height - initial.maxOffset);
+    assert.equal(await measurePanel(232), 260);
+    assert.equal(await measurePanel(500), initial.height * 0.40);
+    assert.equal(h.mounted.map, 1);
+  } finally { await act(async () => tree.unmount()); h.client.clear(); fixture.controls.dispose(); }
+});
+
 test('Passenger reviews pins, compares on the map and submits the selected quote', async () => {
   const { syntheticPricing, syntheticRoute } = await import('./support/pricing-fixture.ts');
   const { priceTrip } = await import('../gateway/pricing/engine.ts');
