@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { createTomTomAdapter, normalizeProviderRouteOptions } from '../gateway/tomtom.ts';
+import { createTomTomAdapter, normalizeProviderRouteOptions, providerCanonicalId } from '../gateway/tomtom.ts';
 import { createGateway } from '../gateway/server.ts';
 import { readFileSync } from 'node:fs';
 import { gatewayConfig } from '../gateway/config.ts';
@@ -70,6 +70,82 @@ test('a provider rejecting alternatives falls back to one route without retrying
       assert.deepEqual(routes[0]?.geometry.geometry.coordinates, primaryPath);
       assert.deepEqual(calls, [2, 0]);
     }
+  }
+});
+
+const bombateviId = 'Lb6JLxler7sJScmwmKcHlA';
+const bombateviCoordinate = [-99.881, 19.8124] as const;
+const jazminPublicOrigin = [-99.878706, 19.808601] as const;
+const mainRoadEntrance = [-99.881197, 19.812271] as const;
+const boulevardEntrance = [-99.88099, 19.81214] as const;
+const bombateviPath = [[...jazminPublicOrigin], [-99.879389, 19.808311], [-99.88038, 19.81042], [-99.8812489, 19.8122498]];
+const bombateviAlternative = [[...jazminPublicOrigin], [-99.878143, 19.809168], [-99.879739, 19.809071], [-99.8812489, 19.8122498]];
+
+const bombateviPricing = { status: 'ready' as const, config: { ...profile.config, regions: [{ id: 'atlacomulco',
+  polygon: [[-100, 19], [-99, 19], [-99, 20], [-100, 20], [-100, 19]] as const }] } };
+
+test('quotes Bombatevi through its preferred carretera entrance without changing the destination pin or ID', async () => {
+  const calls: Record<string, unknown>[] = [];
+  const cfg = gatewayConfig({});
+  const adapter = createTomTomAdapter('test-key', cfg, async (_url, init) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return Response.json({ routes: [providerRoute(bombateviPath, 556, 126, 0, {}),
+      providerRoute(bombateviAlternative, 724, 168, 0, {})] });
+  });
+  const service = createQuoteService(adapter, cfg, bombateviPricing);
+  const ids = [bombateviId, providerCanonicalId('pois', bombateviId)];
+  for (const [index, id] of ids.entries()) {
+    const requested = { ...draft, operationId: 'bombatevi-access-test-' + index,
+      origin: { ...draft.origin, coordinate: jazminPublicOrigin },
+      destination: { id, name: 'Gasolinera Bombatevi', address: '', coordinate: bombateviCoordinate } };
+    const quoted = await service.quote(requested, signal(), 'rider', true);
+    assert.equal(quoted.status, 'priced');
+    assert.deepEqual(quoted.quote.destination, requested.destination);
+    assert.equal(quoted.quote.route.distanceMeters, 556);
+    assert.deepEqual(quoted.quote.route.geometry.geometry.coordinates, bombateviPath);
+    assert.equal(quoted.alternatives?.[0]?.route.distanceMeters, 724);
+    assert.deepEqual(calls[index]?.routePlanningLocations, { origin: { type: 'Point', coordinates: jazminPublicOrigin },
+      destination: { type: 'Point', coordinates: bombateviCoordinate } });
+    assert.deepEqual(calls[index]?.legs, [{ routeStop: { preferredEntryPointIndex: 0,
+      entryPoints: { type: 'MultiPoint', coordinates: [mainRoadEntrance, boulevardEntrance] } } }]);
+    assert.equal(calls[index]?.traffic, 'live');
+  }
+  assert.equal(calls.length, 2);
+});
+
+test('preferred entrances do not affect nearby POIs, moved pins or itineraries with stops', async () => {
+  const requests: Record<string, unknown>[] = [];
+  const adapter = createTomTomAdapter('test-key', gatewayConfig({}), async (_url, init) => {
+    requests.push(JSON.parse(String(init?.body)));
+    return Response.json({ routes: [providerRoute(bombateviPath, 556, 126, 0, {})] });
+  });
+  const service = createQuoteService(adapter, gatewayConfig({}), bombateviPricing);
+  const origin = { ...draft.origin, coordinate: jazminPublicOrigin };
+  const destination = { id: bombateviId, name: 'Gasolinera Bombatevi', address: '', coordinate: bombateviCoordinate };
+  const stop = { id: 'paseo', name: 'Paseo del Jazmín', address: '', coordinate: [-99.879389, 19.808311] };
+  for (const [i, quote] of [
+    { destination: { ...destination, id: 'other-business' }, stops: [] },
+    { destination: { ...destination, coordinate: [-99.8801, 19.8128] }, stops: [] },
+    { destination, stops: [stop] },
+  ].entries()) {
+    await service.quote({ ...quote, origin, operationId: 'bombatevi-other-test-' + i }, signal(), 'rider', true);
+  }
+  assert.equal(requests.length, 3);
+  assert.ok(requests.every(body => body.legs === undefined));
+});
+
+test('Orbis may reject the preferred access without breaking the original route or retrying a quota error', async () => {
+  for (const status of [422, 429]) {
+    const attempts: boolean[] = [];
+    const adapter = createTomTomAdapter('test-key', gatewayConfig({}), async (_url, init) => {
+      const hasPreferred = !!JSON.parse(String(init?.body)).legs;
+      attempts.push(hasPreferred);
+      return hasPreferred ? new Response(null, { status }) : Response.json({ routes: [primary] });
+    });
+    const result = adapter.routeOptions({ origin: jazminPublicOrigin, destination: bombateviCoordinate, stops: [],
+      destinationEntryPoints: [mainRoadEntrance, boulevardEntrance] }, signal());
+    if (status === 422) { assert.equal((await result).length, 1); assert.deepEqual(attempts, [true, false]); }
+    else { await assert.rejects(result, { code: 'network_recoverable' }); assert.deepEqual(attempts, [true]); }
   }
 });
 

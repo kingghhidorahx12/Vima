@@ -2,6 +2,7 @@
 
 ## Passenger — comparación de rutas
 
+- Bombatevi tiene un acceso vehicular confirmado en Carretera a Toxi que falta en los datos de TomTom. El Gateway envía ese acceso como preferido y conserva el acceso del boulevard como opción del proveedor para este POI verificado. La identidad, el pin y los lugares guardados se conservan. Orbis calcula los recorridos y las tarifas usan sus métricas. Con un punto público de El Jazmín, la ruta por Carretera a Toxi fue de 556 m y 126 s frente a 689 m y 161 s con el acceso anterior. Validación del trayecto exacto en el teléfono pendiente.
 - Las OTA Android 01a29ef5 y 01a2a3b5 mostraron pantalla gris al confirmar las ubicaciones. Se reprodujo con el panel real: el alto provisional de 160 dp generaba un desplazamiento fuera del rango permitido y lanzaba «Invalid allowed sheet offsets for this state». El panel reserva el mínimo aprobado del 24 % hasta medir el contenido y ajusta la altura medida entre 24 % y 40 %. Las etiquetas se montan como controles de React Native encima del mapa. Las proyecta al asentarse la cámara y conserva «Cambiar ruta» si una etiqueta se superpone, queda fuera del área útil o falla la proyección. Los trazados siguen siendo los de las cotizaciones.
 - En la revisión se encuadran sólo los dos pines usando la altura visible. El control «Recentrar ubicaciones» aparece arriba tras desplazar el mapa. El GPS queda disponible en Home. Repetición del recorrido en Android pendiente.
 - La revisión muestra los pines de origen y destino. Tras confirmar, las alternativas aparecen con tiempo y tarifa sobre su trazado. El panel inferior tiene el resumen de la selección, acceso a avisos y la acción de solicitar. Se conserva la opción elegida hasta crear el viaje.
@@ -9,7 +10,7 @@
 
 - Passenger productivo compara hasta tres recorridos de TomTom con tiempo con tráfico, distancia, tarifa estimada y avisos viales disponibles. El panel destaca el menor tiempo y la menor tarifa cuando hay una sola opción que cumple el criterio.
 - El Gateway cotiza cada opción con las tarifas vigentes y guarda la opción elegida en el viaje. Si TomTom rechaza la petición de alternativas por formato, vuelve a la ruta única. Un límite de cuota no dispara otra consulta.
-- El APK Android con Google usa runtime 0.0.3 y canal product-access-preview. Publicación coordinada con el Gateway productivo de Railway. La prueba física del comparador y el acceso de Gasolinera Bombatevi por Carretera a Toxi siguen pendientes.
+- El APK Android con Google usa runtime 0.0.3 y canal product-access-preview. Publicación coordinada con el Gateway productivo de Railway. La prueba física del comparador sigue pendiente para el resto de recorridos.
 
 ## Passenger P1 — versión y zoom QA 57021, preparación OTA 2026-10-15
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { allowFields, coordinate, query } from '../validation.ts';
 import { GeospatialError, type ResolvedPlace, type RouteResult } from '../../src/services/geospatial/contracts.ts';
-import type { TomTomAdapter, UpstreamContext } from '../tomtom.ts';
+import { verifiedDestinationAccess, type TomTomAdapter, type UpstreamContext } from '../tomtom.ts';
 import type { GatewayConfig } from '../config.ts';
 import type { PricingConfiguration } from './config.ts';
 import { selectPricing } from './selector.ts';
@@ -29,7 +29,9 @@ export function createQuoteService(adapter: TomTomAdapter, gateway: GatewayConfi
     const fingerprint = JSON.stringify(includeOptions ? [draft, 'route-options'] : draft);
     return store.getOrCreate(b.operationId, fingerprint, async () => {
       let routes: RouteResult[];
-      const input = { origin: draft.origin.coordinate, destination: draft.destination.coordinate, stops: draft.stops.map(p => p.coordinate) };
+      const entryPoints = draft.stops.length ? undefined : verifiedDestinationAccess(draft.destination);
+      const input = { origin: draft.origin.coordinate, destination: draft.destination.coordinate,
+        stops: draft.stops.map(p => p.coordinate), ...(entryPoints ? { destinationEntryPoints: entryPoints } : {}) };
       try { routes = includeOptions && selection ? await adapter.routeOptions(input, context) : [await adapter.route(input, context)]; }
       catch { throw new GeospatialError('route_unavailable'); }
       const [route, ...alternatives] = routes;

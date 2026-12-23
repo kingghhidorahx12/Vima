@@ -5,6 +5,7 @@ import { decodePlace, decodeRoute } from '../src/services/geospatial/normalize.t
 import type { GatewayConfig } from './config.ts';
 import { allowFields, record } from './validation.ts';
 import { preferMainRoads } from './roadPreference.ts';
+import { distanceMeters } from '../src/services/geospatial/placeIdentity.ts';
 import type { DiscoverReference, PlaceReference, ProviderReference } from './state.ts';
 import { regionForText } from '../src/services/geospatial/regionalRanking.ts';
 
@@ -14,6 +15,22 @@ export interface UpstreamContext { signal: AbortSignal; sessionId?: string; stat
 export interface ProviderChoice { suggestion: PlaceSuggestion & { coordinate?: Coordinate; providerRef?: string }; reference: ProviderReference }
 export const providerCanonicalId = (type: string, id: string) =>
   `tomtom:${createHash('sha256').update(`${type}:${id}`).digest('hex').slice(0, 32)}`;
+type GatewayRouteRequest = RouteRequest & { readonly destinationEntryPoints?: readonly Coordinate[] };
+const bombatevi = {
+  position: [-99.881, 19.8124],
+  entryPoints: [[-99.881197, 19.812271], [-99.88099, 19.81214]],
+} as const;
+const bombateviProviderId = 'Lb6JLxler7sJScmwmKcHlA';
+const destinationAccessByPlace: ReadonlyMap<string, { position: Coordinate; entryPoints: readonly Coordinate[] }> = new Map([
+  [bombateviProviderId, bombatevi],
+  [providerCanonicalId('pois', bombateviProviderId), bombatevi],
+]);
+
+export function verifiedDestinationAccess(destination: ResolvedPlace) {
+  const place = destinationAccessByPlace.get(destination.id);
+  return place && distanceMeters(place.position, destination.coordinate) <= 25 ? place.entryPoints : undefined;
+}
+
 export interface ProviderShape {
   kind: 'object' | 'array' | 'other';
   type: 'poi' | 'address' | 'street' | 'intersection' | 'area' | 'other';
@@ -187,11 +204,13 @@ export function normalizeProviderRouteOptions(value: unknown): RouteResult[] {
   return preferMainRoads(options);
 }
 
-function routeBody(input: RouteRequest, maxPathAlternativeRoutes = 0) {
+function routeBody(input: RouteRequest, maxPathAlternativeRoutes: number, entryPoints?: readonly Coordinate[]) {
   const point = (coordinate: Coordinate) => ({ type: 'Point', coordinates: coordinate });
   return { routePlanningLocations: { origin: point(input.origin), destination: point(input.destination),
     ...(input.stops.length ? { waypoints: { type: 'MultiPoint', coordinates: input.stops } } : {}) },
-    travelMode: 'car', traffic: 'live', maxPathAlternativeRoutes };
+    travelMode: 'car', traffic: 'live', maxPathAlternativeRoutes,
+    ...(entryPoints ? { legs: [{ routeStop: { preferredEntryPointIndex: 0,
+      entryPoints: { type: 'MultiPoint', coordinates: entryPoints } } }] } : {}) };
 }
 
 export function createTomTomAdapter(key: string | undefined, config: GatewayConfig, fetcher: typeof fetch = fetch,
@@ -235,10 +254,10 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       throw new GeospatialError(error instanceof TypeError ? 'network_recoverable' : unavailable);
     } finally { clearTimeout(timer); }
   }
-  function calculateRoute(input: RouteRequest, context: UpstreamContext, count = 0) {
+  function calculateRoute(input: RouteRequest, context: UpstreamContext, count = 0, entryPoints?: readonly Coordinate[]) {
     const fields = 'summary(lengthInMeters,travelDurationInSeconds,trafficDelayDurationInSeconds),legs.path';
     return request('/maps/orbis/routing/routes/calculate', 3, 'routes(' + fields + (count ? ',sections)' : ')'),
-      context, 'route_unavailable', routeBody(input, count));
+      context, 'route_unavailable', routeBody(input, count, entryPoints));
   }
   return {
     async search(input: string, bias: Coordinate | undefined, autocomplete: boolean, context: UpstreamContext) {
@@ -289,14 +308,20 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       if (!Array.isArray(results)) throw new GeospatialError('invalid_result');
       return results.length ? normalizeProviderPlace(results[0]) : null;
     },
-    async route(input: RouteRequest, context: UpstreamContext) {
-      return normalizeProviderRoute(await calculateRoute(input, context));
-    },
-    async routeOptions(input: RouteRequest, context: UpstreamContext) {
+    async route(input: GatewayRouteRequest, context: UpstreamContext) {
+      const entryPoints = input.destinationEntryPoints;
       try {
-        return normalizeProviderRouteOptions(await calculateRoute(input, context, 2));
+        return normalizeProviderRoute(await calculateRoute(input, context, 0, entryPoints));
       } catch (error) {
-        // When Orbis rejects the option request, retain the existing single-route service.
+        if (!entryPoints || context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
+        return normalizeProviderRoute(await calculateRoute(input, context));
+      }
+    },
+    async routeOptions(input: GatewayRouteRequest, context: UpstreamContext) {
+      try {
+        return normalizeProviderRouteOptions(await calculateRoute(input, context, 2, input.destinationEntryPoints));
+      } catch (error) {
+        // Keep the original single-route calculation if Orbis rejects the options or access points.
         if (context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
         return [normalizeProviderRoute(await calculateRoute(input, context))];
       }
