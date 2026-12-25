@@ -31,7 +31,8 @@ function Notice({ text }: { text: string }) {
   const { roles } = useVimaTheme();
   return <View style={[styles.notice, { backgroundColor: roles.warningWash }]}>
     <VimaGlyph name="info" size={16} color={roles.control} />
-    <VimaText variant="bodySmall" style={[styles.body, { color: roles.textPrimary }]}>{text}</VimaText>
+    <VimaText variant="bodySmall" style={[styles.body, styles.center, { color: roles.textPrimary }]}>{text}</VimaText>
+    <View pointerEvents="none" style={styles.noticeIconSpace} />
   </View>;
 }
 
@@ -40,7 +41,7 @@ export function RouteNotices({ quote }: { quote: RideQuote }) {
   const text = routeNoticeText(quote);
   const mainRoad = snapshot(quote)?.route.conditions?.mainRoad;
   return text || mainRoad ? <View style={styles.list}>
-    {mainRoad ? <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>Por {mainRoad}</VimaText> : null}
+    {mainRoad ? <VimaText variant="bodySmall" style={[styles.center, { color: roles.textSecondary }]}>Por {mainRoad}</VimaText> : null}
     {text ? <Notice text={text} /> : null}
   </View> : null;
 }
@@ -68,25 +69,30 @@ export function RouteSelectionSummary({ quote, index, count, disabled, onNext }:
   const road = conditions?.mainRoad;
   const osm = conditions?.roadSource === 'openstreetmap';
   const notices = routeNoticeText(quote);
+  const hasActions = count > 1 || !!notices;
   return <View testID="passenger-compact-route-summary" style={styles.list}>
     <View style={styles.summaryRow}>
+      {hasActions ? <View style={styles.actionSlot}>
+        {count > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={'Cambiar ruta, ' + (index + 1) + ' de ' + count}
+          accessibilityState={{ disabled }} disabled={disabled} onPress={onNext} style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.subtleSurface }]}>
+          <VimaGlyph name="route" size={16} />
+          <VimaText variant="bodySmall">{index + 1}/{count}</VimaText>
+        </Pressable> : null}
+      </View> : null}
       <View style={styles.body}>
-        <VimaText variant="bodyMedium">{duration} · {distance}{price ? ' · ' + price + ' estimados' : ' · Tarifa no disponible'}</VimaText>
-        <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>
+        <VimaText variant="bodyMedium" style={styles.center}>{duration} · {distance}{price ? ' · ' + price + ' estimados' : ' · Tarifa no disponible'}</VimaText>
+        <VimaText variant="bodySmall" style={[styles.center, { color: roles.textSecondary }]}>
           {[road && 'Por ' + road, count === 1 && 'Una ruta disponible', quote.paymentMethod].filter(Boolean).join(' · ')}
         </VimaText>
       </View>
-      {count > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={'Cambiar ruta, ' + (index + 1) + ' de ' + count}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onNext} style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.subtleSurface }]}>
-        <VimaGlyph name="route" size={16} />
-        <VimaText variant="bodySmall">{index + 1}/{count}</VimaText>
-      </Pressable> : null}
-      {notices ? <Pressable accessibilityRole="button" accessibilityLabel="Avisos de la ruta" disabled={disabled}
-        onPress={() => setShowNotices(true)} style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.warningWash }]}>
-        <VimaGlyph name="info" size={16} />
-      </Pressable> : null}
+      {hasActions ? <View style={styles.actionSlot}>
+        {notices ? <Pressable accessibilityRole="button" accessibilityLabel="Avisos de la ruta" disabled={disabled}
+          onPress={() => setShowNotices(true)} style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.warningWash }]}>
+          <VimaGlyph name="info" size={16} />
+        </Pressable> : null}
+      </View> : null}
     </View>
-    {osm ? <VimaText variant="caption" accessibilityRole="link" style={{ color: roles.textSecondary }}
+    {osm ? <VimaText variant="caption" accessibilityRole="link" style={[styles.center, { color: roles.textSecondary }]}
       onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => {}); }}>
       Jerarquía vial © OpenStreetMap
     </VimaText> : null}
@@ -94,7 +100,7 @@ export function RouteSelectionSummary({ quote, index, count, disabled, onNext }:
       <View style={styles.dialogFrame} accessibilityViewIsModal>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: roles.scrim, opacity: 0.44 }]} />
         <View style={[styles.dialog, { backgroundColor: roles.elevatedSurface, borderColor: roles.border }]}>
-          <VimaText variant="h3" accessibilityRole="header">Avisos de la ruta</VimaText>
+          <VimaText variant="h3" accessibilityRole="header" style={styles.center}>Avisos de la ruta</VimaText>
           <Notice text={notices} />
           <VimaButton label="Volver al mapa" onPress={() => setShowNotices(false)} />
         </View>
@@ -105,6 +111,9 @@ export function RouteSelectionSummary({ quote, index, count, disabled, onNext }:
 
 const styles = StyleSheet.create({
   list: { gap: 4 },
+  center: { textAlign: 'center' },
+  actionSlot: { width: 48 },
+  noticeIconSpace: { width: 16 },
   body: { flex: 1, minWidth: 0, gap: 2 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { minWidth: 48, minHeight: 48, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', gap: 4 },

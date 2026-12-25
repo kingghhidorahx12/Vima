@@ -255,7 +255,7 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(restingStyle(pill).borderRadius, 24);
     assert.equal(restingStyle(pill).gap, 10);
     assert.equal(restingStyle(pill).alignItems, 'center');
-    assert.equal(restingStyle(pill).justifyContent, 'flex-start');
+    assert.equal(restingStyle(pill).justifyContent, 'center');
     assert.equal(restingStyle(pill).paddingLeft, undefined);
     assert.equal(restingStyle(pill).paddingRight, undefined);
     const iconFrame = id(tree, 'passenger-home-search-icon-frame');
@@ -268,12 +268,13 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(style(searchGlyph).lineHeight, 21);
     const searchText = pill.findAll(n => n.props.children === '¿A dónde vamos?' && String(n.type) === 'Text')[0]!;
     assert.equal(style(searchText).fontSize, 16);
+    assert.equal(style(searchText).textAlign, 'center');
     assert.equal(style(searchText).top, undefined);
     assert.equal(style(searchText).transform, undefined);
     assert.equal(restingStyle(pill).borderColor, '#00D68F');
     assert.ok(restingStyle(pill).boxShadow.length > 0);
     assert.deepEqual(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).boxShadow, []);
-    assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).justifyContent, 'flex-start');
+    assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).justifyContent, 'center');
     assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).paddingHorizontal, 24);
     assert.equal(style(host(tree, 'SheetBoundary')).backgroundColor, 'transparent');
     assertDetachedSurface(tree);
@@ -284,6 +285,12 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(style(glow).position, 'absolute');
     assert.equal(style(glow).opacity, 0.18);
     assert.equal(frame.findAll(n => n.props.testID === 'passenger-home-search-glow').length, 1);
+    for (const title of ['Lugares guardados', 'Viajes recientes']) {
+      const heading = tree.root.findAllByType('Text' as never).find(node => node.props.children === title)!;
+      assert.equal(style(heading).textAlign, 'center');
+      const row = heading.parent!.parent!;
+      assert.equal(style(row.children[0] as ReactTestInstance).flex, style(row.children[2] as ReactTestInstance).flex);
+    }
     const homeRecent = tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel?.includes('Plaza Atlacomulco'));
     assert.ok(homeRecent);
     assert.equal(restingStyle(homeRecent).boxShadow, undefined);
@@ -447,6 +454,10 @@ test('review and confirmation put one green address panel first in the sheet con
       spreadDistance: 4, color: '#00D68F' }]);
     for (const row of [origin, destination]) {
       const s = restingStyle(row);
+      assert.equal(style(row.children[0] as ReactTestInstance).width, style(row.children[2] as ReactTestInstance).width);
+      const textRows = row.findAllByType('Text' as never).filter(node => node.props.accessible !== false);
+      assert.ok(textRows.length >= 2);
+      for (const child of textRows) assert.equal(style(child).textAlign, 'center');
       assert.equal(s.borderWidth, 0);
       assert.equal(s.borderRadius, 0);
       assert.deepEqual(s.boxShadow, []);
@@ -1569,7 +1580,7 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     h.projection.project = async () => [-30, 300]; // GPS outside the viewport after pin fit.
     await act(async () => nativeMap().props.onDidFinishLoadingMap());
     await measure(tree);
-    await new Promise(resolve => setTimeout(resolve, 170)); await settle();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 170)); });
     assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
     assert.equal(map().fitRoute.safetyMargin, 28);
     assert.equal(withId('passenger-location-cta').length, 0);
@@ -1600,7 +1611,12 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     h.projection.project = async () => { throw new Error('Projection unavailable'); };
     await act(async () => nativeMap().props.onRegionDidChange(region));
     assert.equal(withId(label('best-route')).length, 0);
-    assert.ok(id(tree, 'passenger-compact-route-summary'));
+    const summary = id(tree, 'passenger-compact-route-summary');
+    const alternativesButton = summary.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Cambiar ruta, 1 de 2')!;
+    const noticesButton = summary.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Avisos de la ruta')!;
+    assert.equal(style(alternativesButton.parent!).width, style(noticesButton.parent!).width);
+    const metrics = summary.findAllByType('Text' as never).find(n => React.Children.toArray(n.props.children).join('').includes('estimados'))!;
+    assert.equal(style(metrics).textAlign, 'center');
     const interaction = host(tree, 'SheetBoundary').props.interaction;
     assert.ok(interaction.height - interaction.targetOffset <= interaction.height * 0.40 + 1);
     assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 0);

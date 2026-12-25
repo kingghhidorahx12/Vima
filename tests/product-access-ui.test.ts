@@ -153,7 +153,11 @@ test('stored session routes to existing Passenger restoration; offline restorati
     const tree: ReactTestRenderer = await h.renderAuth();
     try {
       if (restored) assert.deepEqual(h.calls.at(-1), ['replace', '/passenger']);
-      else { assert.ok(button(tree, 'Reintentar')); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'clear'), false); }
+      else {
+        const title = tree.root.findAllByType('Text' as never).find(node => node.props.children === 'Restaurando tu sesión')!;
+        assert.equal(Object.assign({}, ...[title.props.style].flat(Infinity).filter(Boolean)).textAlign, 'center');
+        assert.ok(button(tree, 'Reintentar')); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'clear'), false);
+      }
     } finally { await h.act(async () => tree.unmount()); }
   }
 });
@@ -198,6 +202,10 @@ test('About Vima is a discrete final Profile section in both themes, without rep
     try {
       const about = tree.root.findByProps({ testID: 'vima-about' });
       const views = tree.root.findAll(n => typeof n.type === 'string');
+      for (const label of ['Mi perfil', account.displayName, 'Cuenta de pasajero', 'Ajustes', 'Acerca de Vima']) {
+        const node = tree.root.findAllByType('Text' as never).find(text => text.props.children === label)!;
+        assert.equal(Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)).textAlign, 'center');
+      }
       assert.ok(views.indexOf(about) > views.indexOf(button(tree, 'Cerrar sesión')));
       assert.equal(about.findAllByType('Pressable' as never).length, 0);
       assert.ok(button(tree, 'Cambiar apariencia'));

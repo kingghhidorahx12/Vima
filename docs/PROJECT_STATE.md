@@ -1,5 +1,9 @@
 # Estado real del proyecto
 
+## Alineación de Passenger y cuenta
+
+- Se centraron el buscador de Inicio, encabezados de sección, revisión de ubicaciones, resumen y etiquetas de rutas, textos de viaje y cierre. En acceso y Perfil, se centraron la restauración, los avisos y la información de cuenta. Las listas de búsqueda mantienen la alineación que agrupa el texto con su miniatura. Verificación visual en Android pendiente.
+
 ## Passenger — comparación de rutas
 
 - Bombatevi tiene un acceso vehicular confirmado en Carretera a Toxi que falta en los datos de TomTom. El Gateway envía ese acceso como preferido y conserva el acceso del boulevard como opción del proveedor para este POI verificado. La identidad, el pin y los lugares guardados se conservan. Orbis calcula los recorridos y las tarifas usan sus métricas. Con un punto público de El Jazmín, la ruta por Carretera a Toxi fue de 556 m y 126 s frente a 689 m y 161 s con el acceso anterior. Validación del trayecto exacto en el teléfono pendiente.

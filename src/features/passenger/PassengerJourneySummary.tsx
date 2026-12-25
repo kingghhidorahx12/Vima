@@ -23,8 +23,8 @@ export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
   const title = state === 'IN_PROGRESS' ? 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
     : state === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : 'Tu conductor va en camino';
   return <View testID="passenger-journey-status" style={styles.heading} accessibilityLiveRegion="polite">
-    <VimaText variant="h3">{title}</VimaText>
-    <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
+    <VimaText variant="h3" style={styles.center}>{title}</VimaText>
+    <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>
       {state === 'IN_PROGRESS' ? `Hacia ${trip.quote.destination.name}` : state === 'PAYMENT_PENDING'
         ? 'El conductor confirmará el pago en efectivo.' : state === 'ARRIVED_PICKUP'
           ? 'Comparte tu código al encontrarte con el conductor.' : trip.assignment ? `Tiempo estimado de recogida: ${trip.assignment.etaMinutes} min` : 'Esperando información del conductor.'}
@@ -44,9 +44,9 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
       {completed ? 'Gracias por viajar con Vima.' : 'Puedes regresar al inicio para preparar otro viaje.'}
     </VimaText>
     {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: theme.roles.subtleSurface, borderColor: theme.roles.border }]}>
-      <VimaText variant="bodyMedium">{total} · Total en efectivo</VimaText>
-      <VimaText variant="bodySmall">{Math.round(settlement.metrics.durationSeconds / 60)} min · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
-      {trip.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {trip.lifecycle.disputeId}</VimaText> : null}
+      <VimaText variant="bodyMedium" style={styles.center}>{total} · Total en efectivo</VimaText>
+      <VimaText variant="bodySmall" style={styles.center}>{Math.round(settlement.metrics.durationSeconds / 60)} min · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
+      {trip.lifecycle?.disputeId ? <VimaText variant="caption" selectable style={styles.center}>Referencia de pago: {trip.lifecycle.disputeId}</VimaText> : null}
     </View> : null}
     <VimaButton label="Volver al inicio" onPress={onHome} />
   </View>;

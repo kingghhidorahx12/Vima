@@ -344,7 +344,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <View testID="passenger-home-search-icon-frame" style={styles.homeSearchIconFrame}>
           <VimaGlyph name="search" color={theme.roles.control} size={21} />
         </View>
-        <VimaText variant="bodyMedium">¿A dónde vamos?</VimaText>
+        <VimaText variant="bodyMedium" style={styles.searchPrompt}>¿A dónde vamos?</VimaText>
       </Pressable></Animated.View> : null}
       {destinationSearchFloating ? searchField : null}
       {destinationSearchFloating ? null
@@ -470,7 +470,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <VimaText variant="bodySmall">Referencia (opcional)</VimaText>
         <TextInput accessibilityLabel="Referencia" value={contributionReference} onChangeText={setContributionReference}
           style={[styles.contributionInput, presentation.field, { color: theme.roles.textPrimary }]} maxLength={240} />
-        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Este lugar quedará pendiente de validación pública.</VimaText>
+        <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Este lugar quedará pendiente de validación pública.</VimaText>
         <VimaButton label="Guardar" disabled={!contributionName.trim() || flow.pending}
           onPress={() => { void submitContribution(); }} />
       </> : flow.field && searchAction === 'contribute-done' ? <>
@@ -487,8 +487,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.savedPicker === 'home' || flow.savedPicker === 'work' ? <>
           <VimaButton secondary label="Usar mi ubicación actual" disabled={flow.locationLoading ||
             !flow.canUseCurrentLocation || flow.pending} onPress={() => { void flow.useCurrentLocationForSavedSlot(); }} />
-          {flow.locationLoading ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Obteniendo tu ubicación...</VimaText> :
-            !flow.canUseCurrentLocation ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ubicación no disponible. Busca o elige en el mapa.</VimaText> : null}
+          {flow.locationLoading ? <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Obteniendo tu ubicación...</VimaText> :
+            !flow.canUseCurrentLocation ? <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Ubicación no disponible. Busca o elige en el mapa.</VimaText> : null}
         </> : null}
         {flow.search.trim() ? <>
           {flow.places.length ? <View testID="passenger-search-results" style={styles.searchResults}>
@@ -512,17 +512,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             }} />
           </> : null}
         </> : <>
-          {flow.favorites.length ? <><VimaText variant="bodyMedium">Favoritos</VimaText>
+          {flow.favorites.length ? <><VimaText variant="bodyMedium" accessibilityRole="header" style={styles.center}>Favoritos</VimaText>
             {flow.favorites.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
-          {flow.recents.length ? <><VimaText variant="bodyMedium">Recientes</VimaText>
+          {flow.recents.length ? <><VimaText variant="bodyMedium" accessibilityRole="header" style={styles.center}>Recientes</VimaText>
             {flow.recents.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
-          {flow.popular.length ? <><VimaText variant="bodyMedium">Populares en tu zona</VimaText>
+          {flow.popular.length ? <><VimaText variant="bodyMedium" accessibilityRole="header" style={styles.center}>Populares en tu zona</VimaText>
             {flow.popular.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
         </>}
       </> : reviewing ? <>
         {addressFields}
         {!reviewLocationsOnly && flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
-        {reviewLocationsOnly ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
+        {reviewLocationsOnly ? <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>
           Confirma los puntos para ver las rutas sugeridas.
         </VimaText> : null}
         {gateway.saveFavorite && flow.destination ? <TextAction
@@ -545,7 +545,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           onRemove={() => { void flow.removeSavedSlot('home'); }} />
         <SavedSlotEntry label="Trabajo" place={flow.savedSlots.work} onChange={() => openSavedPicker('work')}
           onRemove={() => { void flow.removeSavedSlot('work'); }} />
-        <View style={styles.recentHeader}><VimaText variant="bodyMedium" style={styles.fill}>Favoritos</VimaText></View>
+        <VimaText variant="bodyMedium" accessibilityRole="header" style={styles.center}>Favoritos</VimaText>
         {flow.favorites.map(place => <View key={place.id}>
           <PlaceRow place={place} resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place, 'destination')} />
           <TextAction danger label={`Eliminar ${place.name}`} onPress={() => { void flow.removeFavorite(place.canonicalId ?? place.id); }} />
@@ -563,8 +563,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.recents.map(place => <PlaceRow key={place.id} place={place} rich presentation="list" resolveMedia={gateway.resolvePlaceMedia}
           onPress={() => choosePlace(place, 'destination')} />)}
       </> : flow.phase === 'home' ? <>
-        <View style={styles.recentHeader}><VimaText variant="bodyMedium" style={styles.fill}>Lugares guardados</VimaText>
-          <TextAction label="Ver todos" onPress={() => { setHomePanNeedsRecenter(false); setHomePanel('saved'); }} /></View>
+        <HomeSectionHeading title="Lugares guardados" onOpen={() => { setHomePanNeedsRecenter(false); setHomePanel('saved'); }} />
         <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
           <QuickPlace label="Casa" icon="home" tone="home"
             onPress={() => flow.savedSlots.home ? choosePlace(flow.savedSlots.home, 'destination') : openSavedPicker('home')} />
@@ -572,11 +571,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             onPress={() => flow.savedSlots.work ? choosePlace(flow.savedSlots.work, 'destination') : openSavedPicker('work')} />
           <QuickPlace label="Favoritos" icon="favorite" tone="favorite" onPress={() => { setHomePanNeedsRecenter(false); setHomePanel('favorites'); }} />
         </View>
-        <View style={styles.recentHeader}><VimaText variant="bodyMedium" style={styles.fill}>Viajes recientes</VimaText>
-          <TextAction label="Ver todos" onPress={() => { setHomePanNeedsRecenter(false); setHomePanel('recents'); }} /></View>
+        <HomeSectionHeading title="Viajes recientes" onOpen={() => { setHomePanNeedsRecenter(false); setHomePanel('recents'); }} />
         {flow.recents.slice(0, homeRecentLimit).map((place) => <PlaceRow key={place.id} place={place} rich presentation="list" resolveMedia={gateway.resolvePlaceMedia}
           onPress={() => choosePlace(place, 'destination')} />)}
-        {!flow.recents.length ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
+        {!flow.recents.length ? <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
       </> : compactConfirmation ? <>
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
         {flow.quote ? <RouteSelectionSummary key={flow.quote.id} quote={flow.quote} index={Math.max(0, selectedRouteIndex)} count={mapRouteSelection?.options.length ?? 0}
@@ -600,7 +598,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           </View><RouteNotices quote={flow.quote} />
           <View style={[styles.paymentRow, { backgroundColor: theme.roles.subtleSurface }]}><View style={[styles.paymentIcon,
             { backgroundColor: theme.roles.elevatedSurface }]}><VimaGlyph name="payment" color={theme.roles.control} /></View>
-            <VimaText variant="bodySmall" style={[styles.fill, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
+            <VimaText variant="bodySmall" style={[styles.fill, styles.center, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
+            <View style={styles.paymentIcon} pointerEvents="none" />
           </View>
         </> : null}
         <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit(); }} haptic="requestRide"
@@ -627,8 +626,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <View style={styles.row}><VimaButton style={styles.fill} secondary communication icon="phone" label="Llamar" onPress={() => boundaries.call(assignment)} disabled={blocked || !boundaries.communicationAvailable} />
           <VimaButton style={styles.fill} secondary icon="shield" label="Seguridad" onPress={() => boundaries.safety(assignment)} disabled={!boundaries.communicationAvailable} /></View>
         <TextAction danger label="Cancelar viaje" onPress={() => { void flow.act('cancel'); }} disabled={blocked || !['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED')} />
-        {flow.trip?.lifecycle?.settlement ? <VimaText variant="bodyMedium">Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
-        {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
+        {flow.trip?.lifecycle?.settlement ? <VimaText variant="bodyMedium" style={styles.center}>Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
+        {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable style={styles.center}>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
       </> : matching ? <>
         <View onLayout={(event) => { pulseHeight.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
           setPulseVisible(scrollOffset.current < pulseHeight.current); }}>
@@ -784,7 +783,9 @@ function StatusNotice({ children, retry = false }: { children: string; retry?: b
   const theme = useVimaTheme();
   return <View style={[styles.notice, { backgroundColor: theme.roles.locationWash }]}>
     <VimaGlyph name={retry ? 'refresh' : 'info'} color={theme.roles.location} />
-    <VimaText variant="caption" accessibilityLiveRegion="polite" style={styles.fill}>{children}</VimaText></View>;
+    <VimaText variant="caption" accessibilityLiveRegion="polite" style={[styles.fill, styles.center]}>{children}</VimaText>
+    <View pointerEvents="none" style={styles.noticeGlyphSpace} />
+  </View>;
 }
 function MatchingProgress() {
   const theme = useVimaTheme();
@@ -807,14 +808,14 @@ function OriginField({ place, status, onPress, embedded = false }: {
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.originField, presentation.field, embedded && styles.embeddedAddressField,
       pressed && presentation.pressed]}>
-    <View style={[styles.originDot, { backgroundColor: theme.roles.positive }]} />
+    <View style={styles.addressSide}><View style={[styles.originDot, { backgroundColor: theme.roles.positive }]} /></View>
     <View style={styles.fill}>
-      <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Origen</VimaText>
-      <VimaText variant="bodySmall">{status === 'loading' ? 'Obteniendo tu ubicación...' : status === 'unavailable'
+      <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Origen</VimaText>
+      <VimaText variant="bodySmall" style={styles.center}>{status === 'loading' ? 'Obteniendo tu ubicación...' : status === 'unavailable'
         ? 'No se pudo obtener tu ubicación' : status === 'automatic' ? 'Tu ubicación actual' : place?.name}</VimaText>
-      {place?.address ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }} numberOfLines={1}>{place.address}</VimaText> : null}
+      {place?.address ? <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]} numberOfLines={1}>{place.address}</VimaText> : null}
     </View>
-    <VimaGlyph name="chevron" />
+    <View style={styles.addressSide}><VimaGlyph name="chevron" /></View>
   </Pressable></Animated.View>;
 }
 function AddressField({ label, place, color, onPress, disabled, embedded = false, rowTestID }: {
@@ -827,10 +828,11 @@ function AddressField({ label, place, color, onPress, disabled, embedded = false
     onPress={onPress} disabled={disabled} accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={`${label} ${place?.name ?? ''}`}
     onPressIn={onPress && !disabled ? feedback.onPressIn : undefined} onPressOut={onPress && !disabled ? feedback.onPressOut : undefined}
     style={({ pressed }) => [styles.address, embedded && styles.embeddedAddressField, pressed && !disabled && presentation.pressed]}>
-    <SmallPin color={color} />
-    <View style={styles.fill}><VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{label}</VimaText>
-      <VimaText variant="bodySmall" style={!place && { color: theme.roles.textSecondary }} numberOfLines={1}>{place?.name ?? label}</VimaText>
-      {place ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }} numberOfLines={1}>{place.address}</VimaText> : null}</View>
+    <View style={styles.addressSide}><SmallPin color={color} /></View>
+    <View style={styles.fill}><VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>{label}</VimaText>
+      <VimaText variant="bodySmall" style={[styles.center, !place && { color: theme.roles.textSecondary }]} numberOfLines={1}>{place?.name ?? label}</VimaText>
+      {place ? <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]} numberOfLines={1}>{place.address}</VimaText> : null}</View>
+    <View style={styles.addressSide} pointerEvents="none" />
   </Pressable></Animated.View>;
 }
 function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = false, presentation = 'card', animateEntry = false, staggerIndex, exit = false }: { place: PlaceSuggestion; onPress: () => void;
@@ -854,14 +856,21 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
     <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
   </Pressable></Animated.View></ElementEntrance>;
 }
+function HomeSectionHeading({ title, onOpen }: { title: string; onOpen: () => void }) {
+  return <View style={styles.recentHeader}>
+    <View style={styles.recentHeaderSide} pointerEvents="none" />
+    <VimaText variant="bodyMedium" accessibilityRole="header" style={styles.recentHeaderTitle}>{title}</VimaText>
+    <View style={styles.recentHeaderSide}><TextAction label="Ver todos" onPress={onOpen} /></View>
+  </View>;
+}
 function SavedSlotEntry({ label, place, onChange, onRemove }: { label: string; place: Place | null;
   onChange: () => void; onRemove: () => void }) {
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
   return <View style={[styles.savedEntry, presentation.card]}>
-    <VimaText variant="bodyMedium">{label}</VimaText>
-    <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }} numberOfLines={2}>{place ? `${place.name} · ${place.address}` : 'Sin configurar'}</VimaText>
-    <View style={styles.row}><TextAction label={place ? 'Cambiar' : 'Configurar'} onPress={onChange} />
+    <VimaText variant="bodyMedium" style={styles.center}>{label}</VimaText>
+    <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]} numberOfLines={2}>{place ? `${place.name} · ${place.address}` : 'Sin configurar'}</VimaText>
+    <View style={styles.savedActions}><TextAction label={place ? 'Cambiar' : 'Configurar'} onPress={onChange} />
       {place ? <TextAction danger label="Eliminar" onPress={onRemove} /> : null}</View>
   </View>;
 }
@@ -887,7 +896,7 @@ function Metric({ icon, value, label, emphasis = false }: { icon: VimaGlyphName;
     backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name={icon} color={emphasis ? theme.roles.positiveStrong : theme.roles.control} />
     <ElementEntrance key={value} timing={motionTimings.state}><VimaText variant="bodyMedium" style={[styles.center,
       emphasis && { color: theme.roles.positiveStrong }]}>{value}</VimaText></ElementEntrance>
-    <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{label}</VimaText></View>;
+    <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>{label}</VimaText></View>;
 }
 function TextAction({ label, onPress, disabled, danger = false }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
   const feedback = usePressFeedback();
@@ -944,8 +953,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: md },
   homeSearchFrame: { position: 'relative', alignSelf: 'stretch', height: homeSearchHeight },
   homeSearch: { ...surfaces.card, width: '100%', height: homeSearchHeight, borderRadius: 24,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10, paddingHorizontal: 24,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 24,
     ...elevationStyle('level1', t.colors.carbon) },
+  searchPrompt: { textAlign: 'center', flexShrink: 1 },
   homeSearchIconFrame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   pressedElevation: { boxShadow: [] },
   quickRow: { height: 44, flexDirection: 'row', alignItems: 'stretch', gap: sm },
@@ -953,8 +963,11 @@ const styles = StyleSheet.create({
   quickPlace: { flex: 1, minWidth: 0, height: 44, minHeight: 44, borderRadius: 16, overflow: 'hidden',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: xs, gap: xs },
+  savedActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: md },
   savedEntry: { ...surfaces.card, gap: sm, padding: md, ...elevationStyle('level1', t.colors.carbon) },
-  recentHeader: { flexDirection: 'row', alignItems: 'center', marginTop: xs },
+  recentHeader: { flexDirection: 'row', alignItems: 'center', gap: xs, marginTop: xs },
+  recentHeaderSide: { flex: 1, minWidth: 0 },
+  recentHeaderTitle: { flex: 2, minWidth: 0, textAlign: 'center' },
   recent: { ...surfaces.card, minHeight: t.components.buttonPrimary.heightPx + sm, flexDirection: 'row', alignItems: 'center', gap: md,
     paddingVertical: sm, paddingHorizontal: md, ...elevationStyle('level1', t.colors.carbon) },
   searchResults: { gap: 0 },
@@ -968,6 +981,7 @@ const styles = StyleSheet.create({
   pinShape: { width: t.components.iconSizesPx[0], height: t.components.iconSizesPx[0], borderRadius: t.radii.pillPx,
     borderBottomRightRadius: t.radii.smallPx / 2, transform: [{ rotate: '45deg' }] },
   pinCore: { position: 'absolute', width: xs, height: xs, borderRadius: t.radii.pillPx, top: sm, left: sm },
+  addressSide: { width: t.components.iconSizesPx[2], alignItems: 'center', justifyContent: 'center' },
   addressFrame: { position: 'relative' },
   addressHalo: { ...StyleSheet.absoluteFill, borderRadius: t.radii.cardPx,
     opacity: 0.18 },
@@ -1012,6 +1026,7 @@ const styles = StyleSheet.create({
   link: {}, dangerText: {},
   notice: { marginHorizontal: base, marginBottom: sm, flexDirection: 'row', alignItems: 'center', gap: sm,
     paddingHorizontal: md, paddingVertical: md, borderRadius: t.radii.fieldPx },
+  noticeGlyphSpace: { width: t.components.iconSizesPx[2] },
   driverCard: { ...surfaces.card, gap: md, padding: md },
   avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.pillPx },
   rating: { flexDirection: 'row', alignItems: 'center', gap: xs },

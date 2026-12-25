@@ -25,7 +25,7 @@ export function AccessFrame({ children, onBack, title }: PropsWithChildren<{ onB
             <VimaGlyph name="back" color={theme.roles.control} /></Pressable></Animated.View> : <View style={styles.back} />}
           <VimaThemeToggle touchSize={44} />
         </View>
-        {title ? <VimaText variant="h2">{title}</VimaText> : <View style={styles.brand}>
+        {title ? <VimaText variant="h2" accessibilityRole="header" style={styles.center}>{title}</VimaText> : <View style={styles.brand}>
           <Image source={require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain" style={styles.logo} accessibilityLabel="Vima" />
         </View>}
         {children}
@@ -45,7 +45,8 @@ export function AccessNotice({ children }: PropsWithChildren) {
   const theme = useVimaTheme();
   return <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: theme.roles.dangerWash }]}>
     <VimaGlyph name="warning" color={theme.roles.danger} />
-    <VimaText variant="bodySmall" style={styles.fill}>{children}</VimaText>
+    <VimaText variant="bodySmall" style={[styles.fill, styles.center]}>{children}</VimaText>
+    <View pointerEvents="none" style={styles.noticeGlyphSpace} />
   </View>;
 }
 export function AccessAction({ children, label, onPress, disabled = false, style }: PropsWithChildren<{
@@ -67,8 +68,8 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
       <View style={[styles.restorationIcon, { backgroundColor: theme.roles.positiveWash }]}>
         <Image source={require('../../../assets/driver/vehicle-approved.png')} resizeMode="contain" style={styles.car} accessible={false} />
       </View>
-      <VimaText variant="h2">{closing ? 'Cerrando tu sesión' : 'Restaurando tu sesión'}</VimaText>
-      <VimaText variant="bodyRegular" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
+      <VimaText variant="h2" accessibilityRole="header" style={styles.center}>{closing ? 'Cerrando tu sesión' : 'Restaurando tu sesión'}</VimaText>
+      <VimaText variant="bodyRegular" style={[styles.center, { color: theme.roles.textSecondary }]}>
         {closing ? 'Estamos cerrando el acceso en este dispositivo.' : 'Recuperamos tu cuenta y comprobamos si tienes un viaje para continuar.'}
       </VimaText>
       {!closing ? <AccessCard>
@@ -91,6 +92,8 @@ function RestoreStep({ label, complete, active }: { label: string; complete: boo
 }
 const styles = StyleSheet.create({
   action: { minHeight: 44 },
+  center: { textAlign: 'center' },
+  noticeGlyphSpace: { width: t.components.iconSizesPx[2] },
   fill: { flex: 1 }, scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24, gap: 20,
     maxWidth: 480, width: '100%', alignSelf: 'center' }, top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

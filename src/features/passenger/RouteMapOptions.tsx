@@ -97,11 +97,11 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
         disabled={disabled} onPress={() => choose(quote.id)} style={({ pressed }) => [styles.marker,
           { backgroundColor: pressed ? roles.pressedSurface : roles.elevatedSurface, borderColor: picked ? roles.positiveStrong : roles.border }]}>
         <View style={styles.row}>
-          <VimaText variant="bodyMedium" numberOfLines={1}>{data.duration}</VimaText>
+          <VimaText variant="bodyMedium" numberOfLines={1} style={styles.label}>{data.duration}</VimaText>
           {picked ? <VimaGlyph name="check" size={14} color={roles.positiveStrong} /> : null}
         </View>
         <View style={styles.row}>
-          {data.price ? <VimaText variant="bodySmall" numberOfLines={1}>{data.price}</VimaText> : null}
+          {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={styles.label}>{data.price}</VimaText> : null}
           {notices ? <VimaGlyph name="info" size={14} color={roles.control} /> : null}
         </View>
       </Pressable>
@@ -112,5 +112,6 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
 const styles = StyleSheet.create({
   position: { position: 'absolute', width: labelWidth },
   marker: { minHeight: labelHeight, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  label: { textAlign: 'center', flexShrink: 1 },
 });
