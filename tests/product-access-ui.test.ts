@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { createMapHarness } = require('./support/map-renderer.cjs');
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 const account = { accountId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', displayName: 'María López', capabilities: ['passenger'] };
-function harness(auth: Record<string, unknown>, dark = false, googleAccess = false) {
+function harness(auth: Record<string, unknown>, dark = false, googleAccess = false, identity?: (signal: AbortSignal) => Promise<unknown>) {
   const calls: unknown[][] = []; let back: (() => boolean) | undefined;
   const router = { replace: (route: unknown) => calls.push(['replace', route]), back: () => calls.push(['back']),
     canGoBack: () => true, dismissAll: () => calls.push(['dismiss']) };
@@ -20,11 +20,20 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
     Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
     BackHandler: { addEventListener: (_event: string, callback: () => boolean) => { back = callback; return { remove() {} }; } } };
   const h = createMapHarness({ reduced: true, fileOverrides: {
+    ...(identity ? {
+      'src/features/passenger/PassengerScreen.tsx': { PassengerScreen: 'PassengerScreen' },
+      'src/services/matching/client.ts': { createMatchingClient: () => ({ identity }) },
+      'src/services/geospatial/passengerGateway.ts': { createPassengerLiveGateway: () => ({}) },
+      'src/services/geospatial/mobilePersonalPlaces.ts': { mobilePersonalPlaces: {} },
+      'src/services/geospatial/mobileInstallation.ts': { mobileInstallationId: () => 'installation' },
+      'src/services/location/currentPlace.ts': { locateCurrentPlace: () => undefined },
+    } : {}),
     'src/services/auth/googleAccess.ts': { googleAccess, chooseGoogleAccount: async () => 'fake' },
     'src/services/auth/productSession.ts': { productAuthClient: () => auth, ProductAuthClientError },
     'src/design/themes/index.tsx': { useVimaTheme: () => theme,
       useVimaThemeControl: () => ({ name: dark ? 'dark' : 'light', toggleTheme: () => calls.push(['theme']) }) },
   }, externalOverrides: { 'react-native': native,
+    'expo-sqlite/kv-store': { getItem: async () => null },
     'expo-modules-core': { requireOptionalNativeModule: () => ({ manifest: '{"version":"2.3.4"}' }) },
     'expo-updates': { isEnabled: true, isEmbeddedLaunch: false, updateId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
@@ -34,10 +43,68 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
   } });
   theme = h.load(dark ? 'src/design/themes/dark.ts' : 'src/design/themes/light.ts')[dark ? 'darkTheme' : 'lightTheme'];
   return { ...h, calls, back: () => back?.(), renderAuth: () => h.render(React.createElement(h.load('src/features/auth/ProductAuthScreen.tsx').ProductAuthScreen)),
-    renderAccount: () => h.render(React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen)) };
+    renderAccount: () => h.render(React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen)),
+    renderPassenger: () => h.render(React.createElement(h.load('src/features/passenger/ProductPassengerScreen.tsx').default)) };
 }
 const button = (tree: ReactTestRenderer, label: string) => tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === label)!;
 const input = (tree: ReactTestRenderer, label: string) => tree.root.findByProps({ accessibilityLabel: label });
+
+test('Passenger restoration coalesces retry taps and aborts a pending identity on Back', async () => {
+  let attempts = 0;
+  let identitySignal!: AbortSignal;
+  let resolveIdentity!: (value: unknown) => void;
+  const h = harness({ current: async () => {
+    if (++attempts === 1) throw new ProductAuthClientError(0, 'network_recoverable');
+    return account;
+  }, api: {}, getSnapshot: () => ({ status: 'authenticated', generation: 1 }) }, false, false,
+  signal => { identitySignal = signal; return new Promise(resolve => { resolveIdentity = resolve; }); });
+  const tree: ReactTestRenderer = await h.renderPassenger();
+  try {
+    const retry = button(tree, 'Reintentar').props.onPress;
+    await h.act(async () => { retry(); retry(); });
+    assert.equal(attempts, 2);
+    assert.equal(identitySignal.aborted, false);
+    await h.act(async () => button(tree, 'Volver').props.onPress());
+    assert.equal(identitySignal.aborted, true);
+    await h.act(async () => resolveIdentity({ accountId: account.accountId, role: 'passenger' }));
+    assert.deepEqual(h.calls, [['replace', '/auth']]);
+    assert.equal(tree.root.findAllByType('PassengerScreen' as never).length, 0);
+  } finally { await h.act(async () => tree.unmount()); }
+});
+
+test('Passenger restoration rejects identity from an earlier session generation', async () => {
+  let generation = 1;
+  let resolveIdentity!: (value: unknown) => void;
+  const h = harness({ current: async () => account, api: {}, getSnapshot: () => ({ status: 'authenticated', generation }) },
+    false, false, () => new Promise(resolve => { resolveIdentity = resolve; }));
+  const tree: ReactTestRenderer = await h.renderPassenger();
+  try {
+    generation += 1;
+    await h.act(async () => resolveIdentity({ accountId: account.accountId, role: 'passenger' }));
+    assert.deepEqual(h.calls, [['replace', '/auth']]);
+    assert.equal(tree.root.findAllByType('PassengerScreen' as never).length, 0);
+  } finally { await h.act(async () => tree.unmount()); }
+});
+
+test('Profile offers the Driver switch only when the server confirms the capability', async () => {
+  for (const [dark, approved] of [[false, false], [false, true], [true, true]]) {
+    const validations: boolean[] = [];
+    const h = harness({ current: async (_signal: AbortSignal, revalidate: boolean) => {
+      validations.push(revalidate);
+      return { ...account, capabilities: approved ? ['passenger', 'driver'] : ['passenger'] };
+    } }, dark);
+    const tree: ReactTestRenderer = await h.renderAccount();
+    try {
+      assert.deepEqual(validations, [true]);
+      const action = button(tree, 'Cambiar a modo conductor');
+      assert.equal(Boolean(action), approved);
+      if (action) {
+        await h.act(async () => action.props.onPress());
+        assert.deepEqual(h.calls, [['dismiss'], ['replace', '/driver']]);
+      } else assert.deepEqual(h.calls, []);
+    } finally { await h.act(async () => tree.unmount()); }
+  }
+});
 
 test('access logo uses transparent master and an undecorated frame in both themes without resizing', async () => {
   const surface = readFileSync(new URL('../src/features/auth/AccessSurface.tsx', import.meta.url), 'utf8');
@@ -153,11 +220,7 @@ test('stored session routes to existing Passenger restoration; offline restorati
     const tree: ReactTestRenderer = await h.renderAuth();
     try {
       if (restored) assert.deepEqual(h.calls.at(-1), ['replace', '/passenger']);
-      else {
-        const title = tree.root.findAllByType('Text' as never).find(node => node.props.children === 'Restaurando tu sesión')!;
-        assert.equal(Object.assign({}, ...[title.props.style].flat(Infinity).filter(Boolean)).textAlign, 'center');
-        assert.ok(button(tree, 'Reintentar')); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'clear'), false);
-      }
+      else { assert.ok(button(tree, 'Reintentar')); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'clear'), false); }
     } finally { await h.act(async () => tree.unmount()); }
   }
 });
@@ -202,10 +265,6 @@ test('About Vima is a discrete final Profile section in both themes, without rep
     try {
       const about = tree.root.findByProps({ testID: 'vima-about' });
       const views = tree.root.findAll(n => typeof n.type === 'string');
-      for (const label of ['Mi perfil', account.displayName, 'Cuenta de pasajero', 'Ajustes', 'Acerca de Vima']) {
-        const node = tree.root.findAllByType('Text' as never).find(text => text.props.children === label)!;
-        assert.equal(Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)).textAlign, 'center');
-      }
       assert.ok(views.indexOf(about) > views.indexOf(button(tree, 'Cerrar sesión')));
       assert.equal(about.findAllByType('Pressable' as never).length, 0);
       assert.ok(button(tree, 'Cambiar apariencia'));

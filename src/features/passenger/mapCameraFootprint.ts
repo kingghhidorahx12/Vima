@@ -13,6 +13,12 @@ export const passengerPinClearance = {
   side: Math.ceil(pinSize * Math.SQRT2 / 2 + markerGap),
 } as const;
 
-export const locationCtaHeight = 48;
 export const mapControlSize = 44;
+export const mapControlGap = t.spacing.scalePx[1]!;
+export const mapControlsRightFootprint = t.spacing.mobileHorizontalMarginPx + mapControlSize;
+export const mapControlsRightInset = mapControlsRightFootprint + mapControlGap;
+
+export function mapControlsHeight(count: number) {
+  return count * mapControlSize + (count - 1) * mapControlGap;
+}
 export const mapLayersMenuWidth = 192;

@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as Updates from 'expo-updates';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
 import { installedVersion } from './appVersion';
@@ -13,10 +13,8 @@ export function AboutVima() {
   const native = requireOptionalNativeModule<{ manifest?: unknown }>('ExponentConstants');
   const version = installedVersion(native?.manifest, Updates, __DEV__);
   return <View testID="vima-about" style={{ gap: 4 }}>
-    <VimaText variant="bodySmall" style={styles.center}>Acerca de Vima</VimaText>
-    <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Versión del APK · {version.apkVersion}</VimaText>
-    <VimaText variant="caption" style={[styles.center, { color: theme.roles.textSecondary }]}>Actualización · {version.update}</VimaText>
+    <VimaText variant="bodySmall">Acerca de Vima</VimaText>
+    <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Versión del APK · {version.apkVersion}</VimaText>
+    <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Actualización · {version.update}</VimaText>
   </View>;
 }
-
-const styles = StyleSheet.create({ center: { textAlign: 'center' } });

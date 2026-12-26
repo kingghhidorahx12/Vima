@@ -151,6 +151,45 @@ test('Google preserves legacy account and session, blocks SMS grants and never g
   await assert.rejects(make().auth.ready, /invalid_product_auth_store/);
 });
 
+test('Google v2 preserves both sessions and allows Driver approval for exactly the configured pilot account', async t => {
+  const runtimeDir = await mkdtemp(join(tmpdir(), 'vima-google-driver-pilot-'));
+  t.after(() => rm(runtimeDir, { recursive: true, force: true }));
+  const google = createGoogleIdentity(config, async () => pair.publicKey);
+  const seed = createProductAuth({ runtimeDir, secret, google });
+  const register = async (subject: string) => {
+    const { nonce } = google.start();
+    const result = await seed.googleSignIn({ nonce, idToken: await signer(nonce, { sub: subject }) });
+    assert.equal(result.status, 'registration_required');
+    return (await seed.register({ registrationToken: result.registrationToken, name: 'Perfil de prueba' })).session;
+  };
+  const owner = await register('test-pilot-owner');
+  const guest = await register('test-pilot-passenger');
+  const options = { runtimeDir, secret, google, driverPilotAccountId: owner.accountId };
+  const pilot = createProductAuth(options);
+  const bearer = (session: typeof owner) => 'Bearer ' + session.accessToken;
+  for (const session of [owner, guest]) {
+    const restored = await pilot.me(bearer(session));
+    assert.equal(restored.accountId, session.accountId);
+    assert.deepEqual(restored.capabilities, ['passenger']);
+  }
+  const decision = { action: 'approve', operationId: 'test-pilot-approve', reason: 'Prueba de piloto',
+    vehicle: { name: 'Vehículo de pruebas', plate: 'PLACA-SIMULADA', color: 'Azul' } };
+  await assert.rejects(pilot.administer({ ...decision, accountId: guest.accountId }), { status: 403, code: 'driver_pilot_account_only' });
+  const approved = await pilot.administer({ ...decision, accountId: owner.accountId });
+  assert.equal(approved.status, 'approved');
+  await assert.rejects(pilot.administer({ ...decision, accountId: owner.accountId, operationId: 'test-new-plate',
+    vehicle: { ...decision.vehicle, plate: 'OTRA-PLACA' } }), { status: 409, code: 'driver_profile_immutable' });
+
+  const reopened = createProductAuth(options);
+  assert.deepEqual((await reopened.me(bearer(owner))).capabilities, ['passenger', 'driver']);
+  assert.deepEqual((await reopened.me(bearer(guest))).capabilities, ['passenger']);
+  assert.equal(reopened.authConfig.authenticate(bearer(owner), 'driver').accountId, owner.accountId);
+  assert.throws(() => reopened.authConfig.authenticate(bearer(guest), 'driver'), { status: 403 });
+  const refreshed = (await reopened.refresh({ refreshToken: owner.refreshToken })).session;
+  assert.equal(refreshed.accountId, owner.accountId);
+  assert.deepEqual(refreshed.capabilities, ['passenger', 'driver']);
+});
+
 test('Android Google sign-in stops on cancel, persists only Vima credentials and fences late replies after logout', async () => {
   let stored: string | null = null;
   const calls: string[] = [];

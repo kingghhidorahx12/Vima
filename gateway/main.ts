@@ -7,6 +7,7 @@ import { loadPlaceMediaCatalog } from './placeMedia.ts';
 import { loadAuthConfig } from './matching/auth.ts';
 import { createProductAuth, createTwilioVerifyProvider } from './productAuth.ts';
 import { googleFromEnv } from './googleIdentity.ts';
+import { createDriverAdminServer } from './driverAdmin.ts';
 
 const config = gatewayConfig();
 const key = process.env.TOMTOM_API_KEY;
@@ -14,8 +15,12 @@ const pricing = await loadPricingConfig(process.env.VIMA_PRICING_CONFIG_PATH);
 const provider = process.env.VIMA_PRODUCT_AUTH_PROVIDER;
 if (provider && provider !== 'twilio' && provider !== 'google') throw new Error('invalid_product_auth_provider');
 const productAuthEnabled = !config.qa && !!provider;
+const pilotAccountId = process.env.VIMA_DRIVER_PILOT_ACCOUNT_ID?.trim();
+const driverAdminSecret = process.env.VIMA_DRIVER_ADMIN_SECRET;
+if (productAuthEnabled && driverAdminSecret && !pilotAccountId) throw new Error('driver_pilot_account_required');
 const productAuth = productAuthEnabled
   ? createProductAuth({ runtimeDir: config.runtimeDir ?? '.runtime', secret: process.env.VIMA_PRODUCT_AUTH_SECRET ?? '',
+    driverPilotAccountId: pilotAccountId,
     ...(provider === 'google' ? { google: googleFromEnv(process.env) } :
       { provider: createTwilioVerifyProvider({ accountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
         serviceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? '', authToken: process.env.TWILIO_AUTH_TOKEN ?? '' }) }) })
@@ -33,4 +38,12 @@ server.listen(config.port, config.host, () => process.stdout.write(JSON.stringif
   host: config.host, port: config.port, configured: Boolean(key?.trim()), pricingStatus: pricing.status,
   ...(pricing.status === 'ready' ? { pricingVersion: pricing.config.version } : {}) }) + '\n'));
 server.on('error', () => { process.stderr.write('gateway_start_failed\n'); process.exitCode = 1; });
+if (productAuthEnabled && driverAdminSecret) {
+  const port = Number(process.env.VIMA_DRIVER_ADMIN_PORT ?? 8790);
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || port === config.port) throw new Error('invalid_driver_admin_port');
+  const admin = createDriverAdminServer(driverAdminSecret, server);
+  admin.listen(port, '127.0.0.1');
+  admin.on('error', () => { server.close(); process.exitCode = 1; });
+  server.on('close', () => admin.close());
+}
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.close());

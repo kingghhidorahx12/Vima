@@ -46,8 +46,21 @@ test('compact account entry stays separate from critical actions and sends no av
   } finally { await act(async () => tree.unmount()); h.client.clear(); }
 });
 
+test('Driver account delegates the Passenger switch to its authorized exit handler', async () => {
+  const h = createHarness({}, { reduced: true });
+  const { DriverAccountPanel } = h.load('src/features/driver/DriverAccountPanel.tsx');
+  let exits = 0; let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(React.createElement(DriverAccountPanel, { state, onClose() {} })); });
+  try {
+    assert.equal(button(tree, 'Cambiar a modo pasajero'), undefined);
+    await act(async () => tree.update(React.createElement(DriverAccountPanel, { state, onClose() {}, onLeave: () => { exits++; } })));
+    await act(async () => button(tree, 'Cambiar a modo pasajero').props.onPress());
+    assert.equal(exits, 1);
+  } finally { await act(async () => tree.unmount()); h.client.clear(); }
+});
+
 test('account is an optional surface beside the persistent shell and closes before an incoming operational phase', () => {
-  const source = readFileSync('src/dev/driver/DriverLiveScreen.tsx', 'utf8');
+  const source = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
   assert.equal((source.match(/<DriverRideShell/g) ?? []).length, 1);
   assert.match(source, /accountFrame.phase === phase && accountFrame.open/);
   assert.match(source, /if \(accountFrame.phase !== phase\) setAccountFrame\(\{ phase, open: false \}\)/);

@@ -34,7 +34,7 @@ export interface RideQuote extends RideDraft {
 }
 export interface Assignment {
   readonly id: string;
-  readonly driver: { readonly name: string; readonly rating: number };
+  readonly driver: { readonly name: string; readonly rating?: number | null; readonly ratingCount?: number };
   readonly vehicle: { readonly name: string; readonly plate: string; readonly color: string };
   readonly etaMinutes: number;
   readonly pin: string;

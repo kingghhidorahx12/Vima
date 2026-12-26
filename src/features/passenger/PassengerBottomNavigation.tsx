@@ -65,6 +65,7 @@ function NavTab({ tab, onHome, selected }: { tab: typeof tabs[number]; onHome: (
         </Animated.View>
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.tabColorLayer, styles.activeLayer, activeColor]}>
+          <View pointerEvents="none" style={[styles.activeIndicator, { backgroundColor: theme.roles.positiveWash }]} />
           <VimaGlyph name={tab.icon} color={theme.roles.positiveStrong} />
           <VimaText variant="caption" style={[styles.label, { color: theme.roles.positiveStrong }]}>{tab.label}</VimaText>
         </Animated.View>
@@ -79,5 +80,6 @@ const styles = StyleSheet.create({
   tabVisual: { position: 'relative' },
   tabColorLayer: { alignItems: 'center', gap: 2 },
   activeLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
+  activeIndicator: { position: 'absolute', top: -1, alignSelf: 'center', width: 36, height: 26, borderRadius: t.radii.pillPx },
   label: { ...textStyle({ variant: 'caption' }), fontFamily: interFamilies[500] },
 });

@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { VimaText } from '../../design/primitives';
 import { VimaButton } from '../../design/components/VimaButton';
+import { VimaNotice } from '../../design/components/VimaNotice';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { useVimaTheme } from '../../design/themes';
 import { ElementEntrance } from '../../motion/ElementEntrance';
@@ -12,6 +13,7 @@ import { driverPresentation, driverGpsLabel, driverConnectionLabel } from './dri
 /** Primary operations stay fixed; route context and secondary actions can expand/scroll. */
 export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & {
   lifecycleSecondary?: ReactNode; onAccount?: () => void; onMinimumHeight: (height: number) => void;
+  restricted?: boolean;
 }) {
   const theme = useVimaTheme(); const presentation = driverPresentation(props.state);
   const assignment = props.state?.assignment;
@@ -44,14 +46,12 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
       </> : null}
       <VimaText variant="bodySmall">{assignment.value.vehicle.name} · {assignment.value.vehicle.color}</VimaText>
       {props.lifecycleSecondary}
-      {presentation.actionLabel && ['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <VimaButton secondary danger
+      {!props.restricted && presentation.actionLabel && ['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <VimaButton secondary danger
         label={presentation.actionLabel} disabled={props.busy || props.retryAvailable || !props.configured}
         onPress={() => props.onCancelAssignment(assignment.requestId)} /> : null}
     </ScrollView>
     <View testID="driver-critical-region" onLayout={event => setActionHeight(event.nativeEvent.layout.height)} style={styles.actions}>
-      {props.error ? <View accessibilityRole="alert" style={[styles.error, { backgroundColor: theme.roles.dangerWash }]}>
-        <VimaText variant="bodySmall" numberOfLines={2}>{props.error}</VimaText>
-      </View> : null}
+      {props.error ? <VimaNotice tone="danger" numberOfLines={2} style={styles.error}>{props.error}</VimaNotice> : null}
       {props.lifecycleControls}
       {props.retryAvailable ? <VimaButton secondary label="Reintentar acción" disabled={props.busy} onPress={props.onRetry} /> : null}
     </View>

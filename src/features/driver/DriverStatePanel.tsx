@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { VimaButton } from '../../design/components/VimaButton';
+import { VimaNotice } from '../../design/components/VimaNotice';
 import { VimaGlyph, type VimaGlyphName } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -68,10 +69,7 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
       <VimaText variant="bodySmall">{assignment.value.vehicle.name} · {assignment.value.vehicle.color}</VimaText>
     </ScrollView> : null}
     <View testID="driver-critical-region" style={[styles.actionZone, { borderTopColor: theme.roles.border }]}>
-      {error ? <View accessibilityRole="alert" style={[styles.error, { backgroundColor: theme.roles.dangerWash }]}>
-        <VimaGlyph name="warning" color={theme.roles.danger} />
-        <VimaText variant="bodySmall" numberOfLines={2} style={styles.errorCopy}>{error}</VimaText>
-      </View> : null}
+      {error ? <VimaNotice tone="danger" numberOfLines={2} style={styles.error}>{error}</VimaNotice> : null}
       {lifecycleControls}
       {presentation.actionLabel && (!assignment || ['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state)) ? <VimaButton label={presentation.actionLabel} secondary={presentation.action !== 'availability_available' && presentation.availability !== 'AVAILABLE'}
         danger={presentation.action === 'assignment_cancel'} loading={busy} disabled={disabled} onPress={action} /> : null}
@@ -108,9 +106,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: t.spacing.scalePx[2], borderRadius: t.radii.pillPx },
   pickup: { flexDirection: 'row', gap: t.spacing.scalePx[2], padding: t.spacing.scalePx[2], borderRadius: t.radii.cardPx },
   pickupCopy: { flex: 1, gap: t.spacing.scalePx[0] },
-  error: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[1], padding: t.spacing.scalePx[2],
-    borderRadius: t.radii.fieldPx },
-  errorCopy: { flex: 1 },
+  error: { minHeight: 44 },
   secondary: { maxHeight: 64, flexShrink: 1 },
   secondaryContent: { paddingVertical: t.spacing.scalePx[1], gap: t.spacing.scalePx[0] },
 });

@@ -5,7 +5,7 @@ const React = require('react');
 const renderer = require('react-test-renderer');
 const { transformSync } = require('@babel/core');
 
-function createMapHarness({ reduced = false, realMotion = false, realTheme = false, fileOverrides = {}, externalOverrides = {} } = {}) {
+function createMapHarness({ reduced = false, realMotion = false, realTheme = false, fontScale = 1, fileOverrides = {}, externalOverrides = {} } = {}) {
   const root = path.resolve(__dirname, '../..');
   const modules = new Map(); const calls = []; const reactions = []; const frames = []; const frameCallbacks = new Set();
   const policy = { allowDecorativeLoops: !reduced, reducedMotion: reduced, allowCameraAnimation: !reduced };
@@ -28,6 +28,7 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
   const appListeners = new Set();
   const native = { AppState: { currentState: 'active', addEventListener: (_event, fn) => { appListeners.add(fn); return { remove: () => appListeners.delete(fn) }; } }, View: 'View', Image: 'Image', Platform: { OS: 'android' },
     Pressable: 'Pressable', Text: 'Text', TextInput: 'TextInput', ActivityIndicator: 'ActivityIndicator',
+    useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale }),
     StyleSheet: { create: s => s, absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } } };
   const animated = {
     __esModule: true, default: { View: 'View', createAnimatedComponent: Component => function Animated(props) {

@@ -110,7 +110,7 @@ test('typed Driver operation IDs are unique, backend-safe and carry the intent',
     const id = driverOperationId(kind); assert.match(id, /^[A-Za-z0-9._:-]{16,128}$/); assert.ok(id.startsWith(`driver:${kind}:`)); return id;
   }));
   assert.equal(new Set(ids).size, ids.length);
-  const screen = readFileSync('src/dev/driver/DriverLiveScreen.tsx', 'utf8');
+  const screen = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
   assert.match(screen, /actions.startDriverAction\(\{ kind: 'availability_offline' \}\)/);
   assert.doesNotMatch(screen, /act\(kind\?|pending.current.run/);
   assert.match(screen, /actions.retryPendingDriverAction\(\)/);

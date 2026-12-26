@@ -2,6 +2,7 @@ import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef } from 'react';
 import Animated, { cancelAnimation, useAnimatedProps, useSharedValue, withDelay, withRepeat } from 'react-native-reanimated';
 import { useMotionPolicy } from '../motion/ReducedMotion';
+import { useVimaTheme } from '../design/themes';
 import { fadeTo } from '../motion/helpers';
 import { motionTimings } from '../motion/timing';
 import { indexRoute, routeFrame, routeWindow, type RouteFeature } from './routeGeometry';
@@ -22,6 +23,7 @@ export interface RouteLayerProps {
 /** Vima appearance is translated here; features never carry MapLibre paint objects. */
 export function RouteLayer({ id, data, appearance, state, activeTone, reveal = true, active = true }: RouteLayerProps) {
   const { reducedMotion } = useMotionPolicy();
+  const { roles } = useVimaTheme();
   const running = useMotionActive(active);
   const flow = useSharedValue(0);
   const index = useMemo(() => indexRoute(data), [data]);
@@ -67,8 +69,8 @@ export function RouteLayer({ id, data, appearance, state, activeTone, reveal = t
       paint={{ 'line-width': appearance.width + 6, 'line-blur': 3,
         'line-opacity': ['*', appearance.opacity * 0.18, ['get', 'vimaRevealOpacity']], 'line-color': visualTokens.colors.carbon }} />
     <Layer id={`${id}-halo`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-      paint={{ 'line-width': appearance.width + 4, 'line-blur': 2,
-        'line-opacity': ['*', appearance.opacity * 0.24, ['get', 'vimaRevealOpacity']], 'line-color': color }} />
+      paint={{ 'line-width': appearance.width + 4,
+        'line-opacity': ['*', appearance.opacity * 0.90, ['get', 'vimaRevealOpacity']], 'line-color': roles.surface }} />
     <Layer id={id} type="line" layout={{ 'line-cap': appearance.cap, 'line-join': appearance.join }}
       paint={{ 'line-width': appearance.width, 'line-opacity': appearance.opacity,
         'line-color': ['rgba', ['get', 'vimaRed'], ['get', 'vimaGreen'], ['get', 'vimaBlue'], ['get', 'vimaRevealOpacity']] }} />
@@ -85,6 +87,7 @@ export function RouteLayer({ id, data, appearance, state, activeTone, reveal = t
 export function AlternateRouteLayer({ id, data, width }: { id: string; data: RouteFeature; width: number }) {
   return <GeoJSONSource id={id + '-source'} data={JSON.stringify(data)}>
     <Layer id={id} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-      paint={{ 'line-width': Math.max(2, width - 1), 'line-color': routeColor('active', 'accentBlue'), 'line-opacity': 0.48 }} />
+      paint={{ 'line-width': Math.max(2, width - 1), 'line-color': routeColor('active', 'accentBlue'), 'line-opacity': 0.64,
+        'line-dasharray': [1.4, 1.2] }} />
   </GeoJSONSource>;
 }

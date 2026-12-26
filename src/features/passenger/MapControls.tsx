@@ -16,15 +16,14 @@ import { visualTokens as t } from '../../design/tokens';
 import { semanticHaptics } from '../../motion/haptics';
 import type { TrafficLayerPreferences, MapLayerCapabilities } from '../../map/traffic';
 import { ElementEntrance } from '../../motion/ElementEntrance';
-import { locationCtaHeight, mapControlSize, mapLayersMenuWidth } from './mapCameraFootprint';
+import { mapControlGap, mapControlSize, mapLayersMenuWidth } from './mapCameraFootprint';
 
-const menuGap = t.spacing.scalePx[1]!;
-
-export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, compass, themeControl }: {
+export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, compass, themeControl, recenter }: {
   available: boolean; layers: TrafficLayerPreferences; open: boolean;
   capabilities?: MapLayerCapabilities;
   compass?: ReactNode;
   themeControl?: ReactNode;
+  recenter?: { label: string; onPress: () => void; busy?: boolean; active?: boolean; disabled?: boolean; centered?: boolean };
   onOpen: () => void; onToggle: (layer: keyof TrafficLayerPreferences) => void;
 }) {
   const supported = capabilities ?? { traffic: available, incidents: available };
@@ -62,12 +61,17 @@ export function MapControls({ available, capabilities, layers, open: requestedOp
     }
     return () => { cancelAnimation(progress); cancelAnimation(travel); };
   }, [finishClose, open, progress, reducedMotion, travel]);
-  const slotMotion = useAnimatedStyle(() => ({ height: menuGap + progress.get() * (menuHeight + menuGap) }));
+  const slotMotion = useAnimatedStyle(() => ({ height: progress.get() * (menuHeight + mapControlGap) }));
   const menuMotion = useAnimatedStyle(() => ({ opacity: progress.get(),
     transform: [{ translateY: reducedMotion ? 0 : travel.get() }] }));
   return <ElementEntrance testID="map-controls-hit-area" pointerEvents="box-none" style={styles.stack}>
-    {themeControl ? <View testID="passenger-theme-control" pointerEvents="box-none" style={{ marginBottom: menuGap }}>{themeControl}</View> : null}
+    {themeControl ? <View testID="passenger-theme-control" pointerEvents="box-none" style={styles.controlSpacing}>{themeControl}</View> : null}
     {compass}
+    {recenter ? <View testID="map-recenter-slot" pointerEvents="box-none" style={styles.controlSpacing}>
+      <MapControl label={recenter.label} icon="recenter" disabled={recenter.disabled || recenter.busy}
+        active={recenter.active} busy={recenter.busy} confirmed={recenter.centered} onPress={() => tap(recenter.onPress)} />
+      {recenter.centered ? <CenteredToast /> : null}
+    </View> : null}
     <Animated.View testID="passenger-layers-slot" pointerEvents="box-none" style={[styles.menuSlot, slotMotion]}>
       <Animated.View testID="passenger-layers-menu" pointerEvents={open ? 'auto' : 'none'}
         accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
@@ -101,28 +105,7 @@ function LayerMenuRow({ layer, available, checked, onPress }: {
   </Pressable></Animated.View>;
 }
 
-export function LocationCTA({ busy, onPress, label = 'Tu ubicación', iconOnly = false }: {
-  busy: boolean; onPress: () => void; label?: string; iconOnly?: boolean;
-}) {
-  const { reducedMotion } = useMotionPolicy();
-  const feedback = usePressFeedback();
-  const theme = useVimaTheme();
-  const presentation = usePassengerPresentation();
-  return <ElementEntrance><Animated.View style={feedback.style}><Pressable accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ busy }} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
-    onPress={() => { void semanticHaptics('toggle'); onPress(); }}
-    style={({ pressed }) => [styles.location, iconOnly && styles.locationIcon, presentation.floating,
-      pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }]}>
-    {busy && !reducedMotion ? <ActivityIndicator size="small" color={theme.roles.location} />
-      : <VimaGlyph name="recenter" color={theme.roles.location} />}
-    {!iconOnly ? <>
-      <VimaText variant="bodySmall">{label}</VimaText>
-      <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
-    </> : null}
-  </Pressable></Animated.View></ElementEntrance>;
-}
-
-export function CenteredToast() {
+function CenteredToast() {
   const { reducedMotion } = useMotionPolicy();
   const opacity = useSharedValue(1);
   const theme = useVimaTheme();
@@ -147,8 +130,8 @@ function LayerSwitch({ checked }: { checked: boolean }) {
   return <View style={[styles.switch, { backgroundColor: checked ? theme.roles.positive : theme.roles.disabledSurface }]}>
     <Animated.View style={[styles.knob, { backgroundColor: theme.roles.onAction }, knob]} /></View>;
 }
-export function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false }: {
-  label: string; icon: VimaGlyphName; onPress: () => void; disabled?: boolean; active?: boolean; expanded?: boolean; busy?: boolean;
+function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false, confirmed = false }: {
+  label: string; icon: VimaGlyphName; onPress: () => void; disabled?: boolean; active?: boolean; expanded?: boolean; busy?: boolean; confirmed?: boolean;
 }) {
   const { reducedMotion } = useMotionPolicy();
   const feedback = usePressFeedback();
@@ -157,29 +140,49 @@ export function MapControl({ label, icon, onPress, disabled = false, active = fa
   return <Animated.View style={feedback.style}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       accessibilityState={{ disabled, busy, expanded: icon === 'layers' ? expanded : undefined }}
-      onPressIn={disabled ? undefined : feedback.onPressIn} onPressOut={disabled ? undefined : feedback.onPressOut} onPress={onPress}
+      onPressIn={disabled ? undefined : feedback.onPressIn} onPressOut={disabled ? undefined : feedback.onPressOut} onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [styles.button, presentation.floating, active && { borderColor: theme.roles.positive },
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }, disabled && styles.buttonDisabled]}>
-      {busy && !reducedMotion ? <ActivityIndicator size="small" color={theme.roles.positive} />
-        : <VimaGlyph name={icon === 'layers' && expanded ? 'close' : icon}
-          color={active ? theme.roles.positive : theme.roles.control} />}
+      {busy && !reducedMotion ? <ActivityIndicator accessible={false} size="small" color={theme.roles.locationStrong} />
+        : icon === 'recenter' && !confirmed ? <MapLocator />
+        : <VimaGlyph name={confirmed ? 'check' : icon === 'layers' && expanded ? 'close' : icon}
+          color={confirmed ? theme.roles.locationStrong : active ? theme.roles.positive : theme.roles.control} />}
     </Pressable>
   </Animated.View>;
 }
+/** A centered point and four map edges form the Vima locator at small sizes. */
+function MapLocator() {
+  const { roles } = useVimaTheme();
+  const stroke = { backgroundColor: roles.control };
+  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    testID="map-locator-glyph" style={styles.locator}>
+    <View style={[styles.ring, { borderColor: roles.locationStrong }]} />
+    <View style={[styles.dot, { backgroundColor: roles.locationStrong }]} />
+    <View style={[styles.verticalTick, styles.topTick, stroke]} />
+    <View style={[styles.verticalTick, styles.bottomTick, stroke]} />
+    <View style={[styles.horizontalTick, styles.leftTick, stroke]} />
+    <View style={[styles.horizontalTick, styles.rightTick, stroke]} />
+  </View>;
+}
+
 const styles = StyleSheet.create({
-  locationIcon: { width: locationCtaHeight, paddingHorizontal: 0, justifyContent: 'center' },
-  location: { ...surfaces.floating, borderRadius: t.radii.pillPx, minHeight: locationCtaHeight, flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: t.spacing.scalePx[2], gap: t.spacing.scalePx[1] },
+  locator: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 15, height: 15, borderWidth: 1.5, borderRadius: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  verticalTick: { position: 'absolute', width: 1.5, height: 4, borderRadius: 1 },
+  horizontalTick: { position: 'absolute', width: 4, height: 1.5, borderRadius: 1 },
+  topTick: { top: 0 }, bottomTick: { bottom: 0 }, leftTick: { left: 0 }, rightTick: { right: 0 },
+  controlSpacing: { marginBottom: mapControlGap },
   buttonDisabled: { opacity: 0.5 },
   stack: { alignItems: 'flex-end' },
   menuSlot: { width: mapLayersMenuWidth, overflow: 'hidden' },
   button: { width: mapControlSize, height: mapControlSize, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level2', t.colors.carbon) },
-  toast: { minWidth: 170, paddingHorizontal: t.spacing.scalePx[2], paddingVertical: t.spacing.scalePx[1],
+  toast: { position: 'absolute', right: mapControlSize + mapControlGap, top: 4, minWidth: 170, paddingHorizontal: t.spacing.scalePx[2], paddingVertical: t.spacing.scalePx[1],
     borderRadius: t.radii.pillPx, borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level1', t.colors.carbon), flexDirection: 'row', gap: t.spacing.scalePx[1], alignItems: 'center' },
-  menu: { ...surfaces.floating, position: 'absolute', right: 0, bottom: menuGap,
+  menu: { ...surfaces.floating, position: 'absolute', right: 0, bottom: mapControlGap,
     minWidth: mapLayersMenuWidth, padding: t.spacing.scalePx[2] },
   menuRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[2],
     borderRadius: t.radii.fieldPx, ...elevationStyle('level1', t.colors.carbon) },

@@ -51,7 +51,9 @@ test('button loading crossfades in one frame, remains visible under Reduced Moti
       assert.equal(busy.props.disabled, true);
       assert.equal(tree.root.findAllByType('ActivityIndicator' as never).length, 1);
       const spinner = tree.root.findByType('ActivityIndicator' as never);
-      assert.equal(spinner.props.accessibilityLabel, 'Cargando');
+      assert.equal(busy.props.onPress, undefined);
+      assert.equal(spinner.props.accessible, false);
+      assert.equal(spinner.parent!.props.importantForAccessibility, 'no-hide-descendants');
       assert.equal(spinner.parent!.props.style.at(-1).opacity, 1);
       const labelLayer = () => tree.root.findAllByType('AnimatedView' as never).find(node =>
         node.props.style?.[0]?.flexDirection === 'row')!;
@@ -141,16 +143,16 @@ test('map controls use approved size, elevation, pressed surface and semantic ac
   }
 });
 
-test('compass and location CTA have one press owner and compressed shadow without changing dimensions', async () => {
+test('compass and map recenter have one press owner and compressed shadow without changing dimensions', async () => {
   const h = createHarness();
   const { MapCompass } = h.load('src/features/passenger/MapCompass.tsx');
-  const { LocationCTA } = h.load('src/features/passenger/MapControls.tsx');
+  const { MapControls } = h.load('src/features/passenger/MapControls.tsx');
   for (const component of [React.createElement(MapCompass, { bearing: 20, ready: true, onPress() {} }),
-    React.createElement(LocationCTA, { busy: false, onPress() {} })]) {
+    React.createElement(MapControls, { available: false, open: false, onOpen() {}, onToggle() {}, layers: { traffic: false, incidents: false }, recenter: { label: 'Tu ubicación', onPress() {} } })]) {
     let tree!: renderer.ReactTestRenderer;
     await h.act(async () => { tree = renderer.create(component); });
     try {
-      const pressable = tree.root.findByType('Pressable' as never);
+      const pressable = tree.root.findAllByType('Pressable' as never)[0]!;
       const before = h.animations.filter((a: { value: number }) => a.value === 0.97).length;
       await h.act(async () => pressable.props.onPressIn());
       assert.equal(h.animations.filter((a: { value: number }) => a.value === 0.97).length, before + 1);

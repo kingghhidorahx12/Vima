@@ -13,9 +13,8 @@ import type { VehicleMotionConfig } from '../../map/vehicleMotion';
 import type { RequestState } from '../../services/matching/contracts';
 import type { Assignment, Place, RideQuote } from './model';
 import { PassengerMapPin, PassengerUserLocation } from './PassengerMapPin';
-import { visualTokens as t } from '../../design/tokens';
 import type { PassengerRouteFitIntent } from './usePassengerRouteFit';
-import { locationCtaHeight, mapControlSize, passengerPinClearance } from './mapCameraFootprint';
+import { mapControlsRightFootprint, passengerPinClearance } from './mapCameraFootprint';
 
 /** Required appearance/viewports are injected. The unfinished map design gets no production defaults. */
 export interface PassengerMapConfig {
@@ -25,10 +24,10 @@ export interface PassengerMapConfig {
   readonly viewport: (quote: RideQuote | undefined, assignment: Assignment | undefined, origin: Place | null) => CameraTarget;
   readonly vehicleMotion: VehicleMotionConfig;
 }
-export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, locationCtaVisible = false, searchPresentationActive,
+export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, searchPresentationActive,
   cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect }: {
   quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
-  ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; locationCtaVisible?: boolean; layersMenuOpen?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
+  ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
   recenter?: RecenterIntent; fitRoute?: Omit<PassengerRouteFitIntent, 'sheetHeight'> & { sheetHeight?: number }; northRequest?: number;
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
   onIncidentSelect?: (details: IncidentDetails) => void;
@@ -70,12 +69,12 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     [home, target, centeredPadding]);
   const safetyMargin = fitRoute?.safetyMargin ?? 0;
   const horizontalFitPadding = Math.max(target.padding.left ?? 0, target.padding.right ?? 0, passengerPinClearance.side + safetyMargin);
-  const rightFitPadding = safetyMargin > 0 ? Math.max(horizontalFitPadding,
-    t.spacing.mobileHorizontalMarginPx + mapControlSize + passengerPinClearance.side + safetyMargin) : horizontalFitPadding;
+  const rightFitPadding = mapControlsVisible ? Math.max(horizontalFitPadding,
+    mapControlsRightFootprint + passengerPinClearance.side) : horizontalFitPadding;
   const fitPadding = { ...target.padding,
     top: (target.padding.top ?? 0) + passengerPinClearance.top + safetyMargin,
     bottom: (target.padding.bottom ?? 0) - sheetHeight + (fitRoute?.sheetHeight ?? sheetHeight) +
-      passengerPinClearance.bottom + safetyMargin + (locationCtaVisible ? locationCtaHeight + t.spacing.scalePx[2]! : 0) +
+      passengerPinClearance.bottom + safetyMargin +
       (fitRoute?.confirmationBottomPadding ?? 0),
     left: horizontalFitPadding, right: rightFitPadding };
   if (safetyMargin > 0) {
@@ -84,11 +83,10 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     // summing all three needlessly shrinks an already compact visible viewport.
     fitPadding.top = (target.padding.top ?? 0) + Math.max(passengerPinClearance.top, safetyMargin);
     fitPadding.bottom = (stableViewport.padding?.bottom ?? 0) + (fitRoute?.sheetHeight ?? sheetHeight) +
-      Math.max(passengerPinClearance.bottom, safetyMargin, fitRoute?.confirmationBottomPadding ?? 0) +
-      (locationCtaVisible ? locationCtaHeight + t.spacing.scalePx[2]! : 0);
+      Math.max(passengerPinClearance.bottom, safetyMargin, fitRoute?.confirmationBottomPadding ?? 0);
     fitPadding.left = Math.max(target.padding.left ?? 0, passengerPinClearance.side, safetyMargin);
     fitPadding.right = Math.max(target.padding.right ?? 0,
-      t.spacing.mobileHorizontalMarginPx + mapControlSize + Math.max(passengerPinClearance.side, safetyMargin));
+      mapControlsRightFootprint + Math.max(passengerPinClearance.side, safetyMargin));
   }
   const fitSize = safetyMargin > 0 ? fitRoute?.viewportSize : undefined;
   // An intermediate/occluded layout must never send impossible padding to MapLibre.

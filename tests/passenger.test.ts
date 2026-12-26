@@ -857,7 +857,7 @@ test('recenter acknowledges only the native completion at the requested coordina
     assert.ok(!text(tree).includes('Ubicación centrada'));
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: { center: coordinate, userInteraction: false } }));
     assert.ok(text(tree).includes('Ubicación centrada'));
-    assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === 'Tu ubicación').length, 0);
+    assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === 'Tu ubicación').length, 1);
     assert.equal(text(tree).split('Ubicación centrada').length - 1, 1);
     await h.act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)); });
     assert.ok(!text(tree).includes('Ubicación centrada'));
@@ -1011,10 +1011,11 @@ test('map control press feedback and layer switches use approved timing and obey
   }
 });
 
-test('location CTA follows settled projection and actual sheet height without commanding the camera', async () => {
+test('the persistent recenter button highlights an offscreen location without commanding the camera', async () => {
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   const tree: ReactTestRenderer = await h.render(fixture.gateway);
-  const visible = () => tree.root.findAllByType('Pressable' as never).some(n => n.props.accessibilityLabel === 'Tu ubicación');
+  const recenter = () => tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Tu ubicación')!;
+  const highlighted = () => Object.assign({}, ...recenter().props.style({ pressed: false }).filter(Boolean)).borderColor === '#00D68F';
   const settleProjection = () => h.act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
   const region = () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: { center: [0, 0], userInteraction: true } });
   try {
@@ -1022,25 +1023,25 @@ test('location CTA follows settled projection and actual sheet height without co
     const layout = tree.root.findAllByType('View' as never).find(n => n.props.onLayout && n.props.style?.flex === 1)!;
     await h.act(async () => layout.props.onLayout({ nativeEvent: { layout: { width: 390, height: 700 } } }));
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
-    await settleProjection(); assert.equal(visible(), false);
+    await settleProjection(); assert.equal(highlighted(), false);
     h.projection.point = [195, 480];
     await h.act(async () => region()); await settleProjection();
-    assert.equal(visible(), true);
+    assert.equal(highlighted(), true);
     assert.equal(nativeNode(tree, 'PassengerMapContent').props.recenter, undefined);
     await h.act(async () => nativeNode(tree, 'SheetBoundary').props.onVisibleHeightChange(100));
-    await settleProjection(); assert.equal(visible(), false);
+    await settleProjection(); assert.equal(highlighted(), false);
     await h.act(async () => nativeNode(tree, 'SheetBoundary').props.onVisibleHeightChange(400));
-    await settleProjection(); assert.equal(visible(), true);
+    await settleProjection(); assert.equal(highlighted(), true);
     h.projection.point = [195, 120];
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionWillChange());
-    await settleProjection(); assert.equal(visible(), true); // Do not chatter mid-gesture.
-    await h.act(async () => region()); await settleProjection(); assert.equal(visible(), false);
+    await settleProjection(); assert.equal(highlighted(), true); // Do not chatter mid-gesture.
+    await h.act(async () => region()); await settleProjection(); assert.equal(highlighted(), false);
     let finish: (point: number[]) => void = () => {};
     h.projection.project = () => new Promise(resolve => { finish = resolve; });
     await h.act(async () => region()); await settleProjection();
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionWillChange());
     await h.act(async () => finish([195, 680]));
-    assert.equal(visible(), false); // Ignore an obsolete native reply.
+    assert.equal(highlighted(), false); // Ignore an obsolete native reply.
     assert.equal(h.mounted.map, 1);
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });

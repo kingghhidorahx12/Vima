@@ -50,18 +50,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const quotes = createQuoteService(adapter, config, options.pricing ?? { status: 'pricing_not_configured' }, now);
   let recovered = false;
   let matching: MatchingCoordinator | undefined;
-  const auth: AuthConfig | undefined = legacyAuth || productAuth ? {
-    drivers: legacyAuth?.drivers ?? [],
-    authenticate(header) {
-      if (productAuth) {
-        try { return productAuth.authConfig.authenticate(header); } catch { /* Legacy local/QA credentials remain a separate authority. */ }
-      }
-      if (legacyAuth) return legacyAuth.authenticate(header);
-      throw new MatchingError(401, 'unauthorized');
-    },
-    principal(id) { return productAuth?.authConfig.principal(id) ?? legacyAuth?.principal(id); },
-    profile(id) { return legacyAuth?.profile(id) ?? productAuth!.authConfig.profile(id); },
-  } : undefined;
+  const auth: AuthConfig | undefined = productAuth?.authConfig ?? legacyAuth;
   const createMatching = (pricing: Extract<PricingConfiguration, { status: 'ready' }>, matchingAuth: AuthConfig) => new MatchingCoordinator({ pricingConfig: pricing.config,
         quotePricingConfig: () => quotes.pricingBasis, auth: matchingAuth, directory: config.runtimeDir ?? '.runtime',
         clock: options.matchingClock, trace: options.matchingTrace,
@@ -149,7 +138,9 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
       if (request.method === 'POST' && (path === '/v1/passenger/quotes' || path === '/v1/passenger/quote-options')) {
         endpoint = 'passenger.quotes';
         const includeOptions = path === '/v1/passenger/quote-options';
-        const principal = request.headers.authorization ? auth?.authenticate(request.headers.authorization) : undefined;
+        const operation = request.headers['x-vima-operational-context'];
+        if (operation !== undefined && operation !== 'passenger' && operation !== 'driver') throw new MatchingError(400, 'invalid_operational_context');
+        const principal = request.headers.authorization ? auth?.authenticate(request.headers.authorization, operation) : undefined;
         if ((includeOptions || request.headers.authorization) && !principal) throw new MatchingError(401, 'unauthorized');
         if (principal && principal.role !== 'passenger') throw new MatchingError(403, 'forbidden');
         const result = await quotes.quote(await readBody(request, config.maxBodyBytes), context, principal?.accountId, includeOptions);
@@ -261,5 +252,16 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
     }
   });
   server.on('close', () => { clearInterval(cleanup); matching?.close(); });
-  return server;
+  return Object.assign(server, {
+    async administerDriver(input: unknown) {
+      await matchingReady;
+      if (!productAuth || !matching) throw new MatchingError(503, 'product_administration_unavailable');
+      return matching.administer(() => productAuth.administer(input));
+    },
+    async rollbackPassengerAuth() {
+      await matchingReady;
+      if (!productAuth || !matching) throw new MatchingError(503, 'product_administration_unavailable');
+      return matching.administer(() => productAuth.rollbackPassengerSchema());
+    },
+  });
 }

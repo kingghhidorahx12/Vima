@@ -4,17 +4,20 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'rea
 import { elevationStyle } from '../../design/themes/light';
 import { visualTokens as t } from '../../design/tokens';
 import { fadeTo } from '../../motion/helpers';
+import { useMotionPolicy } from '../../motion/ReducedMotion';
+import { mapControlGap } from './mapCameraFootprint';
 import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { useVimaTheme } from '../../design/themes';
 
 /** Mirrors map bearing; only visibility is animated. Fade is permitted by Reduced Motion. */
-export function MapCompass({ bearing, ready, onPress, size = 44, touchSize = size }: {
+export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44 }: {
   bearing: number; ready: boolean; onPress: () => void; size?: 40 | 44;
   touchSize?: 40 | 44;
 }) {
   const angle = Number.isFinite(bearing) ? ((bearing % 360) + 540) % 360 - 180 : 0;
   const visible = ready && angle !== 0;
+  const { reducedMotion } = useMotionPolicy();
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const opacity = useSharedValue(0);
@@ -22,13 +25,17 @@ export function MapCompass({ bearing, ready, onPress, size = 44, touchSize = siz
     opacity.set(fadeTo(Number(visible), motionTimings.focus));
     return () => cancelAnimation(opacity);
   }, [opacity, visible]);
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const fade = useAnimatedStyle(() => {
+    const progress = opacity.get();
+    const footprint = touchSize * (reducedMotion ? Number(visible) : progress);
+    return { opacity: progress, height: footprint, marginBottom: footprint / touchSize * mapControlGap };
+  });
   return <Animated.View testID="passenger-compass" pointerEvents={visible ? 'auto' : 'none'}
     accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-    style={[styles.position, { width: touchSize, height: touchSize }, fade]}>
-    <Animated.View style={feedback.style}>
+    style={[styles.position, { width: touchSize }, fade]}>
+    <Animated.View style={[styles.target, feedback.style]}>
     <Pressable accessibilityRole="button" accessibilityLabel="Orientar mapa al norte" disabled={!visible}
-      hitSlop={size === 40 ? 2 : 0}
+      hitSlop={touchSize === 40 ? 2 : 0}
       onPressIn={visible ? feedback.onPressIn : undefined} onPressOut={visible ? feedback.onPressOut : undefined}
       onPress={onPress} style={({ pressed }) => [touchSize !== size ? styles.touchTarget : styles.button,
         { width: touchSize, height: touchSize, backgroundColor: touchSize !== size ? 'transparent' : theme.roles.elevatedSurface },
@@ -45,7 +52,8 @@ export function MapCompass({ bearing, ready, onPress, size = 44, touchSize = siz
 }
 const styles = StyleSheet.create({
   touchTarget: { alignItems: 'center', justifyContent: 'center' },
-  position: { width: 44, height: 44 },
+  position: { width: 44 },
+  target: { position: 'absolute', bottom: 0, right: 0 },
   button: { width: 44, height: 44, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', ...elevationStyle('level1', t.colors.carbon) },
   needle: { width: 24, height: 24 },

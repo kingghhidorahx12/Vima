@@ -1,14 +1,24 @@
 # Estado real del proyecto
 
-## Alineación de Passenger y cuenta
+## Piloto Driver y acceso Google
 
-- Se centraron el buscador de Inicio, encabezados de sección, revisión de ubicaciones, resumen y etiquetas de rutas, textos de viaje y cierre. En acceso y Perfil, se centraron la restauración, los avisos y la información de cuenta. Las listas de búsqueda mantienen la alineación que agrupa el texto con su miniatura. Verificación visual en Android pendiente.
+- La rama `codex/vima-driver-pilot-p1` integra Perfil Passenger ↔ Driver y la autoridad privada de D1–D3 con el almacén Google v2. Se mantienen V2, los controles del mapa, routing, tarifas y runtime Android `0.0.3`.
+- La autorización de piloto compara el UUID aprobado en el servidor. Las pruebas locales con dos cuentas Google conservan la sesión de ambas y rechazan Driver en la segunda cuenta. El viaje automatizado incluye asignación, recogida, PIN, telemetría y efectivo.
+- Alta real pendiente de las placas. Las placas se muestran al pasajero y el perfil de la aprobación es inmutable. Android físico pendiente. [Operación del piloto](DRIVER_GOOGLE_PILOT.md).
+
+## Design System V2 — estado local
+
+- En `codex/vima-principal-roads-review-p1` @ `2484d52` se retiró el centrado general. V2 refina las alternativas de ruta Passenger, los avisos y el contraste, y añade acciones accesibles para los anclajes del panel Driver. La restauración Passenger cancela intentos al salir y descarta identidades de una sesión anterior.
+- Suite 445/445. TypeScript, lint, worklets, splash, esquema MapLibre en ambos temas y aislamiento del bundle local Hermes Android PASS. Maestro validado como YAML; ejecución en dispositivo y revisión visual Android pendientes. Cambios locales sin publicación y sin dependencias nuevas.
+- La autoridad D1–D3 sigue en el checkout principal. El primer viaje requiere integrar esas capacidades con el store Google vigente y el decodificador de valoraciones ausentes antes de aprobar al conductor. Alcance, fuentes, licencias y continuidad en [Design System V2](design/DESIGN_SYSTEM_V2.md).
+
+- La columna de mapa queda anclada sobre el panel visible. De abajo hacia arriba incluye Capas, Recentrar con el localizador Vima, Brújula cuando hay giro y, en Passenger, Sol/Luna cuando hay espacio. El encuadre reserva sólo la franja derecha de controles. Suite del checkout Google 445/445 PASS, TypeScript, lint y worklets PASS. La validación visual en Android permanece pendiente.
 
 ## Passenger — comparación de rutas
 
 - Bombatevi tiene un acceso vehicular confirmado en Carretera a Toxi que falta en los datos de TomTom. El Gateway envía ese acceso como preferido y conserva el acceso del boulevard como opción del proveedor para este POI verificado. La identidad, el pin y los lugares guardados se conservan. Orbis calcula los recorridos y las tarifas usan sus métricas. Con un punto público de El Jazmín, la ruta por Carretera a Toxi fue de 556 m y 126 s frente a 689 m y 161 s con el acceso anterior. Validación del trayecto exacto en el teléfono pendiente.
 - Las OTA Android 01a29ef5 y 01a2a3b5 mostraron pantalla gris al confirmar las ubicaciones. Se reprodujo con el panel real: el alto provisional de 160 dp generaba un desplazamiento fuera del rango permitido y lanzaba «Invalid allowed sheet offsets for this state». El panel reserva el mínimo aprobado del 24 % hasta medir el contenido y ajusta la altura medida entre 24 % y 40 %. Las etiquetas se montan como controles de React Native encima del mapa. Las proyecta al asentarse la cámara y conserva «Cambiar ruta» si una etiqueta se superpone, queda fuera del área útil o falla la proyección. Los trazados siguen siendo los de las cotizaciones.
-- En la revisión se encuadran sólo los dos pines usando la altura visible. El control «Recentrar ubicaciones» aparece arriba tras desplazar el mapa. El GPS queda disponible en Home. Repetición del recorrido en Android pendiente.
+- En la revisión se encuadran sólo los dos pines usando la altura visible. «Recentrar ubicaciones» comparte la columna inferior derecha y vuelve a encuadrar los dos pines. El GPS queda disponible en Home. Repetición del recorrido en Android pendiente.
 - La revisión muestra los pines de origen y destino. Tras confirmar, las alternativas aparecen con tiempo y tarifa sobre su trazado. El panel inferior tiene el resumen de la selección, acceso a avisos y la acción de solicitar. Se conserva la opción elegida hasta crear el viaje.
 - Entre alternativas válidas se comparan autopistas, periféricos, avenidas y calles locales con la jerarquía vial de toda la zona operativa de Atlacomulco. Si la cobertura de las clases no permite comparar, se conservan las opciones del proveedor con su información de autopistas. Los límites combinan distancia y ETA con tráfico. Un ahorro de al menos 15% en distancia admite hasta tres minutos adicionales. Una ruta con aviso de cierre no sube en el orden. La clasificación se calcula localmente en el Gateway con el [extracto vial](../gateway/data/README.md).
 

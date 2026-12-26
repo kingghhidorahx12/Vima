@@ -83,7 +83,11 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     const beforePan = stops().length;
     await h.act(async () => tree.update(element(state('OFFER', 2), 360)));
     assert.equal(stops().length, beforePan);
-    const control = tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Centrar ubicación')!;
+    const rail = tree.root.findByProps({ testID: 'driver-map-controls' });
+    assert.deepEqual(rail.findAllByType('Pressable' as never).filter(node =>
+      ['Orientar mapa al norte', 'Centrar ubicación', 'Capas del mapa'].includes(node.props.accessibilityLabel))
+      .map(node => node.props.accessibilityLabel), ['Orientar mapa al norte', 'Centrar ubicación', 'Capas del mapa']);
+    const control = rail.findByProps({ testID: 'map-recenter-slot' }).findByType('Pressable' as never);
     await h.act(async () => control.props.onPress());
     assert.deepEqual(stops().at(-1)[1].center, state('OFFER', 2).location!.coordinate);
     assert.equal(stops().at(-1)[1].padding.bottom, 400);

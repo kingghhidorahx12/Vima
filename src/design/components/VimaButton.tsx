@@ -19,6 +19,7 @@ export function VimaButton({ label, onPress, disabled = false, loading = false, 
   icon?: VimaGlyphName;
 }) {
   const theme = useVimaTheme();
+  const unavailable = disabled || loading;
   const feedback = usePressFeedback();
   const enabledProgress = useSharedValue(disabled ? 0 : 1);
   const loadingProgress = useSharedValue(loading ? 1 : 0);
@@ -35,14 +36,14 @@ export function VimaButton({ label, onPress, disabled = false, loading = false, 
     (0.65 + enabledProgress.get() * 0.35) }));
   const spinnerFade = useAnimatedStyle(() => ({ opacity: loadingProgress.get() }));
   const labelColor = disabled ? theme.roles.disabledText : danger ? theme.roles.danger : communication ? theme.roles.communication
-    : secondary ? theme.roles.textPrimary : theme.roles.onAction;
+    : secondary ? theme.roles.textPrimary : gradient ? theme.roles.onAction : t.colors.carbon;
   const surface = secondary ? theme.roles.elevatedSurface : theme.roles.positive;
   const wash = danger ? theme.roles.dangerWash : communication ? theme.roles.communicationWash : surface;
   return <ElementEntrance style={style}><Animated.View style={feedback.style}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      disabled={disabled || loading}
-      onPressIn={disabled || loading ? undefined : feedback.onPressIn} onPressOut={disabled || loading ? undefined : feedback.onPressOut}
-      onPress={() => { void semanticHaptics(haptic); onPress(); }}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: unavailable, busy: loading }}
+      disabled={unavailable}
+      onPressIn={unavailable ? undefined : feedback.onPressIn} onPressOut={unavailable ? undefined : feedback.onPressOut}
+      onPress={unavailable ? undefined : () => { void semanticHaptics(haptic); onPress(); }}
       style={({ pressed }) => [styles.button, { backgroundColor: theme.roles.positive,
         ...elevationStyle('level1', theme.roles.shadow) }, compact && styles.compact,
         gradient && !secondary && !disabled && styles.gradient,
@@ -56,9 +57,9 @@ export function VimaButton({ label, onPress, disabled = false, loading = false, 
           {icon ? <VimaGlyph name={icon} color={labelColor} /> : null}
           <VimaText variant={compact ? 'caption' : 'bodyMedium'} style={[styles.label, { color: labelColor }]}>{label}</VimaText>
         </Animated.View>
-        <Animated.View pointerEvents="none" accessibilityElementsHidden={!loading}
+        <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.spinnerFrame, spinnerFade]}>
-          <ActivityIndicator accessibilityLabel="Cargando" animating={loading} color={labelColor} />
+          <ActivityIndicator accessible={false} animating={loading} color={labelColor} />
         </Animated.View>
       </View>
     </Pressable>

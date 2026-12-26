@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -41,6 +41,8 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly header?: ReactNode;
   /** Disable the header pan when a compact surface delegates movement to its ScrollView. */
   readonly headerPanEnabled?: boolean;
+  /** An adjustable header contains only a visual grab handle. */
+  readonly adjustableHeaderLabel?: string;
   readonly onVisibleHeightChange?: (height: number) => void;
   /** `content-only` lets transparent structural regions pass touches to the map. */
   readonly hitTestPolicy?: 'sheet' | 'content-only';
@@ -48,7 +50,7 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly waitForGeometry?: boolean;
 }
 
-export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, headerPanEnabled = true, onVisibleHeightChange,
+export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
   hitTestPolicy = 'sheet', waitForGeometry = false }: VimaRideSheetProps) {
   const theme = useVimaTheme();
   const policy = useMotionPolicy();
@@ -99,13 +101,26 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   const viewportStyle = useAnimatedStyle(() => interaction?.height
     ? { height: Math.max(0, interaction.height - offset.get()) } : {});
   const contentOnly = hitTestPolicy === 'content-only';
+  const canAdjust = !!adjustableHeaderLabel && enabled && open && headerPanEnabled && (interaction?.allowedOffsets.length ?? 0) > 1;
+  const adjust = ({ nativeEvent }: AccessibilityActionEvent) => {
+    if (!canAdjust || !interaction || !['increment', 'decrement'].includes(nativeEvent.actionName)) return;
+    const snaps = [...interaction.allowedOffsets].sort((a, b) => b - a);
+    const current = nearestSheetSnap(offset.get(), snaps);
+    const next = snaps[snaps.indexOf(current) + (nativeEvent.actionName === 'increment' ? 1 : -1)];
+    if (next === undefined) return;
+    cancelAnimation(offset); dragging.set(false);
+    offset.set(moveTo(next, policy.reducedMotion, interaction.timing ?? motionTimings.sheetSnap));
+  };
   const surface = <Animated.View testID="vima-ride-sheet-surface" pointerEvents={open ? contentOnly ? 'box-none' : 'auto' : 'none'} accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         style={[theme.surfaces.sheet, interaction?.height ? [styles.overlay, { height: interaction.height }] : null,
           style, (!open || waitForGeometry) && !interaction?.height ? { display: 'none' } : null, animatedStyle]}>
         <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'} style={viewportStyle}>
           {header ? <GestureDetector gesture={pan}><Animated.View testID="vima-ride-sheet-header-slot"
-            pointerEvents={contentOnly ? 'box-none' : 'auto'}>{header}</Animated.View></GestureDetector> : null}
+            pointerEvents={contentOnly ? 'box-none' : 'auto'} accessible={canAdjust || undefined}
+            accessibilityRole={canAdjust ? 'adjustable' : undefined} accessibilityLabel={canAdjust ? adjustableHeaderLabel : undefined}
+            accessibilityActions={canAdjust ? [{ name: 'increment', label: 'Expandir' }, { name: 'decrement', label: 'Contraer' }] : undefined}
+            onAccessibilityAction={canAdjust ? adjust : undefined}>{header}</Animated.View></GestureDetector> : null}
           {children}
         </Animated.View>
       </Animated.View>;

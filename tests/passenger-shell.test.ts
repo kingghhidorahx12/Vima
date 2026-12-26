@@ -72,6 +72,30 @@ test('VimaRideSheet preserves full hit testing by default and content-only expos
   } finally { await act(async () => tree.unmount()); }
 });
 
+test('Driver sheet grab handle steps through only its allowed snaps with Reduced Motion', async () => {
+  const h = createHarness({}, { realRideSheet: true, reduced: true });
+  const { VimaRideSheet, createRideSheetInteraction } = h.load('src/design/components/VimaRideSheet.tsx');
+  const interaction = createRideSheetInteraction(700, 490, [350, 490]);
+  const element = () => React.createElement(VimaRideSheet, { open: true, interaction, adjustableHeaderLabel: 'Panel del viaje',
+    header: React.createElement('View') }, React.createElement('View'));
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(element()); });
+  try {
+    const handle = () => id(tree, 'vima-ride-sheet-header-slot');
+    const offset = () => style(id(tree, 'vima-ride-sheet-surface')).transform[0].translateY;
+    await act(async () => tree.update(element()));
+    assert.equal(handle().props.accessibilityRole, 'adjustable');
+    assert.equal(offset(), 490);
+    for (const [actionName, expected] of [['increment', 350], ['increment', 350], ['decrement', 490]]) {
+      await act(async () => {
+        handle().props.onAccessibilityAction({ nativeEvent: { actionName } });
+        tree.update(element());
+      });
+      assert.equal(offset(), expected);
+    }
+  } finally { await act(async () => tree.unmount()); }
+});
+
 test('Passenger detached panels use content-only structural hit testing without disabling visible controls', async () => {
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   const tree: ReactTestRenderer = await h.render(fixture.gateway);
@@ -255,7 +279,7 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(restingStyle(pill).borderRadius, 24);
     assert.equal(restingStyle(pill).gap, 10);
     assert.equal(restingStyle(pill).alignItems, 'center');
-    assert.equal(restingStyle(pill).justifyContent, 'center');
+    assert.equal(restingStyle(pill).justifyContent, 'flex-start');
     assert.equal(restingStyle(pill).paddingLeft, undefined);
     assert.equal(restingStyle(pill).paddingRight, undefined);
     const iconFrame = id(tree, 'passenger-home-search-icon-frame');
@@ -268,13 +292,12 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(style(searchGlyph).lineHeight, 21);
     const searchText = pill.findAll(n => n.props.children === '¿A dónde vamos?' && String(n.type) === 'Text')[0]!;
     assert.equal(style(searchText).fontSize, 16);
-    assert.equal(style(searchText).textAlign, 'center');
     assert.equal(style(searchText).top, undefined);
     assert.equal(style(searchText).transform, undefined);
     assert.equal(restingStyle(pill).borderColor, '#00D68F');
     assert.ok(restingStyle(pill).boxShadow.length > 0);
     assert.deepEqual(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).boxShadow, []);
-    assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).justifyContent, 'center');
+    assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).justifyContent, 'flex-start');
     assert.equal(Object.assign({}, ...pill.props.style({ pressed: true }).filter(Boolean)).paddingHorizontal, 24);
     assert.equal(style(host(tree, 'SheetBoundary')).backgroundColor, 'transparent');
     assertDetachedSurface(tree);
@@ -285,12 +308,6 @@ test('Search results and Home rich recents use continuous list rows with fixed g
     assert.equal(style(glow).position, 'absolute');
     assert.equal(style(glow).opacity, 0.18);
     assert.equal(frame.findAll(n => n.props.testID === 'passenger-home-search-glow').length, 1);
-    for (const title of ['Lugares guardados', 'Viajes recientes']) {
-      const heading = tree.root.findAllByType('Text' as never).find(node => node.props.children === title)!;
-      assert.equal(style(heading).textAlign, 'center');
-      const row = heading.parent!.parent!;
-      assert.equal(style(row.children[0] as ReactTestInstance).flex, style(row.children[2] as ReactTestInstance).flex);
-    }
     const homeRecent = tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel?.includes('Plaza Atlacomulco'));
     assert.ok(homeRecent);
     assert.equal(restingStyle(homeRecent).boxShadow, undefined);
@@ -454,10 +471,6 @@ test('review and confirmation put one green address panel first in the sheet con
       spreadDistance: 4, color: '#00D68F' }]);
     for (const row of [origin, destination]) {
       const s = restingStyle(row);
-      assert.equal(style(row.children[0] as ReactTestInstance).width, style(row.children[2] as ReactTestInstance).width);
-      const textRows = row.findAllByType('Text' as never).filter(node => node.props.accessible !== false);
-      assert.ok(textRows.length >= 2);
-      for (const child of textRows) assert.equal(style(child).textAlign, 'center');
       assert.equal(s.borderWidth, 0);
       assert.equal(s.borderRadius, 0);
       assert.deepEqual(s.boxShadow, []);
@@ -936,14 +949,14 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       const compass = id(tree, 'passenger-compass');
       assert.equal(chrome.findAll(n => n.props.testID === 'passenger-compass').length, 0);
       const controls = id(tree, 'passenger-map-controls');
-      assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.accessibilityLabel === 'Capas del mapa')
-        .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'Capas del mapa']);
-      assert.equal(style(compass).width, 40); assert.equal(style(compass).height, 40);
+      assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.testID === 'map-recenter-slot' || n.props.accessibilityLabel === 'Capas del mapa')
+        .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'map-recenter-slot', 'Capas del mapa']);
+      assert.equal(style(compass).width, 44); assert.equal(style(compass).height, 0);
       const themeControl = id(tree, 'passenger-theme-control');
       assert.equal(style(themeControl).marginBottom, 8);
       const themeButton = themeControl.findByType('Pressable' as never);
       assert.equal(themeButton.props.accessibilityLabel, 'Cambiar a modo oscuro');
-      assert.equal(restingStyle(themeButton).width, 40); assert.equal(restingStyle(themeButton).height, 40);
+      assert.equal(restingStyle(themeButton).width, 44); assert.equal(restingStyle(themeButton).height, 44);
       assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-theme-control' || n.props.testID === 'passenger-compass')
         .map(n => n.props.testID), ['passenger-theme-control', 'passenger-compass']);
       assert.equal(style(compass).position, undefined);
@@ -1006,13 +1019,13 @@ test('Layers closes as one measured surface without flex reflow, stale close or 
     const firstMenu = menu();
     const firstRows = firstMenu.findAll(n => n.props.accessibilityRole === 'switch');
     assert.equal(firstRows.length, 2);
-    assert.equal(style(slot()).height, 8);
+    assert.equal(style(slot()).height, 0);
     assert.equal(menu().props.pointerEvents, 'none');
     assert.equal(menu().props.accessibilityElementsHidden, true);
     assert.equal(glyph(glyphCodepoints.layers), 1);
     await act(async () => menu().props.onLayout({ nativeEvent: { layout: { height: 112 } } }));
     await press();
-    assert.equal(style(slot()).height, 128);
+    assert.equal(style(slot()).height, 120);
     assert.equal(style(menu()).minWidth, 192);
     assert.deepEqual([style(menu()).position, style(menu()).bottom], ['absolute', 8]);
     assert.equal(menu().props.entering, undefined);
@@ -1036,7 +1049,7 @@ test('Layers closes as one measured surface without flex reflow, stale close or 
     assert.equal(menu(), firstMenu);
     assert.equal(menu().findAll(n => n.props.accessibilityRole === 'switch')[0], firstRows[0]);
     assert.equal(menu().findAll(n => n.props.accessibilityRole === 'switch').length, 2);
-    assert.equal(style(slot()).height, 8);
+    assert.equal(style(slot()).height, 0);
     assert.equal(glyph(glyphCodepoints.close), 1);
     assert.equal(menu().props.pointerEvents, 'none');
     assert.equal(menu().props.accessibilityElementsHidden, true);
@@ -1054,7 +1067,7 @@ test('Layers closes as one measured surface without flex reflow, stale close or 
       await act(async () => completion!(true));
       assert.equal(glyph(glyphCodepoints.layers), 1);
       assert.equal(menu(), firstMenu);
-      assert.equal(style(slot()).height, 8);
+      assert.equal(style(slot()).height, 0);
       assert.equal(menu().props.pointerEvents, 'none');
       if (cycle < 9) await press();
     }
@@ -1118,7 +1131,7 @@ test('bottom nav exists only in normal Home and returns after internal back with
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('rotating reveals the compass above Layers with only a 160 ms fade under either motion policy', async () => {
+test('rotating reveals the compass above Layers with a 160 ms fade and no empty slot at north', async () => {
   assert.equal(glyphCodepoints.compass, 0xe87a); // Material Symbols explore: compass rose.
   assert.notEqual(glyphCodepoints.compass, 0xe55d); // Previous navigation arrow.
   for (const reduced of [false, true]) {
@@ -1144,9 +1157,9 @@ test('rotating reveals the compass above Layers with only a 160 ms fade under ei
       assert.ok(h.animations.slice(before).some((a: { value: number; duration: number }) => a.value === 1 && a.duration === 160));
       const button = compass.findByType('Pressable' as never);
       const resting = Object.assign({}, ...button.props.style({ pressed: false }).filter(Boolean));
-      assert.equal(resting.width, 40); assert.equal(resting.height, 40);
-      assert.deepEqual(resting.boxShadow, [{ offsetX: 0, offsetY: 2, blurRadius: 8,
-        spreadDistance: 0, color: 'rgba(11, 15, 14, 0.06)' }]);
+      assert.equal(resting.width, 44); assert.equal(resting.height, 44);
+      const surface = button.findAllByType('View' as never).find(node => style(node).width === 40)!;
+      assert.equal(style(surface).height, 40);
       await act(async () => button.props.onPress());
       assert.equal(host(tree, 'PassengerMapContent').props.northRequest, 1);
       assert.equal(host(tree, 'PassengerMapContent').props.fitRoute, undefined);
@@ -1208,18 +1221,21 @@ test('Home map controls and recenter share the measured search boundary after a 
     assert.equal(map().homeBottomOcclusion, visibleHeight);
     assert.equal(controlBottom, visibleHeight + 8);
     assert.ok(728 - controlBottom - (44 * 2 + 8) >= map().topOcclusion);
-    assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-location-cta').length, 0);
+    const recenter = id(tree, 'map-recenter-slot');
+    assert.equal(style(controls).right, 20);
+    assert.equal(controls.findAll(n => n === recenter).length, 1);
+    assert.equal(recenter.findByType('Pressable' as never).props.accessibilityLabel, 'Tu ubicación');
+    assert.ok(id(tree, 'map-locator-glyph'));
     await act(async () => host(tree, 'NativeMapBoundary').props.onTouchStart());
-    assert.equal(map().locationCtaVisible, true);
-    assert.equal(style(id(tree, 'passenger-location-cta')).bottom, controlBottom);
+    assert.equal(id(tree, 'map-recenter-slot'), recenter);
     await act(async () => host(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: {
       center: [0, 0], userInteraction: true } }));
     await settle();
-    assert.equal(style(id(tree, 'passenger-location-cta')).bottom, controlBottom);
+    assert.equal(style(id(tree, 'passenger-map-controls')).bottom, controlBottom);
     await act(async () => host(tree, 'SheetBoundary').props.onVisibleHeightChange(visibleHeight + 24));
     assert.equal(map().homeBottomOcclusion, visibleHeight + 24);
     assert.equal(style(id(tree, 'passenger-map-controls')).bottom, controlBottom + 24);
-    assert.equal(style(id(tree, 'passenger-location-cta')).bottom, controlBottom + 24);
+    assert.equal(id(tree, 'map-recenter-slot'), recenter);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
@@ -1580,20 +1596,20 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     h.projection.project = async () => [-30, 300]; // GPS outside the viewport after pin fit.
     await act(async () => nativeMap().props.onDidFinishLoadingMap());
     await measure(tree);
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 170)); });
+    await new Promise(resolve => setTimeout(resolve, 170)); await settle();
     assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
     assert.equal(map().fitRoute.safetyMargin, 28);
-    assert.equal(withId('passenger-location-cta').length, 0);
-    assert.equal(withId('passenger-review-recenter').length, 0);
+    const button = id(tree, 'map-recenter-slot').findByType('Pressable' as never);
+    assert.equal(button.props.accessibilityLabel, 'Recentrar ubicaciones');
     assert.equal(withId(label('best-route')).length, 0);
     await act(async () => nativeMap().props.onTouchStart());
-    assert.equal(withId('passenger-review-recenter').length, 0);
+    assert.equal(id(tree, 'map-recenter-slot').findByType('Pressable' as never), button);
     await act(async () => nativeMap().props.onRegionWillChange(region));
-    assert.ok(id(tree, 'passenger-review-recenter'));
+    assert.equal(id(tree, 'map-recenter-slot').findByType('Pressable' as never), button);
     assert.equal(map().fitRoute, undefined);
     await press(tree, 'Recentrar ubicaciones');
     assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
-    assert.equal(withId('passenger-review-recenter').length, 0);
+    assert.equal(id(tree, 'map-recenter-slot').findByType('Pressable' as never), button);
 
     h.projection.project = async (point: number[]) => pinCoordinates.some(([lng, lat]: number[]) => point[0] === lng && point[1] === lat)
       ? [320, 140] : [160, 225];
@@ -1611,16 +1627,18 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     h.projection.project = async () => { throw new Error('Projection unavailable'); };
     await act(async () => nativeMap().props.onRegionDidChange(region));
     assert.equal(withId(label('best-route')).length, 0);
-    const summary = id(tree, 'passenger-compact-route-summary');
-    const alternativesButton = summary.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Cambiar ruta, 1 de 2')!;
-    const noticesButton = summary.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Avisos de la ruta')!;
-    assert.equal(style(alternativesButton.parent!).width, style(noticesButton.parent!).width);
-    const metrics = summary.findAllByType('Text' as never).find(n => React.Children.toArray(n.props.children).join('').includes('estimados'))!;
-    assert.equal(style(metrics).textAlign, 'center');
+    assert.ok(id(tree, 'passenger-compact-route-summary'));
     const interaction = host(tree, 'SheetBoundary').props.interaction;
     assert.ok(interaction.height - interaction.targetOffset <= interaction.height * 0.40 + 1);
     assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 0);
     await press(tree, 'Cambiar ruta, 1 de 2');
+    assert.equal(map().quote.id, 'best-route');
+    assert.equal(id(tree, 'passenger-route-picker-best-route').props.accessibilityState.checked, true);
+    const alternative = id(tree, 'passenger-route-picker-alternate-route');
+    assert.equal(alternative.props.accessibilityRole, 'radio');
+    assert.equal(alternative.props.accessibilityState.checked, false);
+    await act(async () => alternative.props.onPress());
+    assert.equal(withId('passenger-route-picker-alternate-route').length, 0);
     assert.equal(map().quote.id, 'alternate-route');
     await press(tree, 'Avisos de la ruta');
     assert.ok(tree.root.findAllByType('Modal' as never).length);

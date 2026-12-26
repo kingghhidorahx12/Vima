@@ -1,0 +1,14 @@
+appId: com.kingghhidorahx12.vima
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: passenger-home-search
+    timeout: 40000
+- tapOn: Perfil
+- assertVisible: Mi perfil
+- scrollUntilVisible:
+    element: Acerca de Vima
+    direction: DOWN
+- assertVisible: Acerca de Vima

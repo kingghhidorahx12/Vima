@@ -13,7 +13,8 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
   onCommand: (command: LifecycleCommand) => void; onSync: () => void;
   section?: 'all' | 'primary' | 'secondary';
 }) {
-  const theme = useVimaTheme(); const [pin, setPin] = useState(''); const { state, lifecycle: life } = assignment;
+  const theme = useVimaTheme(); const [pin, setPin] = useState(''); const [pinFocused, setPinFocused] = useState(false);
+  const { state, lifecycle: life } = assignment;
   const pendingStops = pendingCommands.filter(c => c.name === 'complete_stop' && c.stopIndex >= life.completedStops);
   const nextStop = life.completedStops + pendingStops.length;
   const finishing = pendingCommands.some(c => c.name === 'finish');
@@ -22,7 +23,10 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
     {primary && state === 'ASSIGNED' ? <VimaButton label="Llegué" disabled={busy} onPress={() => onCommand({ name: 'arrive' })} /> : null}
     {state === 'ARRIVED_PICKUP' ? <>
       {primary ? <TextInput accessibilityLabel="PIN del pasajero" value={pin} onChangeText={setPin} keyboardType="number-pad" maxLength={4}
-        secureTextEntry style={{ color: theme.roles.textPrimary, backgroundColor: theme.roles.subtleSurface, minHeight: 48,
+        placeholder="PIN de 4 dígitos" placeholderTextColor={theme.roles.textSecondary}
+        onFocus={() => setPinFocused(true)} onBlur={() => setPinFocused(false)} secureTextEntry
+        style={{ color: theme.roles.textPrimary, backgroundColor: theme.roles.subtleSurface, minHeight: 48,
+          borderWidth: t.borders.standardWidthPx, borderColor: pinFocused ? theme.roles.locationStrong : theme.roles.border,
           borderRadius: t.radii.fieldPx, paddingHorizontal: t.spacing.mobileHorizontalMarginPx }} /> : null}
       {primary ? <VimaButton label="Iniciar viaje" disabled={busy || pin.length !== 4} onPress={() => { onCommand({ name: 'start', pin }); setPin(''); }} /> : null}
       {secondary ? <VimaButton secondary label="Pasajero no se presentó" disabled={busy} onPress={() => onCommand({ name: 'no_show' })} /> : null}

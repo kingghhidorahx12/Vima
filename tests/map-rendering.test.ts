@@ -44,8 +44,7 @@ test('MapLibre owns one persistent map, camera fit, Vima pins and route layers',
   assert.equal(line.type, 'line');
   assert.equal(line.paint['line-width'], 4);
   const halo = tree.root.findAllByType('MapLibreLayer' as never).find(layer => layer.props.id === 'r-halo')!.props;
-  assert.equal(halo.paint['line-color'], '#00826F');
-  assert.ok(halo.paint['line-blur'] > 0);
+  assert.equal(halo.paint['line-color'], '#FFFFFF');
   assert.ok(halo.paint['line-width'] > line.paint['line-width']);
   const routeSource = tree.root.findByType('MapLibreSource' as never).props;
   assert.equal(routeSource.id, 'r-source');
@@ -344,7 +343,7 @@ test('Orbis layers remain absent without display key and use vector sources when
   await h.act(async () => tree.unmount());
 });
 
-test('Traffic toggling preserves blue route, halo and geometry with and without Reduced Motion', async () => {
+test('Traffic toggling preserves blue route, casing and geometry with and without Reduced Motion', async () => {
   for (const reduced of [false, true]) {
     const h = createMapHarness({ reduced });
     const { PassengerMap } = h.load('src/features/passenger/PassengerMap.tsx');
@@ -371,8 +370,7 @@ test('Traffic toggling preserves blue route, halo and geometry with and without 
     const layers = tree.root.findAllByType('MapLibreLayer' as never);
     const halo = layers.find(node => node.props.id === 'passenger-route-halo')!;
     const line = layers.find(node => node.props.id === 'passenger-route')!;
-    assert.equal(halo.props.paint['line-color'], '#2F80FF');
-    assert.ok(halo.props.paint['line-blur'] > 0);
+    assert.equal(halo.props.paint['line-color'], '#FFFFFF');
     assert.ok(halo.props.paint['line-width'] > line.props.paint['line-width']);
     const trafficIndex = layers.findIndex(node => node.props.id === 'vima-traffic-flow-lines');
     assert.ok(trafficIndex >= 0 && layers.indexOf(halo) > trafficIndex);
@@ -477,16 +475,16 @@ test('launch starts exit as soon as ready and reduced motion only crossfades', a
 test('both passenger fit intents use measured occlusion and exclude exterior margins/nav under either motion policy', async () => {
   for (const reduced of [false, true]) {
     const h = createMapHarness({ reduced }); const { PassengerMap } = h.load('src/features/passenger/PassengerMap.tsx');
-    const { passengerPinClearance, locationCtaHeight, mapLayersMenuWidth } = h.load('src/features/passenger/mapCameraFootprint.ts');
+    const { passengerPinClearance, mapControlsRightFootprint, mapLayersMenuWidth } = h.load('src/features/passenger/mapCameraFootprint.ts');
     const origin = { id: 'o', coordinate: [-99, 19] }; const destination = { id: 'd', coordinate: [-98, 20] };
     const coordinates = [origin.coordinate, [-100, 22], [-97, 21], destination.coordinate];
     const route = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
     const config = { viewport: () => ({ center: [-99, 19], padding: { top: 24, bottom: 20, left: 20, right: 40 } }),
       route: { width: 4, opacity: 1 }, vehicle: { radius: 12, color: '#000' } };
     const scene = (sequence: number, measuredHeight: number, search = false, estimatedHeight = 500,
-      layersMenuOpen = false, locationCtaVisible = true, confirmationBottomPadding = 0) => React.createElement(PassengerMap, {
+      mapControlsVisible = true, confirmationBottomPadding = 0) => React.createElement(PassengerMap, {
       quote: { origin, destination, route }, origin, destination, home: false, ready: true, sheetHeight: estimatedHeight,
-      topOcclusion: 96, locationCtaVisible, layersMenuOpen, config, cameraMode: 'user-controlled', searchPresentationActive: search,
+      topOcclusion: 96, mapControlsVisible, config, cameraMode: 'user-controlled', searchPresentationActive: search,
       fitRoute: { sequence, sheetHeight: measuredHeight, coordinates, confirmationBottomPadding },
     });
     const tree: ReactTestRenderer = await h.render(scene(1, 280));
@@ -496,15 +494,15 @@ test('both passenger fit intents use measured occlusion and exclude exterior mar
       const first = stops()[0][1];
       assert.deepEqual(first.bounds, [-100, 19, -97, 22]);
       assert.deepEqual(first.padding, { top: 96 + passengerPinClearance.top,
-        bottom: 20 + 280 + passengerPinClearance.bottom + locationCtaHeight + 12,
-        left: Math.max(40, passengerPinClearance.side), right: Math.max(40, passengerPinClearance.side) });
+        bottom: 20 + 280 + passengerPinClearance.bottom,
+        left: Math.max(40, passengerPinClearance.side), right: mapControlsRightFootprint + passengerPinClearance.side });
       assert.equal(first.duration, reduced ? 0 : 420);
       assert.equal(first.easing, reduced ? undefined : 'ease');
       await h.act(async () => tree.update(scene(1, 282, false, 550)));
       assert.equal(stops().length, 1); // Height/target recomposition is not a fit trigger.
       await h.act(async () => tree.update(scene(2, 390, true)));
       assert.equal(stops().length, 1); // Search rejects even a new sequence.
-      await h.act(async () => tree.update(scene(2, 390, false, 500, false, true, 28)));
+      await h.act(async () => tree.update(scene(2, 390, false, 500, true, 28)));
       assert.equal(stops().length, 2);
       assert.equal(stops()[1][1].padding.left, first.padding.left);
       assert.equal(stops()[1][1].padding.right, first.padding.right);
@@ -518,12 +516,29 @@ test('both passenger fit intents use measured occlusion and exclude exterior mar
       assert.equal(stops()[2][1].padding.left, first.padding.left);
       assert.equal(stops()[2][1].padding.right, first.padding.right);
       assert.ok(stops()[2][1].padding.right < mapLayersMenuWidth);
-      await h.act(async () => tree.update(scene(4, 390, false, 500, true, false)));
+      await h.act(async () => tree.update(scene(4, 390, false, 500, false)));
       assert.equal(stops()[3][1].padding.left, first.padding.left);
-      assert.equal(stops()[3][1].padding.right, first.padding.right);
-      assert.equal(stops()[3][1].padding.bottom, first.padding.bottom + 110 - locationCtaHeight - 12);
+      assert.ok(stops()[3][1].padding.right < first.padding.right);
+      assert.equal(stops()[3][1].padding.bottom, first.padding.bottom + 110);
     } finally { await h.act(async () => tree.unmount()); }
   }
+});
+
+test('route labels respect scaled text footprints inside map occlusions', async () => {
+  const h = createMapHarness({ reduced: true, fontScale: 2 });
+  const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
+  const options = [{ id: 'a', distanceKm: 2, durationMinutes: 8, route: { type: 'Feature', properties: {},
+    geometry: { type: 'LineString', coordinates: [[-99.1, 19.0], [-99.0, 19.0]] } } }];
+  const map = { current: { project: async ([lng]: number[]) => [190, lng === -99.1 || lng === -99 ? 530 : 310] } };
+  const scene = (right: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
+    choose: () => {}, map, cameraRevision: 1, origin: [-99.1, 19.0], destination: [-99.0, 19.0], top: 80, right, bottom: 500 });
+  const tree: ReactTestRenderer = await h.render(scene(210));
+  const labels = () => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'route-map-choice-a');
+  try {
+    assert.equal(labels().length, 0);
+    await h.act(async () => tree.update(scene(340)));
+    assert.equal(labels().length, 1);
+  } finally { await h.act(async () => tree.unmount()); }
 });
 
 test('route labels project real paths and ignore a late projection during camera movement', async () => {

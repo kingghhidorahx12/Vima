@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -10,8 +10,8 @@ import type { Coordinate } from '../../map/models';
 import type { RideQuote } from './model';
 import { routeNoticeText, routeOptionEstimate } from './RouteChoices';
 
-const labelWidth = 110;
-const labelHeight = 52;
+const minimumLabelWidth = 110;
+const minimumLabelHeight = 52;
 const labelGap = 8;
 
 function sampleRoute(quote: RideQuote) {
@@ -42,6 +42,10 @@ interface RouteMapOptionsProps {
 export function RouteMapOptions({ options, selected, disabled, choose, map, cameraRevision, origin, destination,
   top, right, bottom }: RouteMapOptionsProps) {
   const { roles } = useVimaTheme();
+  const { fontScale } = useWindowDimensions();
+  const scale = Math.max(1, fontScale);
+  const labelWidth = Math.ceil(minimumLabelWidth * scale);
+  const labelHeight = Math.ceil(minimumLabelHeight * scale);
   const samples = useMemo(() => options.map(sampleRoute), [options]);
   const [projection, setProjection] = useState<{ samples: typeof samples; revision: number;
     paths: (Coordinate | undefined)[][]; pins: (Coordinate | undefined)[] }>();
@@ -64,23 +68,25 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
   }, [map, samples, cameraRevision, origin, destination]);
 
   // Hide labels while the camera moves. A late projection can never place labels for a previous viewport.
-  if (!projection || projection.samples !== samples || projection.revision !== cameraRevision) return null;
-  const used: Coordinate[] = [];
-  const positions = projection.paths.map(path => {
-    const point = path.find(candidate => {
-      if (!candidate) return false;
-      const [x, y] = candidate;
-      const left = x - labelWidth / 2;
-      const bottomEdge = y - labelGap;
-      if (left < labelGap || left + labelWidth > right || bottomEdge - labelHeight < top || y > bottom) return false;
-      if (projection.pins.some(pin => pin && pin[0] + 24 > left && pin[0] - 24 < left + labelWidth &&
-        pin[1] + 8 > bottomEdge - labelHeight && pin[1] - 44 < bottomEdge)) return false;
-      return used.every(([otherX, otherY]) => Math.abs(x - otherX) >= labelWidth + labelGap ||
-        Math.abs(y - otherY) >= labelHeight + labelGap);
+  const positions = useMemo(() => {
+    if (!projection || projection.samples !== samples || projection.revision !== cameraRevision) return [];
+    const used: Coordinate[] = [];
+    return projection.paths.map(path => {
+      const point = path.find(candidate => {
+        if (!candidate) return false;
+        const [x, y] = candidate;
+        const left = x - labelWidth / 2;
+        const bottomEdge = y - labelGap;
+        if (left < labelGap || left + labelWidth > right || bottomEdge - labelHeight < top || y > bottom) return false;
+        if (projection.pins.some(pin => pin && pin[0] + 24 > left && pin[0] - 24 < left + labelWidth &&
+          pin[1] + 8 > bottomEdge - labelHeight && pin[1] - 44 < bottomEdge)) return false;
+        return used.every(([otherX, otherY]) => Math.abs(x - otherX) >= labelWidth + labelGap ||
+          Math.abs(y - otherY) >= labelHeight + labelGap);
+      });
+      if (point) used.push(point);
+      return point;
     });
-    if (point) used.push(point);
-    return point;
-  });
+  }, [projection, samples, cameraRevision, top, bottom, right, labelWidth, labelHeight]);
   return <>{options.map((quote, i) => {
     const point = positions[i];
     if (!point) return null;
@@ -90,18 +96,19 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
     const road = quote.pricing?.status === 'priced' ? quote.pricing.quote.route.conditions?.mainRoad : undefined;
     const name = i === 0 ? 'Ruta recomendada' : 'Alternativa ' + i;
     return <View key={quote.id} pointerEvents="box-none" style={[styles.position, {
-      top: point[1] - labelHeight - labelGap, left: point[0] - labelWidth / 2,
+      top: point[1] - labelHeight - labelGap, left: point[0] - labelWidth / 2, width: labelWidth,
     }]}>
       <Pressable testID={'route-map-choice-' + quote.id} accessibilityRole="radio" accessibilityState={{ checked: picked, disabled }}
         accessibilityLabel={[name, road && 'Por ' + road, data.duration, data.distance, data.price, notices].filter(Boolean).join(', ')}
-        disabled={disabled} onPress={() => choose(quote.id)} style={({ pressed }) => [styles.marker,
-          { backgroundColor: pressed ? roles.pressedSurface : roles.elevatedSurface, borderColor: picked ? roles.positiveStrong : roles.border }]}>
+        disabled={disabled} onPress={() => { if (!disabled) choose(quote.id); }} style={({ pressed }) => [styles.marker,
+          { minHeight: labelHeight, backgroundColor: pressed ? roles.pressedSurface : roles.elevatedSurface,
+            borderColor: picked ? roles.positiveStrong : roles.border }, picked && styles.selected]}>
         <View style={styles.row}>
-          <VimaText variant="bodyMedium" numberOfLines={1} style={styles.label}>{data.duration}</VimaText>
+          <VimaText variant="bodyMedium" numberOfLines={1} style={styles.numeric}>{data.duration}</VimaText>
           {picked ? <VimaGlyph name="check" size={14} color={roles.positiveStrong} /> : null}
         </View>
         <View style={styles.row}>
-          {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={styles.label}>{data.price}</VimaText> : null}
+          {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={styles.numeric}>{data.price}</VimaText> : null}
           {notices ? <VimaGlyph name="info" size={14} color={roles.control} /> : null}
         </View>
       </Pressable>
@@ -110,8 +117,9 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
 }
 
 const styles = StyleSheet.create({
-  position: { position: 'absolute', width: labelWidth },
-  marker: { minHeight: labelHeight, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  label: { textAlign: 'center', flexShrink: 1 },
+  position: { position: 'absolute' },
+  numeric: { fontVariant: ['tabular-nums'], flexShrink: 1 },
+  selected: { borderWidth: 2 },
+  marker: { justifyContent: 'center', borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

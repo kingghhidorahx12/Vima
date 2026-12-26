@@ -7,7 +7,7 @@ import { RouteLayer } from '../../map/RouteLayer';
 import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
 import { IncidentLayer } from '../../map/IncidentLayer';
 import { MapPlacePin } from '../../map/MapPlacePin';
-import { MapControl, MapControls } from '../passenger/MapControls';
+import { MapControls } from '../passenger/MapControls';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -66,10 +66,12 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       <VimaGlyph name="notifications" color={theme.roles.control} />
     </Pressable>
     <View testID="driver-map-controls" pointerEvents="box-none" style={[styles.chrome, { bottom: (viewport?.sheetHeight ?? 0) + 12 }]}>
-    <MapControl label="Centrar ubicación" icon="recenter" disabled={!ready || !content.location}
-      onPress={() => { if (content.location) setRecenter(value => ({ coordinate: content.location!.coordinate, sequence: (value?.sequence ?? 0) + 1 })); }} />
     <MapControls available={capabilities.traffic || capabilities.incidents} capabilities={capabilities} layers={layers} open={open}
-      compass={<MapCompass size={40} touchSize={44} bearing={bearing} ready={ready} onPress={() => setNorth(value => (value ?? 0) + 1)} />}
+      compass={<MapCompass bearing={bearing} ready={ready && !failed} onPress={() => setNorth(value => (value ?? 0) + 1)} />}
+      recenter={{ label: 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
+        const coordinate = content.location?.coordinate;
+        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1 }));
+      } }}
       onOpen={() => setOpen(value => !value)} onToggle={layer => {
         if (!capabilities[layer]) return;
         const next = { ...layers, [layer]: !layers[layer] }; setLayers(next); void mapLayerStorage.write(next).catch(() => {});
@@ -81,7 +83,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   </View> };
 }
 const styles = StyleSheet.create({
-  chrome: { position: 'absolute', right: 16, alignItems: 'flex-end', gap: 8 },
+  chrome: { position: 'absolute', right: 16 },
   brand: { position: 'absolute', left: 16, top: 14, alignItems: 'flex-start', gap: 8 },
   logo: { width: 112, height: 32 },
   notifications: { position: 'absolute', right: 16, top: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

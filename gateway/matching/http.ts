@@ -10,8 +10,12 @@ export async function matchingHttp(request: IncomingMessage, path: string, auth:
   reply: (status: number, value: unknown) => void): Promise<boolean> {
   if (!/^\/v1\/(matching\/|driver\/|passenger\/requests)/.test(path)) return false;
   if (!auth) throw new MatchingError(503, 'matching_unavailable');
-  const principal = auth.authenticate(request.headers.authorization);
+  const context = request.headers['x-vima-operational-context'];
+  if (context !== undefined && context !== 'passenger' && context !== 'driver') throw new MatchingError(400, 'invalid_operational_context');
+  const principal = auth.authenticate(request.headers.authorization, context);
+  if (path.startsWith('/v1/driver/') && principal.role !== 'driver' || path.startsWith('/v1/passenger/') && principal.role !== 'passenger') throw new MatchingError(403, 'forbidden');
   if (path === '/v1/matching/session' && request.method === 'GET') {
+    if (principal.role === 'driver' && auth.authorizeDriver) { if (!matching) throw new MatchingError(503, 'matching_unavailable'); await matching.driver(principal); }
     reply(200, { ...principal, matchingAvailable: !!matching }); return true;
   }
   if (!matching) throw new MatchingError(503, 'matching_unavailable');
