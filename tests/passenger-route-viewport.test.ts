@@ -123,3 +123,52 @@ test('native Passenger fits keep full geometry with one clearance per edge, with
   }
   }
 });
+
+test('pin review and comparison center the full box above the sheet with room for the right controls', async () => {
+  const h = createMapHarness({ reduced: true });
+  const { PassengerMap } = h.load('src/features/passenger/PassengerMap.tsx');
+  const { mapControlsRightFootprint } = h.load('src/features/passenger/mapCameraFootprint.ts');
+  const origin = { ...quote.origin, coordinate: [-99.89, 19.80] as const };
+  const destination = { ...quote.destination, coordinate: [-99.88, 19.79] as const };
+  const withBend = (id: string, coordinate: readonly [number, number]) => ({
+    ...quote, id, origin, destination, route: { ...quote.route,
+      geometry: { type: 'LineString' as const, coordinates: [[...origin.coordinate], [...coordinate], [...destination.coordinate]] } },
+  });
+  const main = withBend('main', [-99.90, 19.81]);
+  const alternate = withBend('alternate', [-99.86, 19.78]);
+  const config = { viewport: () => ({ center: origin.coordinate, padding: { top: 24, left: 16, right: 16, bottom: 0 } }),
+    route: { width: 4, opacity: 1 }, vehicle: { radius: 12, color: '#000' } };
+  const width = 360, height = 800, topOcclusion = 96, sheetHeight = 280;
+  const Scene = ({ reviewing, controlsVisible }: { reviewing: boolean; controlsVisible: boolean }) => {
+    const fit = usePassengerRouteFit({ ...initial, quote: main, origin, destination, reviewing,
+      locationsOnly: reviewing, comparison: reviewing ? undefined : [main, alternate], confirming: !reviewing,
+      measuredSheetHeight: sheetHeight, viewport: { width, height, topOcclusion } });
+    return React.createElement(PassengerMap, { origin, destination, quote: reviewing ? undefined : main,
+      alternateRoutes: reviewing ? undefined : [alternate], centerRouteInViewport: true, mapControlsVisible: controlsVisible,
+      home: false, ready: true, sheetHeight, topOcclusion, cameraMode: 'user-controlled', fitRoute: fit, config });
+  };
+  for (const controlsVisible of [true, false]) {
+    const tree: ReactTestRenderer = await h.render(React.createElement(Scene, { reviewing: true, controlsVisible }));
+    const stop = () => h.calls.filter((call: unknown[]) => call[0] === 'setStop').at(-1)[1];
+    const assertBounds = (expected: number[]) => {
+      const { bounds } = stop();
+      assert.equal(bounds.length, expected.length);
+      expected.forEach((coordinate, index) => assert.ok(Math.abs(bounds[index] - coordinate) < 1e-10));
+    };
+    const assertCentered = () => {
+      const { left, right, top, bottom } = stop().padding;
+      assert.equal(left, right);
+      assert.equal(left, passengerRouteSafetyMargin + (controlsVisible ? mapControlsRightFootprint : 0));
+      assert.equal((left + width - right) / 2, width / 2);
+      assert.equal((top + height - bottom) / 2, (topOcclusion + height - sheetHeight) / 2);
+      assert.equal(stop().duration, 0);
+    };
+    try {
+      assertBounds([-99.89, 19.79, -99.88, 19.80]);
+      assertCentered();
+      await h.act(async () => tree.update(React.createElement(Scene, { reviewing: false, controlsVisible })));
+      assertBounds([-99.90, 19.78, -99.86, 19.81]);
+      assertCentered();
+    } finally { await h.act(async () => tree.unmount()); }
+  }
+});

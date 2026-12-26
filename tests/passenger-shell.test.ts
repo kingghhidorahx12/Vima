@@ -1569,7 +1569,8 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     const now = Date.now(), config = syntheticPricing();
     const make = (id: string, alt: boolean) => {
       const route = { ...syntheticRoute, geometry: main.route, distanceMeters: alt ? 6000 : 10000,
-        trafficDurationSeconds: alt ? 1020 : 900, conditions: { tollRoad: alt, notices: alt ? ['works' as const] : ['traffic' as const] } };
+        trafficDurationSeconds: alt ? 1020 : 900,
+        conditions: { tollRoad: alt, notices: alt ? ['works' as const] : ['traffic' as const], roadSource: 'openstreetmap' as const } };
       const priced = priceTrip({ config, profile: 'URBANO', routeMetrics: route });
       return { ...main, id, durationMinutes: route.trafficDurationSeconds / 60, distanceKm: route.distanceMeters / 1000,
         pricing: { status: 'priced' as const, quote: { ...draft, id, createdAt: now, expiresAt: now + 900000, route,
@@ -1599,6 +1600,7 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     await new Promise(resolve => setTimeout(resolve, 170)); await settle();
     assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
     assert.equal(map().fitRoute.safetyMargin, 28);
+    assert.equal(map().centerRouteInViewport, true);
     const button = id(tree, 'map-recenter-slot').findByType('Pressable' as never);
     assert.equal(button.props.accessibilityLabel, 'Recentrar ubicaciones');
     assert.equal(withId(label('best-route')).length, 0);
@@ -1617,6 +1619,9 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     await measure(tree);
     await act(async () => nativeMap().props.onRegionDidChange(region));
     assert.equal(map().quote.id, 'best-route');
+    assert.equal(map().centerRouteInViewport, true);
+    assert.equal(id(tree, 'passenger-compact-route-summary').findAllByType('Text' as never)
+      .some(node => String(node.props.children).includes('OpenStreetMap')), false);
     assert.deepEqual(map().alternateRoutes.map((option: RideQuote) => option.id), ['alternate-route']);
     assert.ok(id(tree, label('best-route')).props.accessibilityState.checked);
     assert.equal(nativeMap().findAll(node => node.props.testID === label('best-route')).length, 0);

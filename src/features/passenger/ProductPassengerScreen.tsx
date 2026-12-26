@@ -122,6 +122,8 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
   });
   return <PassengerScreen gateway={gateway} mapConfig={passengerMapConfig} boundaries={{ call() {}, safety() {},
     account: () => router.push('/account' as Href),
+    trips: () => router.push('/trips' as Href),
+    payments: () => router.push('/payments' as Href),
     renderRestoration: ({ ready, error, retry }) => ready ? null : <View testID="product-trip-restoration" style={styles.restoration}>
       <RestorationSurface stage="trip" error={error ? 'No pudimos recuperar tu viaje. Revisa internet y reintenta sin cerrar tu sesión.' : ''} onRetry={retry} />
     </View>,

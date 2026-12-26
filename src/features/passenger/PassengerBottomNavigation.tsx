@@ -12,10 +12,10 @@ import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { fadeTo } from '../../motion/helpers';
 
-const tabs: readonly { label: string; icon: VimaGlyphName; enabled: boolean }[] = [
-  { label: 'Inicio', icon: 'home', enabled: true }, { label: 'Viajes', icon: 'clock', enabled: false },
-  { label: 'Pagos', icon: 'payment', enabled: false }, { label: 'Perfil', icon: 'profile', enabled: false },
-];
+const tabs = [
+  { label: 'Inicio', icon: 'home' }, { label: 'Viajes', icon: 'clock' },
+  { label: 'Pagos', icon: 'payment' }, { label: 'Perfil', icon: 'profile' },
+] as const satisfies readonly { label: string; icon: VimaGlyphName }[];
 const navigationTopPadding = 6;
 const navigationTabHeight = 48;
 const navigationBottomPadding = (bottom: number) => Math.max(10, bottom);
@@ -29,19 +29,20 @@ const moveEnter = FadeInDown.duration(motionTimings.navigation.duration).easing(
 const moveExit = FadeOutDown.duration(motionTimings.navigation.duration).easing(motionTimings.sheetClose.easing)
   .withTargetValues({ transform: [{ translateY: travel }] }).reduceMotion(ReduceMotion.Never);
 
-/** Only a supplied product account boundary enables Perfil; unavailable tabs retain no handler. */
-export function PassengerBottomNavigation({ visible, bottomInset, onHome, onProfile }: { visible: boolean; bottomInset: number; onHome: () => void; onProfile?: () => void }) {
+export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrips, onPayments, onProfile }: {
+  visible: boolean; bottomInset: number; onHome: () => void; onTrips?: () => void; onPayments?: () => void; onProfile?: () => void;
+}) {
   const { reducedMotion } = useMotionPolicy();
   const theme = useVimaTheme();
+  const actions = { Inicio: onHome, Viajes: onTrips, Pagos: onPayments, Perfil: onProfile };
   return visible ? <Animated.View testID="passenger-bottom-navigation"
     entering={reducedMotion ? fadeEnter : moveEnter} exiting={reducedMotion ? fadeExit : moveExit}
     style={[styles.navigation, { backgroundColor: theme.roles.surface,
       height: bottomNavigationHeight(bottomInset), paddingBottom: navigationBottomPadding(bottomInset) }]}>
-    {tabs.map(tab => <NavTab key={tab.label} tab={tab.label === 'Perfil' && onProfile ? { ...tab, enabled: true } : tab}
-      selected={tab.label === 'Inicio'} onHome={tab.label === 'Perfil' ? onProfile ?? onHome : onHome} />)}
+    {tabs.map(tab => <NavTab key={tab.label} tab={tab} selected={tab.label === 'Inicio'} onPress={actions[tab.label]} />)}
   </Animated.View> : null;
 }
-function NavTab({ tab, onHome, selected }: { tab: typeof tabs[number]; onHome: () => void; selected: boolean }) {
+function NavTab({ tab, onPress, selected }: { tab: typeof tabs[number]; onPress?: () => void; selected: boolean }) {
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
@@ -53,10 +54,10 @@ function NavTab({ tab, onHome, selected }: { tab: typeof tabs[number]; onHome: (
   const inactiveColor = useAnimatedStyle(() => ({ opacity: 1 - active.get() }));
   const activeColor = useAnimatedStyle(() => ({ opacity: active.get() }));
   return <Animated.View style={[styles.tabFrame, feedback.style]}><Pressable accessibilityRole="tab" accessibilityLabel={tab.label}
-      accessibilityState={{ selected, disabled: !tab.enabled }} disabled={!tab.enabled}
-      accessibilityHint={tab.enabled ? undefined : 'Módulo no disponible'} onPress={tab.enabled ? onHome : undefined}
-      onPressIn={tab.enabled ? feedback.onPressIn : undefined} onPressOut={tab.enabled ? feedback.onPressOut : undefined}
-      style={({ pressed }) => [styles.tab, pressed && tab.enabled && presentation.pressed]}>
+      accessibilityState={{ selected, disabled: !onPress }} disabled={!onPress}
+      accessibilityHint={onPress ? undefined : 'Módulo no disponible'} onPress={onPress}
+      onPressIn={onPress ? feedback.onPressIn : undefined} onPressOut={onPress ? feedback.onPressOut : undefined}
+      style={({ pressed }) => [styles.tab, pressed && !!onPress && presentation.pressed]}>
       <View style={styles.tabVisual}>
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.tabColorLayer, inactiveColor]}>

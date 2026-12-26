@@ -4,11 +4,12 @@ import { MatchingError, type AuthConfig } from './auth.ts';
 import type { MatchingCoordinator } from './coordinator.ts';
 import { parseLifecycleCommand, parseTelemetry } from './lifecycle.ts';
 import type { Coordinate } from '../../src/map/models.ts';
+import { parseTripHistoryCursor } from '../../src/services/matching/tripHistory.ts';
 
 export async function matchingHttp(request: IncomingMessage, path: string, auth: AuthConfig | undefined,
   matching: MatchingCoordinator | undefined, read: () => Promise<unknown>, signal: AbortSignal,
   reply: (status: number, value: unknown) => void): Promise<boolean> {
-  if (!/^\/v1\/(matching\/|driver\/|passenger\/requests)/.test(path)) return false;
+  if (!/^\/v1\/(matching\/|driver\/|passenger\/(requests|history(?:\?|$)))/.test(path)) return false;
   if (!auth) throw new MatchingError(503, 'matching_unavailable');
   const context = request.headers['x-vima-operational-context'];
   if (context !== undefined && context !== 'passenger' && context !== 'driver') throw new MatchingError(400, 'invalid_operational_context');
@@ -20,6 +21,15 @@ export async function matchingHttp(request: IncomingMessage, path: string, auth:
   }
   if (!matching) throw new MatchingError(503, 'matching_unavailable');
   const url = new URL(path, 'http://localhost'); const method = request.method;
+  if (method === 'GET' && url.pathname === '/v1/passenger/history') {
+    const views = url.searchParams.getAll('view');
+    const cursors = url.searchParams.getAll('cursor');
+    const view = views[0] ?? 'trips';
+    const cursor = cursors.length ? parseTripHistoryCursor(cursors[0]!) : undefined;
+    if (views.length + cursors.length !== url.searchParams.size || views.length > 1 || cursors.length > 1 ||
+      (view !== 'trips' && view !== 'cash') || (cursors.length && !cursor)) throw new MatchingError(400, 'invalid_matching_input');
+    reply(200, await matching.passengerHistory(principal, view, cursor)); return true;
+  }
   const poll = () => {
     if ([...url.searchParams.keys()].length !== 1 || !/^\d{1,16}$/.test(url.searchParams.get('afterRevision') ?? '')) throw new MatchingError(400, 'invalid_matching_input');
     return Number(url.searchParams.get('afterRevision'));

@@ -4,7 +4,15 @@
 
 - La rama `codex/vima-driver-pilot-p1` integra Perfil Passenger ↔ Driver y la autoridad privada de D1–D3 con el almacén Google v2. Se mantienen V2, los controles del mapa, routing, tarifas y runtime Android `0.0.3`.
 - La autorización de piloto compara el UUID aprobado en el servidor. Las pruebas locales con dos cuentas Google conservan la sesión de ambas y rechazan Driver en la segunda cuenta. El viaje automatizado incluye asignación, recogida, PIN, telemetría y efectivo.
-- Alta real pendiente de las placas. Las placas se muestran al pasajero y el perfil de la aprobación es inmutable. Android físico pendiente. [Operación del piloto](DRIVER_GOOGLE_PILOT.md).
+- El Gateway aprobó la cuenta piloto existente el 26 de diciembre de 2026 para el Honda City 2020 azul marino. Se configuró el acceso administrativo privado, se relanzó el mismo artefacto y se verificó una sola aprobación durable y la conservación de las 16 solicitudes existentes. Pendiente abrir Driver y completar el primer viaje en dos Android. [Operación del piloto](DRIVER_GOOGLE_PILOT.md).
+
+## Passenger — Viajes, Pagos y restauración
+
+- Desde la navegación principal productiva se abren **Viajes** y **Pagos**. Viajes muestra solicitudes canceladas, sin conductor, por pagar y completadas. Pagos muestra el importe final y el estado del efectivo, con referencia cuando existe una incidencia registrada.
+- `GET /v1/passenger/history?view=trips|cash` lee el historial durable por cuenta y capacidad Passenger. Devuelve hasta 20 registros ordenados por fecha con cursor, nombre de origen y destino y, si procede, el resumen del efectivo. El cliente separa las consultas por cuenta y sesión, y desmonta el detalle al expirar la sesión.
+- «Restaurando tu sesión» centra el encabezado, el texto descriptivo y cada paso. Los cambios de estas pantallas están locales. Publicar primero el Gateway compatible y después la OTA Android correspondiente. Validación física pendiente.
+- «Confirmar ubicaciones» y «Elige tu ruta» centran los pines o el conjunto de recorridos en el área medida entre la cabecera y el panel. La cámara equilibra los márgenes y deja espacio a los controles flotantes. El resumen de tarifa deja de mostrar la leyenda de jerarquía vial. El crédito de OpenStreetMap está en Perfil, dentro de «Acerca de Vima», y se conserva la atribución propia del mapa.
+- Suite completa de Viajes, Pagos y restauración 479/479. Export Android Hermes y aislamiento de fixtures/release aprobados para ese bloque. Tras el ajuste de cámara y atribución, 19 pruebas focales, TypeScript, lint y diff-check aprobados. La prueba visual en el teléfono sigue pendiente.
 
 ## Design System V2 — estado local
 

@@ -24,10 +24,11 @@ export interface PassengerMapConfig {
   readonly viewport: (quote: RideQuote | undefined, assignment: Assignment | undefined, origin: Place | null) => CameraTarget;
   readonly vehicleMotion: VehicleMotionConfig;
 }
-export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, searchPresentationActive,
+export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
   cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect }: {
   quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
-  ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
+  ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean;
+  centerRouteInViewport?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
   recenter?: RecenterIntent; fitRoute?: Omit<PassengerRouteFitIntent, 'sheetHeight'> & { sheetHeight?: number }; northRequest?: number;
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
   onIncidentSelect?: (details: IncidentDetails) => void;
@@ -81,12 +82,20 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     // The measured sheet/chrome already excludes the covered map. Pin artwork,
     // safety gap and the historical confirmation bias share that edge clearance;
     // summing all three needlessly shrinks an already compact visible viewport.
-    fitPadding.top = (target.padding.top ?? 0) + Math.max(passengerPinClearance.top, safetyMargin);
+    const topClearance = Math.max(passengerPinClearance.top, safetyMargin);
+    const bottomClearance = Math.max(passengerPinClearance.bottom, safetyMargin, fitRoute?.confirmationBottomPadding ?? 0);
+    const sideClearance = Math.max(passengerPinClearance.side, safetyMargin);
+    const rightRail = !centerRouteInViewport || mapControlsVisible ? mapControlsRightFootprint : 0;
+    const left = Math.max(target.padding.left ?? 0, sideClearance);
+    const right = Math.max(target.padding.right ?? 0, rightRail + sideClearance);
+    const verticalClearance = Math.max(topClearance, bottomClearance);
+    // In the review and comparison, the sheet and chrome bound the usable area.
+    // Mirror the rail clearance so reserving the controls cannot shift the fit left.
+    fitPadding.top = (target.padding.top ?? 0) + (centerRouteInViewport ? verticalClearance : topClearance);
     fitPadding.bottom = (stableViewport.padding?.bottom ?? 0) + (fitRoute?.sheetHeight ?? sheetHeight) +
-      Math.max(passengerPinClearance.bottom, safetyMargin, fitRoute?.confirmationBottomPadding ?? 0);
-    fitPadding.left = Math.max(target.padding.left ?? 0, passengerPinClearance.side, safetyMargin);
-    fitPadding.right = Math.max(target.padding.right ?? 0,
-      mapControlsRightFootprint + Math.max(passengerPinClearance.side, safetyMargin));
+      (centerRouteInViewport ? verticalClearance : bottomClearance);
+    fitPadding.left = centerRouteInViewport ? Math.max(left, right) : left;
+    fitPadding.right = centerRouteInViewport ? Math.max(left, right) : right;
   }
   const fitSize = safetyMargin > 0 ? fitRoute?.viewportSize : undefined;
   // An intermediate/occluded layout must never send impossible padding to MapLibre.

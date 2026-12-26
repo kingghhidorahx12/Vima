@@ -6,6 +6,7 @@ import type { Coordinate } from '../../map/models.ts';
 import { decodeDriver, decodeIdentity, decodeRevision } from './decode.ts';
 import { matchingDevTrace, matchingTraceError, type MatchingTrace } from './devTrace.ts';
 import { decodeTripHttpSnapshot } from './tripHttpSnapshot.ts';
+import { decodeTripHistoryPage, type TripHistoryView } from './tripHistory.ts';
 
 interface MatchingClientOptions { context?: 'passenger' | 'driver'; trace?: MatchingTrace; now?: () => number; pollId?: () => string }
 let pollSequence = 0;
@@ -88,6 +89,10 @@ export function createMatchingClient(api: ApiClient, options: MatchingClientOpti
   };
   return {
     identity: (signal?: AbortSignal) => request({ path: '/v1/matching/session', method: 'GET', decode: decodeIdentity, signal }),
+    history: (view: TripHistoryView, cursor: string | null, signal?: AbortSignal) => request({
+      path: `/v1/passenger/history?view=${view}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      method: 'GET', decode: raw => decodeTripHistoryPage(raw, view), signal,
+    }),
     activeRequest: async (signal?: AbortSignal, context?: { epoch?: number; expectedId?: string }) => {
       const value = await request({ path: '/v1/passenger/requests/active', method: 'GET', signal,
         decode: raw => {

@@ -64,8 +64,8 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
       <View style={[styles.restorationIcon, { backgroundColor: theme.roles.positiveWash }]}>
         <Image source={require('../../../assets/driver/vehicle-approved.png')} resizeMode="contain" style={styles.car} accessible={false} />
       </View>
-      <VimaText variant="h2">{closing ? 'Cerrando tu sesión' : 'Restaurando tu sesión'}</VimaText>
-      <VimaText variant="bodyRegular" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
+      <VimaText variant="h2" style={styles.restorationText}>{closing ? 'Cerrando tu sesión' : 'Restaurando tu sesión'}</VimaText>
+      <VimaText variant="bodyRegular" style={[styles.restorationText, { color: theme.roles.textSecondary }]}>
         {closing ? 'Estamos cerrando el acceso en este dispositivo.' : 'Recuperamos tu cuenta y comprobamos si tienes un viaje para continuar.'}
       </VimaText>
       {!closing ? <AccessCard>
@@ -83,7 +83,7 @@ function RestoreStep({ label, complete, active }: { label: string; complete: boo
   return <View style={styles.step} accessibilityLiveRegion="polite">
     {complete ? <VimaGlyph name="check" color={theme.roles.positiveStrong} />
       : active ? <ActivityIndicator color={theme.roles.positiveStrong} /> : <VimaGlyph name="clock" color={theme.roles.controlMuted} />}
-    <VimaText variant="bodySmall">{label}</VimaText>
+    <VimaText variant="bodySmall" style={[styles.restorationText, styles.stepLabel]}>{label}</VimaText>
   </View>;
 }
 const styles = StyleSheet.create({
@@ -95,5 +95,8 @@ const styles = StyleSheet.create({
   logo: { width: 140, height: 44 }, card: { padding: 16, borderWidth: 1, borderRadius: t.radii.cardPx, gap: 16 },
   restoring: { flex: 1, justifyContent: 'center', gap: 20 },
   restorationIcon: { width: 112, height: 112, borderRadius: 56, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  car: { width: 30, height: 50 }, step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  restorationText: { textAlign: 'center' },
+  car: { width: 30, height: 50 },
+  step: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  stepLabel: { flexShrink: 1 },
 });

@@ -50,6 +50,8 @@ import { DestinationSummary, JourneyClosure, JourneyStatus } from './PassengerJo
 
 export interface PassengerBoundaries {
   readonly account?: () => void;
+  readonly trips?: () => void;
+  readonly payments?: () => void;
   readonly communicationAvailable?: boolean;
   readonly renderRestoration?: (state: { ready: boolean; error?: Error; retry: () => void }) => ReactNode;
   readonly schedule?: (quote: RideQuote | undefined) => void;
@@ -688,6 +690,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             kind: flow.field === 'origin' && searchAction === 'map' ? 'origin' : 'destination' } : null}
           cameraMode={routeViewportActive || mapUserControlled ? 'user-controlled' : 'automatic'} config={mapConfig}
           topOcclusion={topOcclusion}
+          centerRouteInViewport={reviewLocationsOnly || compactConfirmation}
           mapControlsVisible={controlsVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
@@ -744,7 +747,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       {mapFailed ? <View style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><VimaGlyph name="warning" color={theme.roles.warning} />
         <VimaText variant="caption">No se pudo cargar el mapa</VimaText></View> : null}
     </View>
-    <PassengerBottomNavigation visible={navVisible} bottomInset={bottomInset} onHome={goHome} onProfile={boundaries.account} />
+    <PassengerBottomNavigation visible={navVisible} bottomInset={bottomInset} onHome={goHome}
+      onTrips={boundaries.trips} onPayments={boundaries.payments} onProfile={boundaries.account} />
     <VimaLaunchSurface active={focused} ready={(mapReady || mapFailed) && settledSheetHeight !== undefined && mapWidth > 0} />
     {boundaries.renderRestoration?.({ ready: flow.activeReady, error: flow.activeError, retry: flow.retry })}
   </View>;

@@ -10,6 +10,7 @@ import type { MatchingClient } from '../src/services/matching/client.ts';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import type { MatchingPassengerSnapshot } from '../src/services/matching/contracts.ts';
+import { matchingPolicy } from '../src/features/passenger/matchingPolicy.ts';
 
 function legacyDecoder() {
   const require = createRequire(import.meta.url);
@@ -27,6 +28,7 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     await f.cliApprove(); await f.cliApprove(); // Same decision, no duplicate audit.
     const pm = f.passenger.matching('passenger'); let dm = f.driver.matching('driver');
     assert.deepEqual((await f.driver.auth.current(undefined, true))!.capabilities, ['passenger','driver']);
+    const createdAt = f.now;
     const trip = await f.request(); const offer = await f.offer();
     const assigned = await dm.offerAction(offer.id, 'accept', 'accept');
     assert.equal(assigned.assignment!.state, 'ASSIGNED');
@@ -63,14 +65,70 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     const pricing = serverTrip.quote.pricing;
     assert.ok(pricing?.status === 'priced');
     assert.deepEqual(serverTrip.lifecycle!.settlement!.price, pricing.quote.price);
-    await dm.lifecycleCommand(trip.id,a.id,'cash',{name:'cash_received'});
+    const pending = await pm.history('cash', null);
+    assert.deepEqual(pending, { items: [{ id: trip.id, createdAt,
+      origin: trip.quote.origin.name, destination: trip.quote.destination.name, status: 'PAYMENT_PENDING',
+      cash: { totalMinor: pricing.quote.price.totalMinor, currency: 'MXN', outcome: 'pending',
+        distanceMeters: serverTrip.lifecycle!.settlement!.metrics.distanceMeters,
+        durationSeconds: serverTrip.lifecycle!.settlement!.metrics.durationSeconds } }], nextCursor: null });
+    const cashOutcome = suspended ? 'cash_problem' : 'cash_received';
+    await dm.lifecycleCommand(trip.id,a.id,'cash',{name:cashOutcome});
     assert.equal((await f.passenger.matching('passenger').fetch(trip.id)).requestState,'COMPLETED');
     assert.equal(await f.passenger.matching('passenger').activeRequest(), null);
     const audit = JSON.parse(await readFile(join(f.directory,'auth-v1.json'),'utf8')); assert.equal(audit.admin.filter((r:any)=>r.operationId==='cli-approve').length,1);
     await f.restart(); assert.equal((await f.passenger.matching('passenger').fetch(trip.id)).requestState,'COMPLETED');
-    await dm.lifecycleCommand(trip.id,a.id,'cash',{name:'cash_received'}); // Receipt is still replayable after terminal/restart.
+    const receipt = (await pm.history('trips', null)).items[0]!;
+    assert.equal(receipt.id, trip.id);
+    assert.equal(receipt.status, 'COMPLETED');
+    assert.equal(receipt.cash?.totalMinor, pricing.quote.price.totalMinor);
+    assert.equal(receipt.cash?.outcome, cashOutcome);
+    assert.equal(Boolean(receipt.cash?.disputeId), suspended);
+    assert.deepEqual((await pm.history('cash', null)).items, [receipt]);
+    await dm.lifecycleCommand(trip.id,a.id,'cash',{name:cashOutcome}); // Receipt is still replayable after terminal/restart.
     if (suspended) await assert.rejects(dm.driver(), (e: unknown) => e instanceof ApiError && e.status===403);
     else assert.equal((await dm.driver()).lastTrip!.state,'COMPLETED');
+  } finally { await f.close(); }
+});
+
+test('Passenger history paginates equal timestamps, isolates accounts and excludes closed requests without cash', async () => {
+  const f = await productDriverFixture();
+  try {
+    const passenger = f.passenger.matching('passenger');
+    const identifiers: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const trip = await f.request();
+      assert.equal(trip.requestState, 'SEARCHING');
+      identifiers.push(trip.id);
+      await passenger.execute({ tripId: trip.id, commandId: `history-cancel-${i}`, name: 'cancel', payload: { reason: 'user' } });
+    }
+    const expired = await f.request();
+    assert.deepEqual((await passenger.history('trips', null)).items.map(item => item.id), identifiers.slice().sort());
+    f.advance(matchingPolicy.limitMs);
+    assert.equal((await passenger.fetch(expired.id)).requestState, 'NO_DRIVER_FOUND');
+    const first = await passenger.history('trips', null);
+    assert.equal(first.items.length, 20);
+    assert.ok(first.nextCursor);
+    const second = await passenger.history('trips', first.nextCursor);
+    assert.equal(second.nextCursor, null);
+    const all = [...first.items, ...second.items];
+    assert.deepEqual(all.map(item => item.id), [...identifiers, expired.id].sort());
+    assert.equal(all.find(item => item.id === expired.id)?.status, 'NO_DRIVER_FOUND');
+    assert.ok(all.every(item => !('cash' in item)));
+    assert.deepEqual(await passenger.history('cash', null), { items: [], nextCursor: null });
+    const other = f.driver.matching('passenger');
+    assert.deepEqual(await other.history('trips', first.nextCursor), { items: [], nextCursor: null });
+    await f.admin('approve');
+    await assert.rejects(f.driver.matching('driver').history('trips', null), (e: unknown) => e instanceof ApiError && e.status === 403);
+    assert.equal((await fetch(f.base + '/v1/passenger/history')).status, 401);
+    const getHistory = (suffix: string) => f.passenger.auth.api.request({
+      path: `/v1/passenger/history${suffix}`, method: 'GET', operationalContext: 'passenger', decode: value => value,
+    });
+    for (const query of ['?view=cards', '?view=cash&view=trips', '?cursor=bad', `?accountId=${f.d.accountId}`]) {
+      await assert.rejects(getHistory(query), (e: unknown) => e instanceof ApiError && e.status === 400);
+    }
+    assert.deepEqual(await getHistory(''), first); // Raw HTTP contains only the fields decoded by the client.
+    await f.restart();
+    assert.deepEqual(await passenger.history('trips', first.nextCursor), second);
   } finally { await f.close(); }
 });
 

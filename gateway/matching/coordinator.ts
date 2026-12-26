@@ -21,6 +21,8 @@ import { emptyLifecycle, provenBasis, fingerprint, effectiveAdditions, earlyPric
   parseLifecycleCommand, conflict, natural, canonical, type DurableLifecycle } from './lifecycle.ts';
 import { resolveVehicleBearing } from '../../src/map/vehicleBearing.ts';
 import type { DriverActionIntent } from '../../src/services/matching/driverActions.ts';
+import { compareTripHistory, tripHistoryPageSize, type TripHistoryCursor, type TripHistoryItem,
+  type TripHistoryPage, type TripHistoryView } from '../../src/services/matching/tripHistory.ts';
 
 export interface MatchingClock { now(): number; schedule(delay: number, callback: () => void): () => void }
 export const systemMatchingClock: MatchingClock = { now: Date.now, schedule(delay, callback) {
@@ -64,6 +66,18 @@ const identifier = (value: unknown): string => {
   if (typeof value !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(value)) return invalid();
   return value;
 };
+function historyItem(record: RequestRecord): TripHistoryItem {
+  const item = { id: record.id, createdAt: record.createdAt, origin: record.quote.origin.name, destination: record.quote.destination.name };
+  if (record.state === 'CANCELLED' || record.state === 'NO_DRIVER_FOUND') return { ...item, status: record.state };
+  const settlement = record.lifecycle?.settlement;
+  const outcome = record.state === 'PAYMENT_PENDING' ? 'pending' : record.lifecycle?.paymentOutcome;
+  if (!settlement || !outcome || (record.state !== 'PAYMENT_PENDING' && record.state !== 'COMPLETED')) {
+    throw new MatchingError(503, 'trip_history_unavailable');
+  }
+  return { ...item, status: record.state, cash: { totalMinor: settlement.price.totalMinor, currency: settlement.price.currency,
+    distanceMeters: settlement.metrics.distanceMeters, durationSeconds: settlement.metrics.durationSeconds, outcome,
+    ...(outcome === 'cash_problem' && record.lifecycle?.disputeId ? { disputeId: record.lifecycle.disputeId } : {}) } };
+}
 function migrateSnapshot(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || (raw as { version?: unknown }).version !== 1) return raw;
   const value = structuredClone(raw) as Record<string, unknown>;
@@ -505,6 +519,19 @@ export class MatchingCoordinator {
       return id ? structuredClone(this.passenger(this.owned(this.state, p, id))) : null;
     });
     this.kick(); return value;
+  }
+  async passengerHistory(p: Principal, view: TripHistoryView, cursor?: TripHistoryCursor): Promise<TripHistoryPage> {
+    this.requireRole(p, 'passenger');
+    return this.lock(() => {
+      const records = Object.values(this.state.requests)
+        .filter(record => record.owner === p.accountId && (record.state === 'COMPLETED' || record.state === 'PAYMENT_PENDING' ||
+          (view === 'trips' && (record.state === 'CANCELLED' || record.state === 'NO_DRIVER_FOUND'))) &&
+          (!cursor || compareTripHistory(cursor, record) < 0))
+        .sort(compareTripHistory);
+      const items = records.slice(0, tripHistoryPageSize).map(historyItem);
+      const tail = items.at(-1);
+      return { items, nextCursor: records.length > tripHistoryPageSize && tail ? `${tail.createdAt}.${tail.id}` : null };
+    });
   }
   async cancel(p: Principal, tripId: string, commandId: string, reason: string, assignmentId?: string) {
     this.requireRole(p, 'passenger');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -93,10 +93,6 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
     </View>
     {road || quote.paymentMethod ? <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>
       {[road && 'Por ' + road, quote.paymentMethod].filter(Boolean).join(' · ')}
-    </VimaText> : null}
-    {conditions?.roadSource === 'openstreetmap' ? <VimaText variant="caption" accessibilityRole="link" style={{ color: roles.textSecondary }}
-      onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => {}); }}>
-      Jerarquía vial © OpenStreetMap
     </VimaText> : null}
     {dialog ? <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible onRequestClose={close}>
       <View style={styles.dialogFrame} accessibilityViewIsModal>

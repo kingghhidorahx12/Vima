@@ -6,16 +6,19 @@ import React from 'react';
 import type { ReactTestRenderer, ReactTestInstance } from 'react-test-renderer';
 import { ProductAuthClientError } from '../src/services/auth/productSession.ts';
 import { validMexicanPhone, mexicanPhoneDigits, otpDigits, countdown } from '../src/features/auth/accessModel.ts';
+import type { ApiRequest } from '../src/services/api/client.ts';
+import type { ProductSessionState } from '../src/services/auth/productSession.ts';
 const require = createRequire(import.meta.url);
 const { createMapHarness } = require('./support/map-renderer.cjs');
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 const account = { accountId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', displayName: 'María López', capabilities: ['passenger'] };
-function harness(auth: Record<string, unknown>, dark = false, googleAccess = false, identity?: (signal: AbortSignal) => Promise<unknown>) {
+function harness(auth: Record<string, unknown>, dark = false, googleAccess = false, identity?: (signal: AbortSignal) => Promise<unknown>,
+  activityQueries?: { QueryClientProvider: React.ComponentType<React.PropsWithChildren<{ client: unknown }>>; client: unknown }) {
   const calls: unknown[][] = []; let back: (() => boolean) | undefined;
   const router = { replace: (route: unknown) => calls.push(['replace', route]), back: () => calls.push(['back']),
     canGoBack: () => true, dismissAll: () => calls.push(['dismiss']) };
   let theme!: unknown;
-  const native = { ...Object.fromEntries(['View', 'Text', 'TextInput', 'Image', 'Pressable', 'ScrollView', 'KeyboardAvoidingView', 'ActivityIndicator'].map(n => [n, n])),
+  const native = { ...Object.fromEntries(['View', 'Text', 'TextInput', 'Image', 'Pressable', 'ScrollView', 'KeyboardAvoidingView', 'ActivityIndicator', 'Modal'].map(n => [n, n])),
     StyleSheet: { create: (s: unknown) => s, absoluteFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } },
     Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
     BackHandler: { addEventListener: (_event: string, callback: () => boolean) => { back = callback; return { remove() {} }; } } };
@@ -39,12 +42,15 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'expo-router': { useRouter: () => router, useLocalSearchParams: () => ({}),
       useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]) },
-    '@tanstack/react-query': { useQueryClient: () => ({ clear: () => calls.push(['clear']) }) },
+    '@tanstack/react-query': activityQueries ? require('@tanstack/react-query') : { useQueryClient: () => ({ clear: () => calls.push(['clear']) }) },
   } });
   theme = h.load(dark ? 'src/design/themes/dark.ts' : 'src/design/themes/light.ts')[dark ? 'darkTheme' : 'lightTheme'];
   return { ...h, calls, back: () => back?.(), renderAuth: () => h.render(React.createElement(h.load('src/features/auth/ProductAuthScreen.tsx').ProductAuthScreen)),
     renderAccount: () => h.render(React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen)),
-    renderPassenger: () => h.render(React.createElement(h.load('src/features/passenger/ProductPassengerScreen.tsx').default)) };
+    renderPassenger: () => h.render(React.createElement(h.load('src/features/passenger/ProductPassengerScreen.tsx').default)),
+    renderRestoration: (closing: boolean) => h.render(React.createElement(h.load('src/features/auth/AccessSurface.tsx').RestorationSurface, { closing })),
+    renderActivity: (view: 'trips' | 'cash') => h.render(React.createElement(activityQueries!.QueryClientProvider, { client: activityQueries!.client },
+      React.createElement(h.load('src/features/history/PassengerActivityScreen.tsx').PassengerActivityScreen, { view }))) };
 }
 const button = (tree: ReactTestRenderer, label: string) => tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === label)!;
 const input = (tree: ReactTestRenderer, label: string) => tree.root.findByProps({ accessibilityLabel: label });
@@ -267,6 +273,8 @@ test('About Vima is a discrete final Profile section in both themes, without rep
       const views = tree.root.findAll(n => typeof n.type === 'string');
       assert.ok(views.indexOf(about) > views.indexOf(button(tree, 'Cerrar sesión')));
       assert.equal(about.findAllByType('Pressable' as never).length, 0);
+      assert.ok(about.findAllByType('Text' as never).some(node =>
+        node.props.accessibilityRole === 'link' && node.props.children === '© OpenStreetMap contributors'));
       assert.ok(button(tree, 'Cambiar apariencia'));
       assert.equal(h.calls.length, 0); // Metadata reading has no session/update/navigation side effect.
     } finally { await h.act(async () => tree.unmount()); }
@@ -332,21 +340,89 @@ test('Passenger presentation reveals restored state only after the existing acti
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('Perfil is functional only with a product boundary; QA and unavailable modules remain disabled', async () => {
+test('Viajes, Pagos and Perfil open only with corresponding product boundaries', async () => {
   const { createHarness } = require('./support/passenger-renderer.cjs');
   const { createPassengerFixtureGateway } = await import('../src/dev/passenger/gateway.ts');
-  let opened = 0;
   for (const enabled of [false, true]) {
-    const h = createHarness(enabled ? { account: () => opened++ } : {});
+    const opened: string[] = [];
+    const h = createHarness(enabled ? { account: () => opened.push('Perfil'),
+      trips: () => opened.push('Viajes'), payments: () => opened.push('Pagos') } : {});
     const fixture = createPassengerFixtureGateway({ after: () => () => {}, delay: async () => {} });
     const tree: ReactTestRenderer = await h.render(fixture.gateway);
     try {
-      assert.equal(button(tree, 'Perfil').props.disabled, !enabled);
-      assert.equal(button(tree, 'Perfil').props.accessibilityState.selected, false);
-      assert.equal(button(tree, 'Viajes').props.disabled, true); assert.equal(button(tree, 'Pagos').props.disabled, true);
-      if (enabled) { await h.act(async () => button(tree, 'Perfil').props.onPress()); assert.equal(opened, 1); }
+      for (const label of ['Viajes', 'Pagos', 'Perfil']) {
+        const tab = button(tree, label);
+        assert.equal(tab.props.disabled, !enabled);
+        assert.equal(tab.props.accessibilityState.selected, false);
+        if (enabled) await h.act(async () => tab.props.onPress());
+      }
+      assert.deepEqual(opened, enabled ? ['Viajes', 'Pagos', 'Perfil'] : []);
     } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
   }
+});
+
+const textNode = (tree: ReactTestRenderer, value: string) =>
+  tree.root.findAllByType('Text' as never).find(node => React.Children.toArray(node.props.children).join('') === value);
+
+test('session restoration centers the title, copy and each step in both themes', async () => {
+  for (const dark of [false, true]) {
+    const h = harness({}, dark);
+    const tree: ReactTestRenderer = await h.renderRestoration(false);
+    try {
+      for (const value of ['Restaurando tu sesión', 'Recuperamos tu cuenta y comprobamos si tienes un viaje para continuar.',
+        'Verificando tu cuenta', 'Recuperando tu viaje', 'Preferencias listas']) {
+        const text = textNode(tree, value);
+        assert.ok(text);
+        assert.ok(text.props.style.flat(Infinity).some((style: { textAlign?: string } | undefined) => style?.textAlign === 'center'));
+      }
+    } finally { await h.act(async () => tree.unmount()); }
+  }
+});
+
+test('Passenger payments show real receipts, recover offline and clear details on expiration', async () => {
+  const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
+  const client = new QueryClient();
+  const listeners = new Set<() => void>();
+  let session: ProductSessionState = { status: 'authenticated', generation: 3 };
+  let offline = true;
+  const requests: string[] = [];
+  const h = harness({ current: async () => account, getSnapshot: () => session,
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
+    api: { request: async (request: ApiRequest<unknown>) => {
+      requests.push(request.path);
+      assert.equal(request.operationalContext, 'passenger');
+      if (offline) throw new TypeError('offline');
+      return request.decode({ items: [{ id: 'paid-trip', createdAt: 1_800_000_000_000, origin: 'Recogida registrada',
+        destination: 'Destino registrado', status: 'COMPLETED', cash: { totalMinor: 6850, currency: 'MXN',
+          outcome: 'cash_received', distanceMeters: 700, durationSeconds: 129 } }], nextCursor: null });
+    } },
+  }, true, false, undefined, { QueryClientProvider, client });
+  const tree: ReactTestRenderer = await h.renderActivity('cash');
+  async function waitFor(check: () => unknown) {
+    for (let i = 0; i < 40 && !check(); i++) await h.act(async () => new Promise(resolve => setTimeout(resolve, 5)));
+    assert.ok(check());
+  }
+  try {
+    await waitFor(() => button(tree, 'Reintentar'));
+    offline = false;
+    await h.act(async () => button(tree, 'Reintentar').props.onPress());
+    await waitFor(() => textNode(tree, 'Destino registrado'));
+    assert.deepEqual(requests, ['/v1/passenger/history?view=cash', '/v1/passenger/history?view=cash']);
+    const row = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel?.startsWith('Destino registrado'));
+    assert.ok(row);
+    await h.act(async () => row.props.onPress());
+    assert.equal(tree.root.findByType('Modal' as never).props.animationType, 'none');
+    assert.ok(textNode(tree, 'Recogida registrada'));
+    assert.ok(textNode(tree, '$68.50 MXN'));
+    await h.act(async () => {
+      session = { status: 'signed-out', reason: 'expired', generation: 4 };
+      listeners.forEach(listener => listener());
+    });
+    assert.equal(tree.root.findAllByType('Modal' as never).length, 0);
+    assert.equal(textNode(tree, 'Destino registrado'), undefined);
+    assert.deepEqual(h.calls, [['replace', '/auth?notice=session_expired']]);
+    await waitFor(() => !client.getQueryData(['passenger-activity', account.accountId, 3, 'cash']));
+  } finally { await h.act(async () => tree.unmount()); client.clear(); }
 });
 
 test('logout storage failure is recoverable and cannot claim a successful local logout', async () => {
