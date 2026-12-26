@@ -5,6 +5,7 @@
 - El primer alta real de Passenger con Google, la oferta, el PIN, el viaje, el cierre en efectivo y el historial aparecen en los videos. La prueba fue estacionaria. [Informe y cambios](ANDROID_FIRST_RIDE_2026_12_26.md).
 - El primer Home usa su anclaje medido nativo. Google reintenta una vez únicamente el paso de preparación ante un fallo transitorio. Antes del PIN Passenger conserva Cancelar; durante el viaje solicita al conductor un cierre anticipado.
 - Driver muestra el trazado y el destino de la cotización elegida durante el viaje. Passenger mantiene el acceso a todas las opciones de ruta aunque sus etiquetas coincidan. La base y el tráfico se distinguen con la paleta revisada en ambos temas. La ficha del Honda incluye una ilustración azul basada en la fotografía de referencia. Pendiente probar estos cambios y el seguimiento en marcha en dos Android.
+- Gateway Railway `e926bfac-b72d-4ddc-84d1-e21da9a8dc5f` listo y OTA Android `01a2b309-fd2f-7d59-a3f2-0c1e2e71622d` publicada en `product-access-preview`, runtime `0.0.3`. Se verificaron el bytecode servido y la conservación de las dos cuentas y las 18 solicitudes previas.
 
 ## Piloto Driver y acceso Google
 

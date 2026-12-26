@@ -23,3 +23,9 @@ Recurso final [honda-city-2020-blue.webp](../assets/driver/honda-city-2020-blue.
 La paleta se aplicó a la fuente vectorial real con el esquema MapLibre, siguiendo el flujo de edición de estilos de Maputnik. La interfaz usa los estados accesibles de Radio y los componentes Vima existentes, con el anclaje nativo separado de Reanimated cuando Home no admite arrastre. Las pruebas visuales y de integración reutilizan el renderizador y el Gateway local. Maestro sigue siendo la opción para automatizar un recorrido en un dispositivo. No hubo nuevas dependencias ni código de terceros.
 
 En la segunda búsqueda de Passenger aparece una ferretería con «Catedral» antes de la catedral. Queda como caso de relevancia para revisar con las identidades y coordenadas del catálogo o del proveedor. La oferta Driver conserva los datos vigentes de recogida, ETA y temporizador. Mostrar destino y tarifa antes de aceptar requiere acordar qué información se expone.
+
+## Verificación y publicación
+
+TypeScript, lint, worklets, esquema MapLibre de la base y de las capas, export Android Hermes y aislamiento aprobados. La suite completa registró 482/483. El único fallo fue que el simulador de vistas intentó interpretar WebP como JavaScript. Se corrigió el simulador y se repitió su archivo con 3/3 aprobadas, incluida la prueba fallida.
+
+El commit `2c2b6b3215d90f37670ac2bc76684bf05c264f64` está desplegado en Railway `e926bfac-b72d-4ddc-84d1-e21da9a8dc5f`, con `/ready` 200. Se conservaron las dos cuentas, las 18 solicitudes previas, la autorización Driver y las tarifas. Expo sirve la OTA `01a2b309-fd2f-7d59-a3f2-0c1e2e71622d` para Android en `product-access-preview`, runtime `0.0.3`, con el mismo bytecode del export validado. Sigue pendiente el recorrido físico con movimiento.
