@@ -472,6 +472,7 @@ export class MatchingCoordinator {
         state: r.state as 'COMPLETED' | 'CANCELLED', lifecycle: this.lifecycleView(r) } } : {}),
       ...(r?.assignment && (assignedRequestStates as readonly string[]).includes(r.state) ? { assignment: { requestId: r.id, pickup: r.quote.origin, value: this.driverAssignment(r.assignment), state: r.state,
         lifecycle: this.lifecycleView(r), stops: r.quote.stops,
+        ...(r.state === 'IN_PROGRESS' ? { journey: { destination: r.quote.destination, route: r.quote.route.geometry } } : {}),
         additionCodes: r.pricingBasisId ? effectiveAdditions(this.state.pricingBases![r.pricingBasisId]!, r.quote).map(a => a.code) : [] } } : {}) };
   }
   private async mutation(p: Principal, id: string, fingerprint: unknown, change: (next: Snapshot) => Receipt, afterCommit?: (receipt: Receipt) => void) {

@@ -5,6 +5,7 @@ import { passengerTrip, validPlace, type Assignment } from '../../features/passe
 import { decodeQuoteResponse, decodePriceBreakdown } from '../pricing/normalize.ts';
 import type { TripLifecycle } from './lifecycle.ts';
 import { normalizeCoordinate } from '../../map/models.ts';
+import type { RouteFeature } from '../../map/routeGeometry.ts';
 import type { DriverState, MatchingIdentity, MatchingPassengerSnapshot, RevisionSignal } from './contracts.ts';
 
 const fail = () => { throw new Error('Invalid matching response'); };
@@ -31,19 +32,23 @@ function lifecycle(life: TripLifecycle, state: string) {
   if (state === 'COMPLETED' && (!revision(life.completedAt!) || !['cash_received', 'cash_problem'].includes(life.paymentOutcome!) ||
     (life.paymentOutcome === 'cash_problem' ? !text(life.disputeId) : life.disputeId !== undefined))) return fail();
 }
+function validateRouteFeature(route: RouteFeature) {
+  if (route?.type !== 'Feature' || !route.geometry) return fail();
+  const geometry = route.geometry;
+  if (!['LineString', 'MultiLineString'].includes(geometry.type)) return fail();
+  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  if (!Array.isArray(lines) || !lines.length) return fail();
+  for (const line of lines) { if (!Array.isArray(line) || line.length < 2) return fail(); line.forEach(normalizeCoordinate); }
+}
 function assignment(a: Omit<Assignment, 'pin'> & { pin?: string }, driver = false) {
   if (!a || !text(a.id) || !text(a.driver?.name) || !validDriverRating(a.driver) ||
     !text(a.vehicle?.name) || !text(a.vehicle.plate) || !text(a.vehicle.color) || !Number.isFinite(a.etaMinutes) || a.etaMinutes < 0 ||
     (driver ? 'pin' in a : !/^\d{4}$/.test(a.pin ?? '')) || !a.sample || !revision(a.sample.sequence) || !Number.isFinite(a.sample.heading) ||
-    a.sample.heading < 0 || a.sample.heading >= 360 || a.routeToOrigin?.type !== 'Feature') return fail();
+    a.sample.heading < 0 || a.sample.heading >= 360) return fail();
   normalizeCoordinate(a.sample.coordinate);
   if (a.sample.capturedAt !== undefined && !revision(a.sample.capturedAt) ||
     a.sample.headingKnown !== undefined && typeof a.sample.headingKnown !== 'boolean') return fail();
-  const geometry = a.routeToOrigin.geometry;
-  if (!['LineString', 'MultiLineString'].includes(geometry.type)) return fail();
-  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
-  if (!lines.length) return fail();
-  for (const line of lines) { if (!Array.isArray(line) || line.length < 2) return fail(); line.forEach(normalizeCoordinate); }
+  validateRouteFeature(a.routeToOrigin);
 }
 export function decodeMatchingTrip(raw: unknown): MatchingPassengerSnapshot {
   const v = raw as MatchingPassengerSnapshot;
@@ -70,6 +75,11 @@ export function decodeDriver(raw: unknown): DriverState {
   if (d.assignment) { if (!text(d.assignment.requestId) || !validPlace(d.assignment.pickup)) return fail(); assignment(d.assignment.value, true);
     if (!(assignedRequestStates as readonly string[]).includes(d.assignment.state) || !d.assignment.lifecycle ||
       !Array.isArray(d.assignment.stops) || !d.assignment.stops.every(validPlace) || !Array.isArray(d.assignment.additionCodes)) return fail();
+    const journey = d.assignment.journey;
+    if (journey !== undefined) {
+      if (d.assignment.state !== 'IN_PROGRESS' || !journey || !validPlace(journey.destination)) return fail();
+      validateRouteFeature(journey.route);
+    }
     lifecycle(d.assignment.lifecycle, d.assignment.state); }
   if (d.lastTrip) {
     if (!text(d.lastTrip.requestId) || !text(d.lastTrip.assignmentId) || !['COMPLETED', 'CANCELLED'].includes(d.lastTrip.state)) return fail();

@@ -531,13 +531,15 @@ test('route labels respect scaled text footprints inside map occlusions', async 
     geometry: { type: 'LineString', coordinates: [[-99.1, 19.0], [-99.0, 19.0]] } } }];
   const map = { current: { project: async ([lng]: number[]) => [190, lng === -99.1 || lng === -99 ? 530 : 310] } };
   const scene = (right: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
-    choose: () => {}, map, cameraRevision: 1, origin: [-99.1, 19.0], destination: [-99.0, 19.0], top: 80, right, bottom: 500 });
+    choose: () => {}, map, cameraRevision: 1, origin: [-99.1, 19.0], destination: [-99.0, 19.0], top: 80, right, bottom: 500, width: 360 });
   const tree: ReactTestRenderer = await h.render(scene(210));
   const labels = () => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'route-map-choice-a');
   try {
-    assert.equal(labels().length, 0);
+    assert.equal(labels().length, 1);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
     await h.act(async () => tree.update(scene(340)));
     assert.equal(labels().length, 1);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
   } finally { await h.act(async () => tree.unmount()); }
 });
 
@@ -546,24 +548,26 @@ test('route labels project real paths and ignore a late projection during camera
   const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
   const option = (id: string, latitude: number, minutes: number) => ({ id, distanceKm: 2, durationMinutes: minutes,
     route: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-99.1, latitude], [-99.0, latitude]] } } });
-  const options = [option('a', 19.0, 8), option('b', 19.01, 9)];
+  const options = [option('a', 19.0, 8), option('b', 19.01, 9), option('c', 19.02, 12)];
   const origin = [-99.1, 19.0]; const destination = [-99.0, 19.01];
   const projected: number[][] = [];
   let pending: Promise<void> | undefined;
+  let crowded = false;
   const map = { current: { project: async ([lng, lat]: number[]) => {
     projected.push([lng!, lat!]);
     await pending;
-    return [90 + (lng! + 99.1) * 1450, lat! < 19.005 ? 190 : 310];
+    return [90 + (lng! + 99.1) * 1450, crowded ? 260 : 190 + Math.round((lat! - 19) * 100) * 120];
   } } };
   let chosen = '';
   const scene = (cameraRevision?: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
-    choose: (id: string) => { chosen = id; }, map, cameraRevision, origin, destination, top: 80, right: 320, bottom: 500 });
+    choose: (id: string) => { chosen = id; }, map, cameraRevision, origin, destination, top: 80, right: 320, bottom: 510, width: 360 });
   const tree: ReactTestRenderer = await h.render(scene(0));
   const radios = () => tree.root.findAll(node => node.type === ('Pressable' as never) && node.props.accessibilityRole === 'radio');
   try {
     assert.equal(tree.root.findAllByType('MapLibreMarker' as never).length, 0);
     assert.ok(projected.some(([lng, lat]) => lng! > -99.1 && lng! < -99.0 && lat === 19.01));
-    assert.equal(radios().length, 2);
+    assert.equal(radios().length, 3);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
     assert.equal(radios()[0]!.props.accessibilityState.checked, true);
     assert.equal(radios()[1]!.props.accessibilityState.checked, false);
     await h.act(async () => radios()[1]!.props.onPress());
@@ -571,12 +575,17 @@ test('route labels project real paths and ignore a late projection during camera
 
     const late = Promise.withResolvers<void>(); pending = late.promise;
     await h.act(async () => tree.update(scene(1)));
-    assert.equal(radios().length, 0);
+    assert.equal(radios().length, 3);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
     await h.act(async () => tree.update(scene()));
     await h.act(async () => late.resolve());
-    assert.equal(radios().length, 0);
-    pending = undefined;
+    assert.equal(radios().length, 3);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
+    pending = undefined; crowded = true;
     await h.act(async () => tree.update(scene(2)));
-    assert.equal(radios().length, 2);
+    assert.equal(radios().length, 3);
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
+    await h.act(async () => radios()[2]!.props.onPress());
+    assert.equal(chosen, 'c');
   } finally { await h.act(async () => tree.unmount()); }
 });

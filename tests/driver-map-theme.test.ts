@@ -15,6 +15,9 @@ const require = createRequire(import.meta.url);
 const { createMapHarness } = require('./support/map-renderer.cjs');
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 const pickup = { id: 'pickup', name: 'Plaza', address: 'Centro', coordinate: [-99.88, 19.79] as [number, number] };
+const destination = { id: 'destination', name: 'Destino', address: 'Centro', coordinate: [-99.86, 19.77] as [number, number] };
+const journey = { destination, route: { type: 'Feature' as const, properties: {},
+  geometry: { type: 'LineString' as const, coordinates: [pickup.coordinate, destination.coordinate] } } };
 const profile = { driver: { name: 'Conductor', rating: 4.9 }, vehicle: { name: 'Auto', plate: 'VIMA', color: 'Blanco' } };
 function snapshot(phase: string, revision = 1, location = true): DriverState {
   return { accountId: 'driver', revision, availability: ['OFFLINE', 'LOCATING', 'AVAILABLE', 'PAUSED'].includes(phase)
@@ -23,6 +26,7 @@ function snapshot(phase: string, revision = 1, location = true): DriverState {
     ...(phase === 'OFFER' ? { offer: { id: 'offer', requestId: 'request', expiresAt: 10000, etaMinutes: 7, pickup } } : {}),
     ...(['ASSIGNED', 'ARRIVED_PICKUP', 'IN_PROGRESS', 'PAYMENT_PENDING', 'COMPLETED'].includes(phase) ? {
       assignment: { requestId: 'request', pickup, state: phase as NonNullable<DriverState['assignment']>['state'],
+        ...(phase === 'IN_PROGRESS' ? { journey } : {}),
         lifecycle: { completedStops: 0, incurredAdditionCodes: [] }, stops: [], additionCodes: [],
         value: { id: 'assignment', ...profile, etaMinutes: 7, sample: { coordinate: pickup.coordinate, heading: 0, sequence: 1 },
           routeToOrigin: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-99.89, 19.8], pickup.coordinate] } } } },
@@ -34,7 +38,8 @@ test('Driver map visibility is exclusively authoritative by lifecycle state', ()
     const state = snapshot(phase); const content = driverMapContent(state);
     assert.equal(content.location, state.location);
     assert.equal(!!content.pickup, ['OFFER', 'ASSIGNED', 'ARRIVED_PICKUP'].includes(phase), phase);
-    assert.equal(!!content.route, phase === 'ASSIGNED', phase);
+    assert.equal(!!content.route, ['ASSIGNED', 'IN_PROGRESS'].includes(phase), phase);
+    assert.equal(content.destination, phase === 'IN_PROGRESS' ? destination : undefined, phase);
     assert.equal(driverMapContent(snapshot(phase, 1, false)).location, undefined);
   }
 });
@@ -50,6 +55,7 @@ test('camera emits only acquisition and phase-entry intents; GPS/ticks/revisions
   assert.equal(assigned.coordinates?.length, 4); assert.equal(camera(snapshot('ASSIGNED', 6)), assigned);
   assert.equal(camera(snapshot('ARRIVED_PICKUP', 7)), assigned);
   const progress = camera(snapshot('IN_PROGRESS', 8)); assert.notEqual(progress, assigned);
+  assert.ok(progress.coordinates?.includes(destination.coordinate));
   assert.equal(camera(snapshot('IN_PROGRESS', 9)), progress);
   assert.equal(camera(snapshot('PAYMENT_PENDING', 10)), progress);
   assert.equal(camera(snapshot('COMPLETED', 11)), progress);

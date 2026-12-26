@@ -489,7 +489,7 @@ test('alternatives appear at 120 seconds, search continues, and shell/map never 
     assert.ok(text(tree).includes('ABC-123'));
     assert.equal(tree.root.findAll(n => n.props.accessibilityLabel === 'Imagen del vehículo no disponible').length, 1);
     for (const label of ['Llamar', 'Seguridad']) {
-      assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === label).length, 1);
+      assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === label).length, 0);
     }
     assert.equal(harness.mounted.map, 1); assert.equal(harness.mounted.sheet, 1);
   } finally {

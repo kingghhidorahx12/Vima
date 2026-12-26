@@ -18,18 +18,19 @@ test('Passenger basemap is valid native style with approved colors and unchanged
     const layer = passengerBasemap.layers.find(layer => layer.id === id)!;
     return (layer.paint as Record<string, unknown>)[property];
   };
-  assert.equal(color('background', 'background-color'), '#F7F8F7');
+  assert.equal(color('background', 'background-color'), '#F7F5ED');
+  assert.deepEqual(color('building', 'fill-color'), ['interpolate', ['linear'], ['zoom'], 14, '#F2EEE3', 17, '#E6DCCB']);
   assert.equal(color('highway_path', 'line-color'), '#F5F6F7');
-  assert.equal(color('highway_minor', 'line-color'), '#F0F2F0');
-  assert.equal(color('highway_major_casing', 'line-color'), '#DDE2DE');
-  assert.equal(color('highway_major_inner', 'line-color'), '#F1F2F1');
+  assert.equal(color('highway_minor', 'line-color'), '#FFFEF9');
+  assert.equal(color('highway_major_casing', 'line-color'), '#DBC7AD');
+  assert.equal(color('highway_major_inner', 'line-color'), '#F9E7CB');
   assert.deepEqual(color('landcover_wood', 'fill-color'), [
     'interpolate', ['linear'], ['zoom'], 12, '#ECF6EF', 13, '#E3F2E6',
     14, '#DBEFE0', 15, '#CFE9D3', 16, '#CFE9D3',
   ]);
-  assert.equal(color('park', 'fill-color'), '#CFE9D3');
-  assert.equal(color('water', 'fill-color'), '#AFD6FA');
-  assert.equal(color('waterway', 'line-color'), '#AFD6FA');
+  assert.equal(color('park', 'fill-color'), '#BFDFC4');
+  assert.equal(color('water', 'fill-color'), '#A4D0EE');
+  assert.equal(color('waterway', 'line-color'), '#8AC1E5');
   for (const [index, layer] of originalLayers.entries()) {
     const original = source.layers[index]!;
     const { paint, ...geometryAndLayout } = layer;

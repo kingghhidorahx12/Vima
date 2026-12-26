@@ -51,6 +51,29 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
   assert.equal(style(viewport).borderBottomRightRadius, 0);
 };
 
+test('Home sheet stays bottom-anchored on its first native measurement and when the keyboard resizes it', async () => {
+  const h = createHarness({}, { realRideSheet: true });
+  const { VimaRideSheet, createRideSheetInteraction } = h.load('src/design/components/VimaRideSheet.tsx');
+  const report: number[] = [];
+  const onVisibleHeightChange = (height: number) => report.push(height);
+  const scene = (height?: number) => React.createElement(VimaRideSheet, { fixedViewport: true, waitForGeometry: true,
+    hitTestPolicy: 'content-only', onVisibleHeightChange,
+    interaction: height ? createRideSheetInteraction(height, height / 2, [height / 2]) : undefined });
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(scene()); });
+  const style = () => Object.assign({}, ...id(tree, 'vima-ride-sheet-surface').props.style.flat(Infinity).filter(Boolean));
+  try {
+    assert.equal(style().display, 'none');
+    for (const height of [420, 800]) {
+      await act(async () => tree.update(scene(height)));
+      assert.equal(style().bottom, 0);
+      assert.equal(style().height, height / 2);
+      assert.deepEqual(style().transform, [{ translateY: 0 }]);
+    }
+    assert.deepEqual(report, [210, 400]);
+  } finally { await act(async () => tree.unmount()); h.client.clear(); }
+});
+
 test('VimaRideSheet preserves full hit testing by default and content-only exposes only real descendants', async () => {
   const h = createHarness({}, { realRideSheet: true });
   const { VimaRideSheet } = h.load('src/design/components/VimaRideSheet.tsx');
@@ -1625,13 +1648,14 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     assert.deepEqual(map().alternateRoutes.map((option: RideQuote) => option.id), ['alternate-route']);
     assert.ok(id(tree, label('best-route')).props.accessibilityState.checked);
     assert.equal(nativeMap().findAll(node => node.props.testID === label('best-route')).length, 0);
-    assert.equal(withId(label('alternate-route')).length, 0); // Overlapping labels use the panel action.
+    assert.ok(withId(label('alternate-route')).length > 0);
+    assert.ok(id(tree, 'route-map-selector')); // Both choices remain on the map when anchors overlap.
 
     await act(async () => nativeMap().props.onRegionWillChange(region));
-    assert.equal(withId(label('best-route')).length, 0);
+    assert.ok(withId(label('best-route')).length > 0);
     h.projection.project = async () => { throw new Error('Projection unavailable'); };
     await act(async () => nativeMap().props.onRegionDidChange(region));
-    assert.equal(withId(label('best-route')).length, 0);
+    assert.ok(withId(label('best-route')).length > 0);
     assert.ok(id(tree, 'passenger-compact-route-summary'));
     const interaction = host(tree, 'SheetBoundary').props.interaction;
     assert.ok(interaction.height - interaction.targetOffset <= interaction.height * 0.40 + 1);

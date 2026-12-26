@@ -3,27 +3,28 @@ import positron from './styles/positron.json' with { type: 'json' };
 import { developmentDemoStyle } from './style.ts';
 
 /** Approved Passenger palette, applied only to the bundled Positron style. */
-const paintById: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  background: { 'background-color': '#F7F8F7' },
-  landuse_residential: { 'fill-color': '#F7F8F7' },
-  building: { 'fill-color': '#F7F8F7', 'fill-outline-color': '#EBEBEB' },
-  park: { 'fill-color': '#CFE9D3' },
-  water: { 'fill-color': '#AFD6FA' },
-  waterway: { 'line-color': '#AFD6FA' },
+const paintById: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  background: { 'background-color': '#F7F5ED' },
+  landuse_residential: { 'fill-color': '#F2EEE3' },
+  building: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 14, '#F2EEE3', 17, '#E6DCCB'],
+    'fill-outline-color': '#D8CCB9' },
+  park: { 'fill-color': '#BFDFC4' },
+  water: { 'fill-color': '#A4D0EE' },
+  waterway: { 'line-color': '#8AC1E5' },
   road_area_pier: { 'fill-color': '#F7F8F7' },
   road_pier: { 'line-color': '#F7F8F7' },
   highway_path: { 'line-color': '#F5F6F7' },
-  highway_minor: { 'line-color': '#F0F2F0' },
-  highway_major_casing: { 'line-color': '#DDE2DE' },
-  highway_major_inner: { 'line-color': '#F1F2F1' },
-  highway_major_subtle: { 'line-color': '#EBEBEB' },
-  highway_motorway_casing: { 'line-color': '#EBEBEB' },
-  highway_motorway_inner: { 'line-color': '#EBEBEB' },
-  highway_motorway_subtle: { 'line-color': '#EBEBEB' },
-  highway_motorway_bridge_casing: { 'line-color': '#EBEBEB' },
-  highway_motorway_bridge_inner: { 'line-color': '#EBEBEB' },
-  tunnel_motorway_casing: { 'line-color': '#EBEBEB' },
-  tunnel_motorway_inner: { 'line-color': '#EBEBEB' },
+  highway_minor: { 'line-color': '#FFFEF9' },
+  highway_major_casing: { 'line-color': '#DBC7AD' },
+  highway_major_inner: { 'line-color': '#F9E7CB' },
+  highway_major_subtle: { 'line-color': '#EDDDC4' },
+  highway_motorway_casing: { 'line-color': '#D7BB91' },
+  highway_motorway_inner: { 'line-color': '#FBE1B6' },
+  highway_motorway_subtle: { 'line-color': '#EBD2AA' },
+  highway_motorway_bridge_casing: { 'line-color': '#D7BB91' },
+  highway_motorway_bridge_inner: { 'line-color': '#FBE1B6' },
+  tunnel_motorway_casing: { 'line-color': '#DBC7AD' },
+  tunnel_motorway_inner: { 'line-color': '#F1DFBF' },
 };
 
 // OpenMapTiles landcover has class/subclass; landuse has class. Keep the distant
@@ -106,11 +107,11 @@ const darkPaintById: Readonly<Record<string, Readonly<Record<string, string>>>> 
   waterway: { 'line-color': '#24527C' },
   road_area_pier: { 'fill-color': '#18201D' }, road_pier: { 'line-color': '#26302C' },
   highway_path: { 'line-color': '#26302C' }, highway_minor: { 'line-color': '#303A36' },
-  highway_major_casing: { 'line-color': '#202825' }, highway_major_inner: { 'line-color': '#414B47' },
-  highway_major_subtle: { 'line-color': '#303A36' }, highway_motorway_casing: { 'line-color': '#202825' },
-  highway_motorway_inner: { 'line-color': '#4A5550' }, highway_motorway_subtle: { 'line-color': '#303A36' },
-  highway_motorway_bridge_casing: { 'line-color': '#202825' }, highway_motorway_bridge_inner: { 'line-color': '#4A5550' },
-  tunnel_motorway_casing: { 'line-color': '#202825' }, tunnel_motorway_inner: { 'line-color': '#414B47' },
+  highway_major_casing: { 'line-color': '#2E2A21' }, highway_major_inner: { 'line-color': '#63523A' },
+  highway_major_subtle: { 'line-color': '#443B2B' }, highway_motorway_casing: { 'line-color': '#2E2A21' },
+  highway_motorway_inner: { 'line-color': '#806847' }, highway_motorway_subtle: { 'line-color': '#514430' },
+  highway_motorway_bridge_casing: { 'line-color': '#2E2A21' }, highway_motorway_bridge_inner: { 'line-color': '#806847' },
+  tunnel_motorway_casing: { 'line-color': '#2E2A21' }, tunnel_motorway_inner: { 'line-color': '#63523A' },
 };
 
 const darkLayers = (passengerBasemap as unknown as { layers: Record<string, unknown>[] }).layers.map((layer) => {

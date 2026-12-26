@@ -32,6 +32,7 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     const trip = await f.request(); const offer = await f.offer();
     const assigned = await dm.offerAction(offer.id, 'accept', 'accept');
     assert.equal(assigned.assignment!.state, 'ASSIGNED');
+    assert.equal(assigned.assignment!.journey, undefined);
     const a = (await pm.fetch(trip.id)).assignment!;
     assert.equal(a.driver.rating, null); assert.equal(a.driver.ratingCount, 0);
     const oldDecode = legacyDecoder(); const snapshot = await pm.fetch(trip.id);
@@ -46,13 +47,18 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     await dm.lifecycleCommand(trip.id, a.id, 'arrive', { name:'arrive' });
     assert.equal((await pm.fetch(trip.id)).requestState, 'ARRIVED_PICKUP');
     await assert.rejects(dm.lifecycleCommand(trip.id, a.id, 'wrong-pin', { name:'start', pin:a.pin === '1111' ? '2222' : '1111' }), (e: unknown) => e instanceof ApiError && e.status === 409);
-    await dm.lifecycleCommand(trip.id, a.id, 'start', { name:'start', pin:a.pin });
+    const started = await dm.lifecycleCommand(trip.id, a.id, 'start', { name:'start', pin:a.pin });
+    assert.deepEqual(started.assignment!.journey, { destination: trip.quote.destination, route: trip.quote.route });
+    await assert.rejects(pm.execute({ tripId: trip.id, commandId: 'too-late-to-cancel', name: 'cancel',
+      payload: { reason: 'user', assignmentId: a.id } }), (e: unknown) => e instanceof ApiError && e.code === 'request_not_cancellable');
     f.advance(1000); await dm.telemetry(trip.id, a.id, {sequence:1,capturedAt:f.now,coordinate:[0.2,0.2],heading:90});
     f.advance(10_000); const live = await dm.telemetry(trip.id,a.id,{sequence:2,capturedAt:f.now,coordinate:[0.2001,0.2001],heading:45});
     assert.deepEqual((await pm.fetch(trip.id)).assignment!.sample.coordinate,[0.2001,0.2001]);
     await f.restart(); f.passenger.reopen(); f.driver.reopen(); dm = f.driver.matching('driver');
     assert.equal((await f.passenger.matching('passenger').activeRequest())!.id,trip.id);
-    assert.equal((await dm.driver()).assignment!.state,'IN_PROGRESS');
+    const restored = (await dm.driver()).assignment!;
+    assert.equal(restored.state,'IN_PROGRESS');
+    assert.deepEqual(restored.journey, started.assignment!.journey);
     await assert.rejects(driverExit(dm)(), /trip_active/);
     const data = new Map<string,string>();
     const storage = {getItem:async(k:string)=>data.get(k)??null,setItem:async(k:string,v:string)=>{data.set(k,v);},removeItem:async(k:string)=>{data.delete(k);}};
@@ -87,6 +93,24 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     await dm.lifecycleCommand(trip.id,a.id,'cash',{name:cashOutcome}); // Receipt is still replayable after terminal/restart.
     if (suspended) await assert.rejects(dm.driver(), (e: unknown) => e instanceof ApiError && e.status===403);
     else assert.equal((await dm.driver()).lastTrip!.state,'COMPLETED');
+  } finally { await f.close(); }
+});
+
+test('Passenger still cancels a confirmed pickup before PIN and the Driver assignment is cleared', async () => {
+  const f = await productDriverFixture();
+  try {
+    await f.admin('approve');
+    const trip = await f.request();
+    const offer = await f.offer();
+    const driver = f.driver.matching('driver');
+    const assignment = (await driver.offerAction(offer.id, 'accept', 'cancel-test-accept')).assignment!;
+    await driver.lifecycleCommand(trip.id, assignment.value.id, 'cancel-test-arrive', { name: 'arrive' });
+    const passenger = f.passenger.matching('passenger');
+    const result = await passenger.execute({ tripId: trip.id, commandId: 'cancel-test-user', name: 'cancel',
+      payload: { reason: 'user', assignmentId: assignment.value.id } });
+    assert.equal(result.requestState, 'CANCELLED');
+    assert.equal(await passenger.activeRequest(), null);
+    assert.equal((await driver.driver()).assignment, undefined);
   } finally { await f.close(); }
 });
 

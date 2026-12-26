@@ -231,7 +231,14 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
         if (signal?.aborted || generation !== identityGeneration || snapshot.status === 'closing') throw new Error('auth_cancelled');
       };
       check();
-      const challenge = await publicRequest<{ clientId: string; nonce: string }>('/v1/auth/google/start', 'POST', {}, signal);
+      const startGoogle = () => publicRequest<{ clientId: string; nonce: string }>('/v1/auth/google/start', 'POST', {}, signal);
+      // An unseen challenge can expire harmlessly. Keep verify and register single-use.
+      const challenge = await startGoogle().catch((error: unknown) => {
+        if (signal?.aborted || !(error instanceof ProductAuthClientError) ||
+          !['timeout', 'network_recoverable'].includes(error.code)) throw error;
+        check();
+        return startGoogle();
+      });
       check();
       if (!object(challenge) || typeof challenge.clientId !== 'string' || !/^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(challenge.clientId) ||
           typeof challenge.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(challenge.nonce)) throw new ProductAuthClientError(502, 'invalid_auth_response');

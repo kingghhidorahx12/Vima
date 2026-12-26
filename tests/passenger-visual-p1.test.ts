@@ -51,20 +51,31 @@ test('completion uses settlement meter and total, never estimated quote metrics 
 
 test('assigned, arrival, in progress and completion revisions preserve shell/map and gate pre-PIN actions', async () => {
   const f = createPassengerFixtureGateway({ after: () => () => {}, delay: async () => {} });
-  let current = base; const h = createHarness();
+  let current = { ...base, assignment: { ...assignment, vehicle: { name: 'Honda City 2020', color: 'Azul Marino', plate: 'TEST-ONLY' } } };
+  const h = createHarness();
   const tree: ReactTestRenderer = await h.render({ ...f.gateway, source: 'server', activeRequest: async () => current, fetch: async () => current });
   try {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
     assert.ok(text(tree).includes('Tiempo estimado de recogida:'));
     assert.ok(tree.root.findAllByProps({ accessibilityLabel: 'PIN 4 8 2 6' }).length);
-    assert.equal(press(tree, 'Llamar').props.disabled, true); assert.equal(press(tree, 'Seguridad').props.disabled, true);
+    assert.ok(tree.root.findAllByProps({ accessibilityLabel: 'Ilustración del modelo del vehículo' }).length);
+    assert.ok(text(tree).includes('Ilustración del modelo'));
+    assert.equal(press(tree, 'Llamar'), undefined); assert.equal(press(tree, 'Seguridad'), undefined);
+    assert.equal(press(tree, 'Cancelar viaje').props.disabled, false);
     for (const state of ['ARRIVED_PICKUP', 'IN_PROGRESS', 'PAYMENT_PENDING', 'COMPLETED'] as const) {
       current = { ...current, revision: current.revision + 1, requestState: state, phase: state === 'COMPLETED' ? 'completed' : 'assigned' };
       await act(async () => { await h.client.invalidateQueries({ queryKey: ['trip'] }); });
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
-      if (state === 'ARRIVED_PICKUP') assert.ok(text(tree).includes('Tu conductor llegó'));
+      if (state === 'ARRIVED_PICKUP') {
+        assert.ok(text(tree).includes('Tu conductor llegó'));
+        assert.equal(press(tree, 'Cancelar viaje').props.disabled, false);
+      }
       else assert.equal(tree.root.findAllByProps({ accessibilityLabel: 'PIN 4 8 2 6' }).length, 0);
-      if (state === 'IN_PROGRESS') { assert.ok(text(tree).includes('Viaje en curso')); assert.equal(press(tree, 'Cancelar viaje').props.disabled, true); }
+      if (state === 'IN_PROGRESS') {
+        assert.ok(text(tree).includes('Viaje en curso'));
+        assert.ok(text(tree).includes('Si necesitas terminar antes, avisa al conductor.'));
+        assert.equal(press(tree, 'Cancelar viaje'), undefined);
+      }
       if (state === 'COMPLETED') {
         assert.ok(tree.root.findByProps({ testID: 'passenger-journey-closure' }));
         assert.equal(tree.root.findAllByProps({ accessibilityLabel: 'Cancelar viaje' }).length, 0);

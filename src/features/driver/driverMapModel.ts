@@ -4,9 +4,11 @@ import { driverMapFallback } from './driverPresentation.ts';
 
 export function driverMapContent(state?: DriverState) {
   const a = state?.assignment;
+  const journey = a?.state === 'IN_PROGRESS' ? a.journey : undefined;
   return { location: state?.location,
     pickup: state?.offer?.pickup ?? (a && ['ASSIGNED', 'ARRIVED_PICKUP'].includes(a.state) ? a.pickup : undefined),
-    route: a?.state === 'ASSIGNED' ? a.value.routeToOrigin : undefined };
+    destination: journey?.destination,
+    route: a?.state === 'ASSIGNED' ? a.value.routeToOrigin : journey?.route };
 }
 const padding = { top: 48, bottom: 48, left: 48, right: 76 };
 export const driverInitialCamera: CameraTarget = { center: driverMapFallback, zoom: 14 };
@@ -19,11 +21,12 @@ export function advanceDriverCamera(previous: typeof initialDriverCameraIntent, 
     const acquisition = !acquired && !!content.location;
     if (content.location) acquired = true;
     const entering = nextPhase !== phase; phase = nextPhase;
-    const contextEntry = entering && (!!state?.offer || a?.state === 'ASSIGNED');
+    const contextEntry = entering && (!!state?.offer || a?.state === 'ASSIGNED' || !!content.destination);
     if (contextEntry) {
       const points: Coordinate[] = [];
       if (content.location) points.push(content.location.coordinate);
       if (content.pickup) points.push(content.pickup.coordinate);
+      if (content.destination) points.push(content.destination.coordinate);
       if (content.route) {
         const g = content.route.geometry;
         const coordinates = g.type === 'LineString' ? g.coordinates : g.coordinates.flat();

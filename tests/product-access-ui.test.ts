@@ -21,6 +21,7 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
   const native = { ...Object.fromEntries(['View', 'Text', 'TextInput', 'Image', 'Pressable', 'ScrollView', 'KeyboardAvoidingView', 'ActivityIndicator', 'Modal'].map(n => [n, n])),
     StyleSheet: { create: (s: unknown) => s, absoluteFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } },
     Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+    Keyboard: { dismiss() {} },
     BackHandler: { addEventListener: (_event: string, callback: () => boolean) => { back = callback; return { remove() {} }; } } };
   const h = createMapHarness({ reduced: true, fileOverrides: {
     ...(identity ? {

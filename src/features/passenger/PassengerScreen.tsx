@@ -145,6 +145,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const matching = isMatching(flow.phase);
   const lifecycleTitle = flow.trip?.requestState === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : flow.trip?.requestState === 'IN_PROGRESS' ? 'Viaje en curso' : flow.trip?.requestState === 'PAYMENT_PENDING' ? 'Pago pendiente' : flow.phase === 'completed' ? 'Viaje completado' : 'Tu conductor va en camino';
   const assignment = (flow.phase === 'assigned' || flow.phase === 'completed') ? flow.trip?.assignment : undefined;
+  const modelImage = assignment?.vehicle.name.trim().toLowerCase() === 'honda city 2020' &&
+    assignment.vehicle.color.trim().toLowerCase() === 'azul marino'
+    ? require('../../../assets/driver/honda-city-2020-blue.webp') as ImageSourcePropType : undefined;
+  const vehicleImage = boundaries.vehicleImage ?? modelImage;
   const homeNormal = flow.phase === 'home' && flow.field === null && flow.destination === null;
   const navVisible = homeNormal;
   const navHeight = navVisible ? bottomNavigationHeight(bottomInset) : 0;
@@ -295,7 +299,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const openSearch = (query = '') => { dismissKeyboard(); openField('destination'); flow.setSearch(query); };
   const sheetTitle = flow.field ? pickingMap ? 'Elegir en el mapa' : searchAction === 'contribute-form' ? 'Agregar lugar' :
     searchAction === 'contribute-done' ? '' : flow.field === 'origin' ? '¿Desde dónde?' : '¿A dónde vamos?'
-    : assignment ? (flow.trip?.requestState && flow.trip.requestState !== 'ASSIGNED' ? lifecycleTitle : `Llegará en ${assignment.etaMinutes} min`) : homePanel === 'saved' ? 'Lugares guardados'
+    : assignment ? (flow.trip?.requestState && flow.trip.requestState !== 'ASSIGNED' ? undefined
+      : assignment.etaMinutes > 0 ? `Llegará en ${assignment.etaMinutes} min` : 'Recogida cercana') : homePanel === 'saved' ? 'Lugares guardados'
       : homePanel === 'favorites' ? 'Favoritos' : homePanel === 'recents' ? 'Viajes recientes' : '';
   const blocked = flow.pending || flow.connection !== 'online';
   const searchField = <View style={styles.searchFieldFrame}><SearchInputGlow cycle={searchCycle} focused={searchFocused} />
@@ -613,16 +618,25 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           {['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED') ? <View style={[styles.pin, { backgroundColor: theme.roles.positiveWash }]}><VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>PIN</VimaText>
             <VimaText variant="h1" selectable accessibilityLabel={`PIN ${assignment.pin.split('').join(' ')}`}>{assignment.pin}</VimaText></View> : null}
           <View style={styles.vehicle}>
-            {boundaries.vehicleImage ? <Image source={boundaries.vehicleImage} style={styles.vehicleImage} resizeMode="contain" />
+            {vehicleImage ? <Image source={vehicleImage} style={styles.vehicleImage} resizeMode="contain"
+              accessibilityLabel={boundaries.vehicleImage ? 'Imagen del vehículo' : 'Ilustración del modelo del vehículo'} />
               : <View style={[styles.vehicleImage, { backgroundColor: theme.roles.subtleSurface }]} accessible accessibilityLabel="Imagen del vehículo no disponible"><VimaGlyph name="car" color={theme.roles.control} /></View>}
             <View style={styles.fill}><VimaText variant="bodyMedium">{assignment.vehicle.name}</VimaText>
               <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{assignment.vehicle.color}</VimaText>
-              <VimaText variant="h3" selectable>{assignment.vehicle.plate}</VimaText></View>
+              <VimaText variant="h3" selectable>{assignment.vehicle.plate}</VimaText>
+              {!boundaries.vehicleImage && modelImage ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ilustración del modelo</VimaText> : null}
+            </View>
           </View>
         </View>
-        <View style={styles.row}><VimaButton style={styles.fill} secondary communication icon="phone" label="Llamar" onPress={() => boundaries.call(assignment)} disabled={blocked || !boundaries.communicationAvailable} />
-          <VimaButton style={styles.fill} secondary icon="shield" label="Seguridad" onPress={() => boundaries.safety(assignment)} disabled={!boundaries.communicationAvailable} /></View>
-        <TextAction danger label="Cancelar viaje" onPress={() => { void flow.act('cancel'); }} disabled={blocked || !['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED')} />
+        {boundaries.communicationAvailable ? <View style={styles.row}>
+          <VimaButton style={styles.fill} secondary communication icon="phone" label="Llamar" onPress={() => boundaries.call(assignment)} disabled={blocked} />
+          <VimaButton style={styles.fill} secondary icon="shield" label="Seguridad" onPress={() => boundaries.safety(assignment)} />
+        </View> : null}
+        {['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED')
+          ? <TextAction danger label="Cancelar viaje" onPress={() => { void flow.act('cancel'); }} disabled={blocked} />
+          : flow.trip?.requestState === 'IN_PROGRESS'
+            ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
+            : null}
         {flow.trip?.lifecycle?.settlement ? <VimaText variant="bodyMedium">Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
         {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
       </> : matching ? <>
@@ -678,6 +692,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         mapOverlay={compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection && flow.origin && flow.destination
           ? <RouteMapOptions {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             origin={flow.origin.coordinate} destination={flow.destination.coordinate}
+            width={mapWidth}
             top={topOcclusion} right={mapWidth - (controlsVisible ? mapControlsRightInset : mapControlGap)}
             bottom={usefulHeight} /> : null}
         mapContent={<PassengerMap quote={reviewLocationsOnly ? undefined : flow.quote}
@@ -694,7 +709,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           mapControlsVisible={controlsVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
-        sheet={{ interaction, header, headerPanEnabled: !homeFloatingSearch, waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
+        sheet={{ interaction, header, headerPanEnabled: !homeFloatingSearch, fixedViewport: homeFloatingSearch,
+          waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
           style: [styles.sheet, detachedPanel && styles.detachedSheet,
           !detachedPanel && roundedPassengerSheet && styles.roundedPassengerSheet], onVisibleHeightChange: reportVisibleSheetHeight }}
         renderPhase={() => content} />

@@ -1,5 +1,11 @@
 # Estado real del proyecto
 
+## Primera prueba Android en dos teléfonos
+
+- El primer alta real de Passenger con Google, la oferta, el PIN, el viaje, el cierre en efectivo y el historial aparecen en los videos. La prueba fue estacionaria. [Informe y cambios](ANDROID_FIRST_RIDE_2026_12_26.md).
+- El primer Home usa su anclaje medido nativo. Google reintenta una vez únicamente el paso de preparación ante un fallo transitorio. Antes del PIN Passenger conserva Cancelar; durante el viaje solicita al conductor un cierre anticipado.
+- Driver muestra el trazado y el destino de la cotización elegida durante el viaje. Passenger mantiene el acceso a todas las opciones de ruta aunque sus etiquetas coincidan. La base y el tráfico se distinguen con la paleta revisada en ambos temas. La ficha del Honda incluye una ilustración azul basada en la fotografía de referencia. Pendiente probar estos cambios y el seguimiento en marcha en dos Android.
+
 ## Piloto Driver y acceso Google
 
 - La rama `codex/vima-driver-pilot-p1` integra Perfil Passenger ↔ Driver y la autoridad privada de D1–D3 con el almacén Google v2. Se mantienen V2, los controles del mapa, routing, tarifas y runtime Android `0.0.3`.

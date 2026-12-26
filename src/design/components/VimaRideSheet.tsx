@@ -48,10 +48,12 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly hitTestPolicy?: 'sheet' | 'content-only';
   /** Keep the persistent sheet out of layout until its host has measured the frame. */
   readonly waitForGeometry?: boolean;
+  /** A fixed, non-draggable viewport uses measured native layout instead of a shared translation. */
+  readonly fixedViewport?: boolean;
 }
 
 export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
-  hitTestPolicy = 'sheet', waitForGeometry = false }: VimaRideSheetProps) {
+  hitTestPolicy = 'sheet', waitForGeometry = false, fixedViewport = false }: VimaRideSheetProps) {
   const theme = useVimaTheme();
   const policy = useMotionPolicy();
   const offset = useSharedValue(interaction?.height ?? interaction?.targetOffset ?? 0);
@@ -62,11 +64,14 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   const reportedHeight = useSharedValue(-1);
   const sheetHeight = interaction?.height ?? 0;
   const restHeight = sheetHeight - (interaction?.targetOffset ?? 0);
+  useEffect(() => {
+    if (fixedViewport && sheetHeight) onVisibleHeightChange?.(open ? restHeight : 0);
+  }, [fixedViewport, onVisibleHeightChange, open, restHeight, sheetHeight]);
   useAnimatedReaction(() => Math.max(0, sheetHeight - offset.get()), visible => {
-    if (onVisibleHeightChange && (Math.abs(visible - reportedHeight.get()) >= 8 || visible === restHeight && visible !== reportedHeight.get())) {
+    if (!fixedViewport && onVisibleHeightChange && (Math.abs(visible - reportedHeight.get()) >= 8 || visible === restHeight && visible !== reportedHeight.get())) {
       reportedHeight.set(visible); scheduleOnRN(onVisibleHeightChange, visible);
     }
-  }, [sheetHeight, restHeight, onVisibleHeightChange]);
+  }, [sheetHeight, restHeight, onVisibleHeightChange, fixedViewport]);
   useEffect(() => {
     cancelAnimation(offset);
     dragging.set(false);
@@ -78,11 +83,11 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
     // measured target; later transitions retain the approved sheet motion.
     const firstGeometry = waitForGeometry && !measured.current && !!interaction?.height;
     if (interaction?.height) measured.current = true;
-    offset.set(firstGeometry ? target : moveTo(target, policy.reducedMotion, timing));
+    offset.set(firstGeometry || fixedViewport ? target : moveTo(target, policy.reducedMotion, timing));
     return () => cancelAnimation(offset);
-  }, [dragging, interaction, offset, open, policy.reducedMotion, waitForGeometry]);
+  }, [dragging, interaction, offset, open, policy.reducedMotion, waitForGeometry, fixedViewport]);
 
-  const pan = Gesture.Pan().enabled(enabled && headerPanEnabled && open && !!interaction)
+  const pan = Gesture.Pan().enabled(enabled && headerPanEnabled && open && !!interaction && !fixedViewport)
     .onStart(() => { dragging.set(true); cancelAnimation(offset); start.set(offset.get()); })
     .onUpdate((event) => {
       if (!interaction) return;
@@ -97,11 +102,11 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
     });
   if (interaction?.activeOffsetY) pan.activeOffsetY(interaction.activeOffsetY);
   if (interaction?.failOffsetX) pan.failOffsetX(interaction.failOffsetX);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: fixedViewport ? 0 : offset.get() }] }));
   const viewportStyle = useAnimatedStyle(() => interaction?.height
-    ? { height: Math.max(0, interaction.height - offset.get()) } : {});
+    ? { height: fixedViewport ? restHeight : Math.max(0, interaction.height - offset.get()) } : {});
   const contentOnly = hitTestPolicy === 'content-only';
-  const canAdjust = !!adjustableHeaderLabel && enabled && open && headerPanEnabled && (interaction?.allowedOffsets.length ?? 0) > 1;
+  const canAdjust = !!adjustableHeaderLabel && enabled && open && headerPanEnabled && !fixedViewport && (interaction?.allowedOffsets.length ?? 0) > 1;
   const adjust = ({ nativeEvent }: AccessibilityActionEvent) => {
     if (!canAdjust || !interaction || !['increment', 'decrement'].includes(nativeEvent.actionName)) return;
     const snaps = [...interaction.allowedOffsets].sort((a, b) => b - a);
@@ -113,9 +118,10 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   };
   const surface = <Animated.View testID="vima-ride-sheet-surface" pointerEvents={open ? contentOnly ? 'box-none' : 'auto' : 'none'} accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={[theme.surfaces.sheet, interaction?.height ? [styles.overlay, { height: interaction.height }] : null,
-          style, (!open || waitForGeometry) && !interaction?.height ? { display: 'none' } : null, animatedStyle]}>
-        <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'} style={viewportStyle}>
+        style={[theme.surfaces.sheet, interaction?.height ? [styles.overlay, { height: fixedViewport ? restHeight : interaction.height }] : null,
+          style, (!interaction?.height && (!open || waitForGeometry) || fixedViewport && !open) ? { display: 'none' } : null, animatedStyle]}>
+        <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'}
+          style={viewportStyle}>
           {header ? <GestureDetector gesture={pan}><Animated.View testID="vima-ride-sheet-header-slot"
             pointerEvents={contentOnly ? 'box-none' : 'auto'} accessible={canAdjust || undefined}
             accessibilityRole={canAdjust ? 'adjustable' : undefined} accessibilityLabel={canAdjust ? adjustableHeaderLabel : undefined}

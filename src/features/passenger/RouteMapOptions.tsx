@@ -37,10 +37,11 @@ interface RouteMapOptionsProps {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+  readonly width: number;
 }
 
 export function RouteMapOptions({ options, selected, disabled, choose, map, cameraRevision, origin, destination,
-  top, right, bottom }: RouteMapOptionsProps) {
+  top, right, bottom, width }: RouteMapOptionsProps) {
   const { roles } = useVimaTheme();
   const { fontScale } = useWindowDimensions();
   const scale = Math.max(1, fontScale);
@@ -57,7 +58,7 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
       try {
         const [x, y] = await view.project([...coordinate]);
         if (Number.isFinite(x) && Number.isFinite(y)) return [x, y];
-      } catch { /* The panel still lets the passenger choose if projection is unavailable. */ }
+      } catch { /* The centered selector is independent of native projection. */ }
       return undefined;
     };
     void Promise.all([Promise.all(samples.map(points => Promise.all(points.map(project)))),
@@ -67,7 +68,7 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
     return () => { active = false; };
   }, [map, samples, cameraRevision, origin, destination]);
 
-  // Hide labels while the camera moves. A late projection can never place labels for a previous viewport.
+  // Only use map anchors when the current projection has room for every option.
   const positions = useMemo(() => {
     if (!projection || projection.samples !== samples || projection.revision !== cameraRevision) return [];
     const used: Coordinate[] = [];
@@ -87,17 +88,23 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
       return point;
     });
   }, [projection, samples, cameraRevision, top, bottom, right, labelWidth, labelHeight]);
-  return <>{options.map((quote, i) => {
-    const point = positions[i];
-    if (!point) return null;
+  const anchored = positions.length === options.length && positions.every(point => point !== undefined);
+  const selectorWidth = Math.max(0, width - labelGap * 2);
+  const rowWidth = (selectorWidth - labelGap * (options.length - 1)) / options.length;
+  const compactWidth = Math.min(selectorWidth, labelWidth, Math.max(88 * scale, rowWidth));
+  return <View pointerEvents="box-none" accessibilityRole="radiogroup" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="box-none" testID={anchored ? 'route-map-anchors' : 'route-map-selector'}
+      style={anchored ? StyleSheet.absoluteFill : [styles.selector, { top }]}>
+    {options.map((quote, i) => {
+    const point = anchored ? positions[i] : undefined;
     const picked = selected === quote.id;
     const data = routeOptionEstimate(quote);
     const notices = routeNoticeText(quote);
     const road = quote.pricing?.status === 'priced' ? quote.pricing.quote.route.conditions?.mainRoad : undefined;
     const name = i === 0 ? 'Ruta recomendada' : 'Alternativa ' + i;
-    return <View key={quote.id} pointerEvents="box-none" style={[styles.position, {
+    return <View key={quote.id} pointerEvents="box-none" style={point ? [styles.position, {
       top: point[1] - labelHeight - labelGap, left: point[0] - labelWidth / 2, width: labelWidth,
-    }]}>
+    }] : { width: compactWidth }}>
       <Pressable testID={'route-map-choice-' + quote.id} accessibilityRole="radio" accessibilityState={{ checked: picked, disabled }}
         accessibilityLabel={[name, road && 'Por ' + road, data.duration, data.distance, data.price, notices].filter(Boolean).join(', ')}
         disabled={disabled} onPress={() => { if (!disabled) choose(quote.id); }} style={({ pressed }) => [styles.marker,
@@ -111,13 +118,18 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
           {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={styles.numeric}>{data.price}</VimaText> : null}
           {notices ? <VimaGlyph name="info" size={14} color={roles.control} /> : null}
         </View>
+        {!point ? <VimaText variant="caption" style={{ color: roles.textSecondary }}>{i === 0 ? 'Principal' : `Ruta ${i + 1}`}</VimaText> : null}
       </Pressable>
     </View>;
-  })}</>;
+    })}
+    </View>
+  </View>;
 }
 
 const styles = StyleSheet.create({
   position: { position: 'absolute' },
+  selector: { position: 'absolute', left: labelGap, right: labelGap, flexDirection: 'row', flexWrap: 'wrap',
+    justifyContent: 'center', gap: labelGap },
   numeric: { fontVariant: ['tabular-nums'], flexShrink: 1 },
   selected: { borderWidth: 2 },
   marker: { justifyContent: 'center', borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },

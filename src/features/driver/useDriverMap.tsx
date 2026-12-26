@@ -52,9 +52,10 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       recenter={ready ? recenter : undefined} recenterPadding={target.padding} northRequest={ready ? north : undefined} />
     {capabilities.traffic ? <TrafficFlowLayer enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
-    {content.route ? <RouteLayer id="driver-pickup-route" data={content.route} state="active" activeTone="accentBlue"
+    {content.route ? <RouteLayer id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={content.route} state="active" activeTone="accentBlue"
       appearance={{ width: 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
     {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" id="driver-pickup" /> : null}
+    {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
     <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     <View testID="driver-top-left-chrome" pointerEvents="box-none" style={styles.brand}>

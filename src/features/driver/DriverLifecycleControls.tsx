@@ -33,7 +33,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
       {secondary ? <VimaText variant="caption">Disponible a los 5 minutos de confirmar la llegada.</VimaText> : null}
     </> : null}
     {state === 'IN_PROGRESS' ? <>
-      {primary ? <VimaText variant="bodySmall">Viaje en curso · {life.meter?.distanceMeters ?? 0} m confirmados</VimaText> : null}
+      {primary ? <VimaText variant="bodySmall">Distancia confirmada · {life.meter?.distanceMeters ?? 0} m</VimaText> : null}
       {secondary && pendingStops.length ? <VimaText variant="caption">{pendingStops.length} paradas pendientes de confirmar.</VimaText> : null}
       {primary && assignment.stops[nextStop] ? <VimaButton secondary label={`Completar parada: ${assignment.stops[nextStop]!.name}`}
         disabled={busy || finishing} onPress={() => onCommand({ name: 'complete_stop', stopIndex: nextStop })} /> : null}

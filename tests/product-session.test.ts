@@ -5,6 +5,20 @@ import { createProductAuthClient, PRODUCT_SESSION_STORAGE_KEY } from '../src/ser
 const sessionFixture = () => ({ accountId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', displayName: 'María López',
   capabilities: ['passenger'], accessToken: 'a'.repeat(43), refreshToken: 'b'.repeat(43), accessExpiresAt: Date.now() + 900000 });
 
+test('Google retries preparation once and leaves verification single-use', async () => {
+  let starts = 0; let verifies = 0; let picks = 0;
+  const client = createProductAuthClient('https://gateway.example', { read: async () => null, write: async () => {}, clear: async () => {} },
+    async input => {
+      if (new URL(String(input)).pathname === '/v1/auth/google/start') {
+        if (++starts === 1) throw new TypeError('offline');
+        return Response.json({ clientId: '123-synthetic.apps.googleusercontent.com', nonce: 'a'.repeat(43) });
+      }
+      verifies++; throw new TypeError('offline');
+    });
+  await assert.rejects(client.signInWithGoogle(async () => { picks++; return 'id-token'; }), /network_recoverable/);
+  assert.deepEqual([starts, picks, verifies], [2, 1, 1]);
+});
+
 test('cold restoration gives storage, refresh and me separate budgets instead of spending the me deadline on credentials', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_800_000_000_000 });
   const original = { ...sessionFixture(), accessExpiresAt: Date.now() - 1 };

@@ -48,18 +48,20 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
         <DriverStatus icon="recenter" label={gps.label} tone={gps.tone} />
         <DriverStatus icon={network.tone === 'critical' ? 'warning' : 'check'} label={network.label} tone={network.tone} />
       </View>
-      {!assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall" selectable>
-        {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Pago reportado · ' + state.lastTrip.lifecycle.disputeId : 'Viaje completado · Efectivo recibido'}
+      {!assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
+        {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Viaje completado · Efectivo recibido'}
       </VimaText> : null}
       {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.elevatedSurface,
         ...elevationStyle('level1', theme.roles.shadow) }]}>
         <VimaGlyph name="route" color={theme.roles.positive} />
         <View style={styles.pickupCopy}>
-          <VimaText variant="bodyMedium">Recogida</VimaText>
+          <VimaText variant="bodyMedium">{assignment.journey ? 'Destino' : 'Recogida'}</VimaText>
           <VimaText variant="bodySmall" numberOfLines={2} style={{ color: theme.roles.textSecondary }}>
-            {assignment.pickup.name} · {assignment.pickup.address}
+            {assignment.journey?.destination.name ?? assignment.pickup.name} · {assignment.journey?.destination.address ?? assignment.pickup.address}
           </VimaText>
-          <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Llegada estimada: {assignment.value.etaMinutes} min</VimaText>
+          {['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>
+            {assignment.value.etaMinutes > 0 ? `Llegada estimada: ${assignment.value.etaMinutes} min` : 'Recogida cercana'}
+          </VimaText> : null}
         </View>
       </View> : null}
     </View>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Image, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaText } from '../../design/primitives';
@@ -89,6 +89,7 @@ export function ProductAuthScreen() {
     });
   };
   const register = () => { void run(async signal => {
+    Keyboard.dismiss();
     await productAuthClient().register(registrationToken, name, signal);
     if (!signal.aborted) router.replace('/passenger' as Href);
   }); };
