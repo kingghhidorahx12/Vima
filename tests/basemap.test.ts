@@ -18,19 +18,19 @@ test('Passenger basemap is valid native style with approved colors and unchanged
     const layer = passengerBasemap.layers.find(layer => layer.id === id)!;
     return (layer.paint as Record<string, unknown>)[property];
   };
-  assert.equal(color('background', 'background-color'), '#F7F5ED');
-  assert.deepEqual(color('building', 'fill-color'), ['interpolate', ['linear'], ['zoom'], 14, '#F2EEE3', 17, '#E6DCCB']);
-  assert.equal(color('highway_path', 'line-color'), '#F5F6F7');
-  assert.equal(color('highway_minor', 'line-color'), '#FFFEF9');
-  assert.equal(color('highway_major_casing', 'line-color'), '#DBC7AD');
-  assert.equal(color('highway_major_inner', 'line-color'), '#F9E7CB');
+  assert.equal(color('background', 'background-color'), '#EDF2F8');
+  assert.deepEqual(color('building', 'fill-color'), ['interpolate', ['linear'], ['zoom'], 14, '#E4EDF7', 17, '#F3F7FC']);
+  assert.equal(color('highway_path', 'line-color'), '#F8FBFF');
+  assert.equal(color('highway_minor', 'line-color'), '#FFFFFF');
+  assert.equal(color('highway_major_casing', 'line-color'), '#A6BDDA');
+  assert.equal(color('highway_major_inner', 'line-color'), '#FFFFFF');
   assert.deepEqual(color('landcover_wood', 'fill-color'), [
     'interpolate', ['linear'], ['zoom'], 12, '#ECF6EF', 13, '#E3F2E6',
     14, '#DBEFE0', 15, '#CFE9D3', 16, '#CFE9D3',
   ]);
-  assert.equal(color('park', 'fill-color'), '#BFDFC4');
-  assert.equal(color('water', 'fill-color'), '#A4D0EE');
-  assert.equal(color('waterway', 'line-color'), '#8AC1E5');
+  assert.equal(color('park', 'fill-color'), '#B8E6BE');
+  assert.equal(color('water', 'fill-color'), '#8AD2F5');
+  assert.equal(color('waterway', 'line-color'), '#73BDE4');
   for (const [index, layer] of originalLayers.entries()) {
     const original = source.layers[index]!;
     const { paint, ...geometryAndLayout } = layer;
@@ -43,6 +43,21 @@ test('Passenger basemap is valid native style with approved colors and unchanged
   }
   assert.equal(passengerBasemap.sources.openmaptiles?.type, 'vector');
   assert.match(passengerBasemap.sources.openmaptiles!.attribution ?? '', /OpenStreetMap/);
+});
+
+test('both themes shade only real building footprints beneath the building fill', () => {
+  for (const style of [passengerBasemap, darkVimaBasemap]) {
+    if (typeof style === 'string') throw new Error('Expected bundled style');
+    const index = style.layers.findIndex(layer => layer.id === 'building_shadow');
+    assert.ok(index >= 0);
+    const { id, paint, ...footprint } = style.layers[index]!;
+    const { id: buildingId, paint: buildingPaint, ...building } = style.layers[index + 1]!;
+    assert.equal(id, 'building_shadow');
+    assert.equal(buildingId, 'building');
+    assert.deepEqual(footprint, building);
+    assert.notDeepEqual(paint, buildingPaint);
+    assert.deepEqual((paint as Record<string, unknown>)['fill-translate'], [0.75, 1.5]);
+  }
 });
 
 test('close landcover and landuse use supported OpenMapTiles fields, approved progression and subordinate order', () => {
@@ -107,10 +122,10 @@ test('global dark basemap recolors only the known bundled style and preserves cu
   assert.deepEqual(validateStyleMin(darkVimaBasemap), []);
   const layers = darkVimaBasemap.layers;
   const paint = (id: string) => layers.find(value => value.id === id)!.paint as Record<string, unknown>;
-  assert.equal(paint('background')['background-color'], '#0B0F0E');
-  assert.equal(paint('water')['fill-color'], '#173451');
-  assert.equal(paint('park')['fill-color'], '#173323');
-  assert.equal(paint('landcover_grass')['fill-color'], '#193A28');
+  assert.equal(paint('background')['background-color'], '#0A2030');
+  assert.equal(paint('water')['fill-color'], '#125B82');
+  assert.equal(paint('park')['fill-color'], '#104637');
+  assert.equal(paint('landcover_grass')['fill-color'], '#124435');
   assert.equal(resolveBasemapStyle(developmentDemoStyle, 'dark'), darkVimaBasemap);
   const custom = 'https://maps.example/style.json';
   assert.equal(resolveBasemapStyle(custom, 'dark'), custom);

@@ -671,9 +671,8 @@ test('rendered passenger flow preserves the actual shell/map instance across mat
     assert.ok(text(tree).includes('¿A dónde vamos?'));
     const lockup = tree.root.findAll((node) => String(node.type) === 'Image' &&
       String(node.props.source).endsWith('vima_header_lockup_final.png'));
-    assert.equal(lockup.length, 1);
-    assert.match(String(lockup[0]!.props.source), /vima_header_lockup_final\.png$/);
-    assert.equal(lockup[0]!.props.style.height, 35);
+    assert.equal(lockup.length, 0);
+    assert.ok(tree.root.findAllByType('Pressable' as never).some(node => node.props.accessibilityLabel === 'Cambiar a modo oscuro'));
     assert.ok(!text(tree).includes('Vima'));
     assert.ok(text(tree).includes('Casa'));
     assert.ok(text(tree).includes('Trabajo'));
@@ -801,7 +800,7 @@ test('header and Android back return drafts home without unmounting the shell or
       await settle(h);
       if (confirmed) await h.act(async () => press(tree, 'Confirmar ubicaciones'));
       await h.act(async () => confirmed ? assert.equal(h.back(), true) : press(tree, 'Volver'));
-      assert.ok(text(tree).includes('Viajes recientes'));
+      assert.ok(text(tree).includes('Destinos recientes'));
       assert.equal(nativeNode(tree, 'PassengerMapContent').props.destination, null);
       assert.equal(h.mounted.map, 1);
     }
@@ -1070,7 +1069,7 @@ test('bottom Inicio exists only in Home, and internal back returns there from se
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('Home keeps three rich recents, empty and configured slots, and direct destination selection', async () => {
+test('Home previews two destinations and keeps full details, saved slots and direct selection', async () => {
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   let slots: { home: Place | null; work: Place | null } = { home: null, work: null };
   let searches = 0;
@@ -1088,16 +1087,18 @@ test('Home keeps three rich recents, empty and configured slots, and direct dest
   try {
     await settle(h);
     await h.act(async () => tree.root.findByProps({ testID: 'passenger-map-surface' }).props.onLayout({ nativeEvent: { layout: { height: 1000, width: 390 } } }));
-    assert.ok(text(tree).includes('Lugares guardados'));
-    assert.ok(text(tree).includes('Viajes recientes'));
+    assert.ok(!text(tree).includes('Lugares guardados'));
+    assert.ok(text(tree).includes('Destinos recientes'));
     assert.equal(text(tree).includes('Frecuentes'), false);
     assert.equal(text(tree).includes('Cuarto reciente'), false);
-    assert.equal(tree.root.findAllByType('ExpoImage' as never).length, 1);
+    assert.equal(tree.root.findAllByType('ExpoImage' as never).length, 0);
     assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === 'Favoritos').length, 1);
     const all = tree.root.findAllByType('Pressable' as never).filter(n =>
       n.findAll(c => String(c.type) === 'Text' && c.props.children === 'Ver todos').length > 0);
-    await h.act(async () => all[1]!.props.onPress()); await settle(h);
+    assert.equal(all.length, 1);
+    await h.act(async () => all[0]!.props.onPress()); await settle(h);
     assert.ok(text(tree).includes('Cuarto reciente'));
+    assert.equal(tree.root.findAllByType('ExpoImage' as never).length, 1);
     await h.act(async () => h.back()); await settle(h);
     await h.act(async () => press(tree, `${recent[0]!.name}, ${recent[0]!.address}`)); await settle(h);
     assert.equal(nativeNode(tree, 'PassengerMapContent').props.destination.id, recent[0]!.id);
@@ -1194,10 +1195,8 @@ test('saved-place management changes and deletes slots, manages real favorites, 
     await h.act(async () => press(tree, `Eliminar ${fixturePlaces[2]!.name}`)); await settle(h);
     assert.deepEqual(favorites, []);
     await h.act(async () => h.back()); await settle(h);
+    await h.act(async () => press(tree, 'Favoritos')); await settle(h);
     assert.ok(text(tree).includes('Lugares guardados'));
-    const all = tree.root.findAllByType('Pressable' as never).filter(n =>
-      n.findAll(c => String(c.type) === 'Text' && c.props.children === 'Ver todos').length > 0);
-    await h.act(async () => all[0]!.props.onPress()); await settle(h);
     assert.ok(text(tree).includes('Configurar'));
     await h.act(async () => press(tree, 'Eliminar')); await settle(h);
     assert.equal(slots.home, null);

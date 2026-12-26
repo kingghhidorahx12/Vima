@@ -1,5 +1,10 @@
 # Estado real del proyecto
 
+## Inicio Passenger · Fondo suave
+
+- Se retiraron el logo y la campana inactiva del mapa de Inicio. El control de tema queda arriba a la derecha. La búsqueda es una sola acción y los tres accesos usan el mismo fondo suave. Favoritos reúne también la edición de Casa y Trabajo.
+- [Diseño y cartografía](design/DESIGN_SYSTEM_V2.md). Validación en teléfono pendiente en ambos temas, con texto ampliado, gestos, cambio de tema y vuelta de búsqueda. Las ilustraciones dependen de los datos y del espacio disponible en cada tesela.
+
 ## Primera prueba Android en dos teléfonos
 
 - El primer alta real de Passenger con Google, la oferta, el PIN, el viaje, el cierre en efectivo y el historial aparecen en los videos. La prueba fue estacionaria. [Informe y cambios](ANDROID_FIRST_RIDE_2026_12_26.md).

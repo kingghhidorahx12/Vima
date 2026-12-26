@@ -4,27 +4,27 @@ import { developmentDemoStyle } from './style.ts';
 
 /** Approved Passenger palette, applied only to the bundled Positron style. */
 const paintById: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  background: { 'background-color': '#F7F5ED' },
-  landuse_residential: { 'fill-color': '#F2EEE3' },
-  building: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 14, '#F2EEE3', 17, '#E6DCCB'],
-    'fill-outline-color': '#D8CCB9' },
-  park: { 'fill-color': '#BFDFC4' },
-  water: { 'fill-color': '#A4D0EE' },
-  waterway: { 'line-color': '#8AC1E5' },
+  background: { 'background-color': '#EDF2F8' },
+  landuse_residential: { 'fill-color': '#DCE6F2' },
+  building: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 14, '#E4EDF7', 17, '#F3F7FC'],
+    'fill-outline-color': '#D0DDED' },
+  park: { 'fill-color': '#B8E6BE' },
+  water: { 'fill-color': '#8AD2F5' },
+  waterway: { 'line-color': '#73BDE4' },
   road_area_pier: { 'fill-color': '#F7F8F7' },
   road_pier: { 'line-color': '#F7F8F7' },
-  highway_path: { 'line-color': '#F5F6F7' },
-  highway_minor: { 'line-color': '#FFFEF9' },
-  highway_major_casing: { 'line-color': '#DBC7AD' },
-  highway_major_inner: { 'line-color': '#F9E7CB' },
-  highway_major_subtle: { 'line-color': '#EDDDC4' },
-  highway_motorway_casing: { 'line-color': '#D7BB91' },
-  highway_motorway_inner: { 'line-color': '#FBE1B6' },
-  highway_motorway_subtle: { 'line-color': '#EBD2AA' },
-  highway_motorway_bridge_casing: { 'line-color': '#D7BB91' },
-  highway_motorway_bridge_inner: { 'line-color': '#FBE1B6' },
-  tunnel_motorway_casing: { 'line-color': '#DBC7AD' },
-  tunnel_motorway_inner: { 'line-color': '#F1DFBF' },
+  highway_path: { 'line-color': '#F8FBFF' },
+  highway_minor: { 'line-color': '#FFFFFF' },
+  highway_major_casing: { 'line-color': '#A6BDDA' },
+  highway_major_inner: { 'line-color': '#FFFFFF' },
+  highway_major_subtle: { 'line-color': '#C3D4E9' },
+  highway_motorway_casing: { 'line-color': '#8EAACB' },
+  highway_motorway_inner: { 'line-color': '#F9FCFF' },
+  highway_motorway_subtle: { 'line-color': '#B2C6E0' },
+  highway_motorway_bridge_casing: { 'line-color': '#8EAACB' },
+  highway_motorway_bridge_inner: { 'line-color': '#F9FCFF' },
+  tunnel_motorway_casing: { 'line-color': '#B6CCE2' },
+  tunnel_motorway_inner: { 'line-color': '#E9F1FA' },
 };
 
 // OpenMapTiles landcover has class/subclass; landuse has class. Keep the distant
@@ -71,6 +71,14 @@ const closeLandcover = [
 ];
 
 const layers = positron.layers.flatMap((layer): Record<string, unknown>[] => {
+  // A short offset of the actual building footprints adds relief without a 3D camera.
+  if (layer.id === 'building') return [
+    { ...layer, id: 'building_shadow', paint: {
+      'fill-color': '#7593B4', 'fill-translate': [0.75, 1.5], 'fill-translate-anchor': 'viewport',
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 0.18, 17, 0.28],
+    } },
+    { ...layer, paint: { ...layer.paint, ...paintById.building } },
+  ];
   // Below water, roads and labels; no source/filter or ordering change to those layers.
   if (layer.id === 'water') return [
     ...closeLandcover,
@@ -94,32 +102,33 @@ export const passengerBasemap = {
 } as unknown as Exclude<MapProps['mapStyle'], string>;
 
 const darkPaintById: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  background: { 'background-color': '#0B0F0E' },
-  landuse_residential: { 'fill-color': '#121816' },
-  building: { 'fill-color': '#18201D', 'fill-outline-color': '#26302C' },
-  park: { 'fill-color': '#173323' },
-  landcover_wood: { 'fill-color': '#173323' },
-  landcover_grass: { 'fill-color': '#193A28' },
-  landcover_farmland: { 'fill-color': '#172B20' },
-  landcover_wetland: { 'fill-color': '#17342A' },
-  landuse_recreation: { 'fill-color': '#193A28' },
-  water: { 'fill-color': '#173451' },
-  waterway: { 'line-color': '#24527C' },
-  road_area_pier: { 'fill-color': '#18201D' }, road_pier: { 'line-color': '#26302C' },
-  highway_path: { 'line-color': '#26302C' }, highway_minor: { 'line-color': '#303A36' },
-  highway_major_casing: { 'line-color': '#2E2A21' }, highway_major_inner: { 'line-color': '#63523A' },
-  highway_major_subtle: { 'line-color': '#443B2B' }, highway_motorway_casing: { 'line-color': '#2E2A21' },
-  highway_motorway_inner: { 'line-color': '#806847' }, highway_motorway_subtle: { 'line-color': '#514430' },
-  highway_motorway_bridge_casing: { 'line-color': '#2E2A21' }, highway_motorway_bridge_inner: { 'line-color': '#806847' },
-  tunnel_motorway_casing: { 'line-color': '#2E2A21' }, tunnel_motorway_inner: { 'line-color': '#63523A' },
+  background: { 'background-color': '#0A2030' },
+  landuse_residential: { 'fill-color': '#0B2537' },
+  building_shadow: { 'fill-color': '#010B15' },
+  building: { 'fill-color': '#15344A', 'fill-outline-color': '#17384D' },
+  park: { 'fill-color': '#104637' },
+  landcover_wood: { 'fill-color': '#103D33' },
+  landcover_grass: { 'fill-color': '#124435' },
+  landcover_farmland: { 'fill-color': '#123330' },
+  landcover_wetland: { 'fill-color': '#113A39' },
+  landuse_recreation: { 'fill-color': '#164837' },
+  water: { 'fill-color': '#125B82' },
+  waterway: { 'line-color': '#22749E' },
+  road_area_pier: { 'fill-color': '#15344A' }, road_pier: { 'line-color': '#35546B' },
+  highway_path: { 'line-color': '#2E5068' }, highway_minor: { 'line-color': '#3A617D' },
+  highway_major_casing: { 'line-color': '#264962' }, highway_major_inner: { 'line-color': '#6F96AF' },
+  highway_major_subtle: { 'line-color': '#456982' }, highway_motorway_casing: { 'line-color': '#2D536B' },
+  highway_motorway_inner: { 'line-color': '#8BACBF' }, highway_motorway_subtle: { 'line-color': '#52768D' },
+  highway_motorway_bridge_casing: { 'line-color': '#2D536B' }, highway_motorway_bridge_inner: { 'line-color': '#8BACBF' },
+  tunnel_motorway_casing: { 'line-color': '#264962' }, tunnel_motorway_inner: { 'line-color': '#53758F' },
 };
 
 const darkLayers = (passengerBasemap as unknown as { layers: Record<string, unknown>[] }).layers.map((layer) => {
   const paint = layer.paint as Record<string, unknown> | undefined;
   const type = layer.type;
   const labelPaint = type === 'symbol' && paint ? {
-    ...(Object.hasOwn(paint, 'text-color') ? { 'text-color': '#D9DDDC' } : {}),
-    ...(Object.hasOwn(paint, 'text-halo-color') ? { 'text-halo-color': '#0B0F0E' } : {}),
+    ...(Object.hasOwn(paint, 'text-color') ? { 'text-color': '#EFF6FC' } : {}),
+    ...(Object.hasOwn(paint, 'text-halo-color') ? { 'text-halo-color': '#061926' } : {}),
   } : undefined;
   const local = darkPaintById[layer.id as string];
   return local || labelPaint ? { ...layer, paint: { ...paint, ...local, ...labelPaint } } : layer;

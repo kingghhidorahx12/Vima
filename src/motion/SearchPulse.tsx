@@ -89,7 +89,7 @@ export function SearchInputGlow({ cycle, focused = false, home = false }: {
   });
   return <Animated.View testID={home ? 'passenger-home-search-glow' : 'passenger-active-search-glow'}
     pointerEvents="none" style={[styles.inputGlow, { backgroundColor: theme.roles.positiveWash,
-      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 16, spreadDistance: 4, color: theme.roles.positive }] },
+      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: home ? 6 : 16, spreadDistance: home ? 0 : 4, color: theme.roles.positive }] },
       home && styles.homeGlow, halo]} />;
 }
 function ring(progress: number, animate: boolean) {

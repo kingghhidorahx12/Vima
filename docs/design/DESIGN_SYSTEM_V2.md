@@ -2,6 +2,14 @@
 
 La iteración vive en `codex/vima-principal-roads-review-p1`, HEAD `2484d524`. Se retiró localmente el centrado general de ese commit. Los cambios V2 parten de la composición de `d999db8` y mantienen alineaciones específicas, como los títulos de acceso y el cierre del viaje.
 
+## Inicio Passenger · Fondo suave
+
+- La búsqueda agrupa lupa, texto y flecha en un único botón verde oscuro de día y menta de noche. Los accesos a Casa, Trabajo y Favoritos admiten otra fila si aumenta el tamaño del texto. El panel respeta el desplazamiento nativo y ocupa como máximo media pantalla útil o 300 dp, lo que resulte menor.
+- Se anticipan dos destinos recientes. Los homónimos incluyen la dirección. «Ver todos» abre la lista completa cuando hay más destinos. La gestión de Casa y Trabajo está en Favoritos, bajo «Lugares guardados».
+- El estilo vectorial incluido usa grises azulados, vías contrastadas, agua azul, vegetación verde y un relieve suave en las huellas de edificios para ambos roles. Se conservan las fuentes, la atribución, los nombres y la geometría. Se respetan los estilos externos.
+- Solo el Inicio de Passenger incorpora símbolos desde zoom 14 para parques con nombre y ciertos templos identificados en la capa vectorial `poi`. Los rótulos del mapa tienen prioridad. Al salir de Inicio se retiran los símbolos sin remontar el mapa.
+- Ilustraciones originales generadas con ImageGen para Vima. Se pidió un grupo de árboles y un templo de dos torres como miniaturas aisladas con fondo transparente. Exportes PNG en `assets/map/park` (28, 56 y 84 px) y `assets/map/temple` (44, 88 y 132 px). No representan la fachada exacta de un edificio. Sin bibliotecas nuevas.
+
 ## Cambios aplicados
 
 - **Passenger.** La revisión presenta los pines. En confirmación, el mapa muestra las alternativas con etiquetas de tiempo y tarifa, líneas discontinuas para opciones secundarias y un borde de contraste en la ruta seleccionada. El marco de la etiqueta escala con el tamaño de texto del sistema. Si queda fuera del espacio útil o coincide con otra etiqueta, «Cambiar» permite seleccionar la misma cotización desde una lista accesible. «Avisos» muestra las incidencias disponibles para esa ruta.
