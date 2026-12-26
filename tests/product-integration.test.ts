@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import React from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createProductAuthClient, ProductAuthClientError } from '../src/services/auth/productSession.ts';
 import { ApiError } from '../src/services/api/client.ts';
 import { createMatchingClient } from '../src/services/matching/client.ts';
@@ -219,11 +220,18 @@ test('protected Passenger unmounts on rejected refresh while mounted, clears que
   const auth = createProductAuthClient('https://gateway.test', storage, async url => revoked
     ? Response.json({ error: { code: 'unauthorized' } }, { status: 401 })
     : Response.json(new URL(String(url)).pathname === '/v1/auth/me' ? account : { accountId, role: 'passenger', matchingAvailable: true }));
-  const routes: string[] = []; let clears = 0;
+  const routes: string[] = []; let cache: QueryClient | undefined;
+  const tripKey = ['trip', 'restored'] as const;
   const router = { replace: (route: string) => routes.push(route), push() {}, dismissAll() {} };
   function Passenger({ gateway }: { gateway: { matching: typeof matching } }) {
     matching = gateway.matching;
-    React.useEffect(() => { mounts++; return () => { unmounts++; }; }, []);
+    const client = useQueryClient();
+    React.useEffect(() => {
+      cache = client;
+      client.setQueryData(tripKey, { id: 'restored' });
+      mounts++;
+      return () => { unmounts++; };
+    }, [client]);
     return React.createElement('View', { testID: 'protected-passenger' });
   }
   const h = createMapHarness({ reduced: true, fileOverrides: {
@@ -238,13 +246,17 @@ test('protected Passenger unmounts on rejected refresh while mounted, clears que
     'src/services/geospatial/mobileInstallation.ts': { mobileInstallationId: () => {} },
     'src/services/location/currentPlace.ts': { locateCurrentPlace: () => {} },
     'src/features/auth/AccessSurface.tsx': { RestorationSurface: () => React.createElement('View') },
-  }, externalOverrides: { 'expo-router': { useRouter: () => router }, '@tanstack/react-query': { useQueryClient: () => ({ clear: () => { clears++; } }) } } });
+  }, externalOverrides: { 'expo-router': { useRouter: () => router }, '@tanstack/react-query': { QueryClient, QueryClientProvider },
+    'expo-sqlite/kv-store': { getItem: async () => null } } });
   const tree = await h.render(React.createElement(h.load('src/features/passenger/ProductPassengerScreen.tsx').default));
   try {
-    assert.equal(mounts, 1); revoked = true;
+    assert.equal(mounts, 1);
+    assert.deepEqual(cache?.getQueryData(tripKey), { id: 'restored' });
+    revoked = true;
     await h.act(async () => { await assert.rejects(matching.identity()); });
     assert.equal(tree.root.findAllByProps({ testID: 'protected-passenger' }).length, 0);
-    assert.equal(unmounts, 1); assert.ok(clears > 0); assert.equal(routes.at(-1), '/auth?notice=session_expired');
+    assert.equal(unmounts, 1); assert.equal(cache?.getQueryData(tripKey), undefined);
+    assert.equal(routes.at(-1), '/auth?notice=session_expired');
     assert.equal(storage.value(), null);
   } finally { await h.act(async () => tree.unmount()); }
 });
