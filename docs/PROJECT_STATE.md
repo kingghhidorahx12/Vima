@@ -2,7 +2,7 @@
 
 ## Silueta de la tarjeta de Inicio Passenger
 
-- Se acentuó la punta redondeada del panel visto en `89650.jpg`. El respaldo menta tiene transparencia en el propio PNG y está contenido 12 dp por lado dentro de la tarjeta. El destino reciente usa el fondo del panel con un separador fino e icono suave.
+- La comparación de `89652.jpg` con `89528.png` mostró pendientes superiores casi rectas y hombros demasiado cortos. La máscara superior usa la curva medida en la referencia y baja 50 dp hasta quedar vertical en los costados, con una unión solapada de 8 dp. El respaldo vuelve al verde oscuro con la transparencia del PNG y mantiene un margen de 12 dp dentro de la tarjeta. El destino reciente conserva su separador e icono suave.
 - Búsqueda, confirmación y viaje comparten el color de panel de Inicio y los controles cuadrados redondeados. Viajes, Pagos, Perfil y el detalle usan un encabezado fijo con Sol/Luna y superficies del mismo sistema. Los registros de actividad se agrupan en filas con separadores. Conservan los contratos y navegación existentes.
 
 - La comparación de la captura Android `89629.jpg` con la referencia `89528.png` reduce la altura mínima del panel contraído a 204 dp cuando hay espacio, acorta la búsqueda a 44 dp y deja un solo respaldo verde oscuro con simetría horizontal. Casa, Trabajo y Favoritos se agrupan en círculos de 44 dp separados 20 dp. Trabajo queda 3 dp más alto y Favoritos usa la estrella de la referencia. Pendiente contrastar el resultado en Android en los dos temas.

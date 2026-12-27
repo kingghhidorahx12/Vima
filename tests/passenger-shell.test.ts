@@ -28,7 +28,7 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
   if (header.findAll(n => n.props.testID === 'passenger-home-search').length) {
     assert.equal(background.props.pointerEvents, 'none');
     const card = style(background);
-    assert.deepEqual([card.top, card.left, card.right, card.bottom], [76, 10, 10, 20]);
+    assert.deepEqual([card.top, card.left, card.right, card.bottom], [90, 10, 10, 20]);
     assert.deepEqual([card.borderBottomLeftRadius, card.borderBottomRightRadius], [24, 24]);
     assert.equal(card.boxShadow.length, 2);
     const crown = id(tree, 'passenger-panel-crown');
@@ -36,13 +36,14 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
     const crownImage = crown.findByType('Image' as never);
     assert.equal(crownStyle.left, card.left);
     assert.equal(crownStyle.right, card.right);
-    assert.ok(crownStyle.top < card.top && crownStyle.top + style(crownImage).height > card.top);
+    assert.equal(card.top - crownStyle.top, 50);
+    assert.equal(crownStyle.top + style(crownImage).height - card.top, 8);
     assert.equal(style(crownImage).tintColor, card.backgroundColor);
     const backing = id(tree, 'passenger-panel-backing');
     assert.ok(style(backing).left > card.left);
     assert.equal(style(backing).right, style(backing).left);
     assert.ok(style(backing).top < crownStyle.top);
-    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#60BAA8' : '#4EA58F');
+    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#247F69' : '#18694F');
     assert.ok(host(tree, 'NativeMapBoundary').props.compactCredits);
     assert.equal(style(viewport).paddingBottom, card.bottom);
     assert.equal(style(viewport).marginBottom, undefined);

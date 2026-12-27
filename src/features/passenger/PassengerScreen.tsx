@@ -76,7 +76,7 @@ const homeCardInset = 10;
 const homeBackingInset = homeCardInset + 12;
 const homeCardBottomGap = 20;
 const homeCardCrownTop = 40;
-const homeCardCrownHeight = 44;
+const homeCardCrownHeight = 58;
 const homeShortcutSize = 44;
 
 export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }: PassengerScreenProps) {
@@ -966,7 +966,7 @@ const styles = StyleSheet.create({
   homeBackingImage: { width: '100%', height: 84 },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
-  // The crown overlaps the opaque body so the join stays covered at fractional densities.
+  // The crown reaches vertical sides at 50 dp and overlaps the body by 8 dp.
   homePanelBackground: { position: 'absolute', top: homeCardCrownTop + homeCardCrownHeight - 8,
     left: homeCardInset, right: homeCardInset, bottom: homeCardBottomGap,
     borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
