@@ -9,7 +9,7 @@ import { VimaThemeToggle } from '../../design/components/VimaThemeToggle';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaNotice } from '../../design/components/VimaNotice';
 import { useVimaTheme } from '../../design/themes';
-import { elevationStyle } from '../../design/themes/light';
+import { passengerSurfaces } from '../../design/presentation';
 import { visualTokens as t } from '../../design/tokens';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { ElementEntrance } from '../../motion/ElementEntrance';
@@ -18,22 +18,33 @@ import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat } from 'react-native-reanimated';
 
-export function AccessFrame({ children, onBack, title, passengerTab }: PropsWithChildren<{ onBack?: () => void; title?: string; passengerTab?: 'Viajes' | 'Pagos' | 'Perfil' }>) {
+export function AccessFrame({ children, onBack, title, passengerTab, passenger = false }: PropsWithChildren<{
+  onBack?: () => void; title?: string; passengerTab?: 'Viajes' | 'Pagos' | 'Perfil'; passenger?: boolean;
+}>) {
   const theme = useVimaTheme(); const press = usePressFeedback();
-  return <SafeAreaView testID="product-access-frame" edges={passengerTab ? ['top', 'left', 'right'] : undefined} style={[styles.fill, { backgroundColor: theme.roles.background }]}>
+  const passengerSurface = passenger || !!passengerTab;
+  const back = onBack ? <Animated.View style={press.style}><Pressable accessibilityRole="button" accessibilityLabel="Volver"
+    onPress={onBack} onPressIn={press.onPressIn} onPressOut={press.onPressOut}
+    style={[styles.back, passengerSurface && [passengerSurfaces.control, { backgroundColor: theme.roles.elevatedSurface }]]}>
+    <VimaGlyph name="back" color={theme.roles.control} /></Pressable></Animated.View> : <View style={styles.back} />;
+  return <SafeAreaView testID="product-access-frame" edges={passengerTab ? ['top', 'left', 'right'] : undefined}
+    style={[styles.fill, { backgroundColor: passengerSurface ? theme.roles.passengerCanvas : theme.roles.background }]}>
     <ElementEntrance style={styles.fill} enter={!!passengerTab} timing={motionTimings.focus} distance={5}>
+    {passengerSurface ? <View testID="passenger-section-header" style={styles.passengerHeader}>
+      <View style={styles.headerSide}>{back}</View>
+      <VimaText variant="h3" accessibilityRole="header" style={styles.passengerTitle}>{title}</VimaText>
+      <VimaThemeToggle touchSize={44} segmented />
+    </View> : null}
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.scroll}>
-        <View style={styles.top}>
-          {onBack ? <Animated.View style={press.style}><Pressable accessibilityRole="button" accessibilityLabel="Volver"
-            onPress={onBack} onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={styles.back}>
-            <VimaGlyph name="back" color={theme.roles.control} /></Pressable></Animated.View> : <View style={styles.back} />}
+        contentContainerStyle={[styles.scroll, passengerSurface && styles.passengerScroll]}>
+        {!passengerSurface ? <><View style={styles.top}>
+          {back}
           <VimaThemeToggle touchSize={44} />
         </View>
         {title ? <VimaText variant="h2">{title}</VimaText> : <View style={styles.brand}>
           <Image source={require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain" style={styles.logo} accessibilityLabel="Vima" />
-        </View>}
+        </View>}</> : null}
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -53,12 +64,10 @@ function AccountNavigation({ selected }: { selected: 'Viajes' | 'Pagos' | 'Perfi
     onProfile={() => open('Perfil', '/account' as Href)} />;
 }
 
-/** Local translucent wash only; no global Glass or native blur dependency. */
-export function AccessCard({ children }: PropsWithChildren) {
-  const theme = useVimaTheme(); const hex = theme.roles.surface.replace('#', '');
-  const channels = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
-  return <View style={[styles.card, { backgroundColor: `rgba(${channels.join(',')},0.94)`, borderColor: theme.roles.border,
-    ...elevationStyle('level1', theme.roles.shadow) }]}>{children}</View>;
+export function AccessCard({ children, grouped = false }: PropsWithChildren<{ grouped?: boolean }>) {
+  const { roles } = useVimaTheme();
+  return <View style={[styles.card, grouped && styles.grouped, { backgroundColor: roles.passengerPanel,
+    borderColor: roles.border }]}>{children}</View>;
 }
 export function AccessNotice({ children }: PropsWithChildren) {
   return <VimaNotice tone="danger">{children}</VimaNotice>;
@@ -114,9 +123,15 @@ const styles = StyleSheet.create({
   action: { minHeight: 44 },
   fill: { flex: 1 }, scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24, gap: 20,
     maxWidth: 480, width: '100%', alignSelf: 'center' }, top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  passengerHeader: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 16,
+    paddingTop: 8, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  passengerTitle: { flex: 1, textAlign: 'center' },
+  headerSide: { width: 78, alignItems: 'flex-start' },
+  passengerScroll: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   brand: { alignSelf: 'center', padding: 8, borderRadius: t.radii.cardPx },
-  logo: { width: 140, height: 44 }, card: { padding: 16, borderWidth: 1, borderRadius: t.radii.cardPx, gap: 16 },
+  logo: { width: 140, height: 44 }, card: { ...passengerSurfaces.panel, padding: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 },
+  grouped: { padding: 0, gap: 0 },
   restoring: { justifyContent: 'center', gap: 18 },
   restoreBack: { position: 'absolute', top: 8, left: 16 },
   launchLogo: { alignSelf: 'center', width: 174, height: 56 },

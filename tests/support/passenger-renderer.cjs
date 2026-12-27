@@ -20,7 +20,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
   const root = path.resolve(__dirname, '../..');
   const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'Image', 'ActivityIndicator', 'Modal'].map((name) => [name, name]));
   native.useWindowDimensions = () => ({ width: 393, height: 852, scale: 3, fontScale: 1 });
-  native.StyleSheet = { create: (styles) => styles,
+  native.StyleSheet = { create: (styles) => styles, hairlineWidth: 1 / 3,
     absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } };
   native.AppState = { currentState: 'active', addEventListener: (_event, listener) => {
     appStateListeners.add(listener); return { remove() { appStateListeners.delete(listener); } };

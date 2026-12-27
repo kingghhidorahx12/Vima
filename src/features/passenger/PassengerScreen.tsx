@@ -73,6 +73,7 @@ const confirmationPillHeight = 40;
 const homeSearchHeight = 44;
 const passengerPanelTopRadius = 40;
 const homeCardInset = 10;
+const homeBackingInset = homeCardInset + 12;
 const homeCardBottomGap = 20;
 const homeCardCrownTop = 40;
 const homeCardCrownHeight = 44;
@@ -400,7 +401,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <View testID="passenger-panel-header" style={[styles.sheetHeader, detachedPanel && styles.detachedPanelHeader, homeFloatingSearch && styles.homeHeader]}>
       {destinationSearchFloating ? <View testID="passenger-panel-background" pointerEvents="none"
         style={[styles.detachedPanelBackground,
-          { height: sheetFrameHeight, backgroundColor: theme.roles.surface }]} /> : null}
+          { height: sheetFrameHeight, backgroundColor: theme.roles.passengerPanel }]} /> : null}
       {homeFloatingSearch ? <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
         <QuickPlace label="Casa" icon="home"
           onPress={() => flow.savedSlots.home ? choosePlace(flow.savedSlots.home, 'destination') : openSavedPicker('home')} />
@@ -734,7 +735,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           backdrop: homeFloatingSearch ? <HomeBackdrop /> : undefined,
           onSnap: homeFloatingSearch ? settleHome : undefined,
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
-          style: [styles.sheet, detachedPanel && styles.detachedSheet,
+          style: [styles.sheet, { backgroundColor: theme.roles.passengerPanel }, detachedPanel && styles.detachedSheet,
           !detachedPanel && roundedPassengerSheet && styles.roundedPassengerSheet], onVisibleHeightChange: reportVisibleSheetHeight }}
         renderPhase={() => content} />
       <View testID="passenger-top-chrome" pointerEvents="box-none" onTouchStart={dismissKeyboard}
@@ -756,9 +757,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         top={topFrameShift + confirmationPillTop} /> : null}
       {controlsVisible ? <View pointerEvents="box-none" testID="passenger-map-controls"
         style={[styles.mapControls, { bottom: bottomFootprint + controlsBottomGap }]}>
-        <MapControls available={hasDisplayKey} layers={mapLayers} roundedSquare={homeNormal}
-          themeControl={!homeNormal && themeFits ? <VimaThemeToggle touchSize={44} /> : undefined}
-          compass={<MapCompass bearing={mapBearing} ready={compassFits} roundedSquare={homeNormal}
+        <MapControls available={hasDisplayKey} layers={mapLayers} roundedSquare
+          themeControl={!homeNormal && themeFits ? <VimaThemeToggle touchSize={44} roundedSquare /> : undefined}
+          compass={<MapCompass bearing={mapBearing} ready={compassFits} roundedSquare
             onPress={() => setNorthRequest(value => (value ?? 0) + 1)} />}
           recenter={recenterVisible ? {
             label: routeCanRecenter ? reviewLocationsOnly ? 'Recentrar ubicaciones' : 'Recentrar ruta' : 'Tu ubicación',
@@ -787,14 +788,15 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
 function HomeBackdrop() {
   const theme = useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-    <Image testID="passenger-panel-backing"
-      source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
-      style={[styles.homeBacking, { tintColor: theme.roles.homeCardBacking }]} />
+    <View testID="passenger-panel-backing" style={styles.homeBacking}>
+      <Image source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
+        style={[styles.homeBackingImage, { tintColor: theme.roles.homeCardBacking }]} />
+    </View>
     <View testID="passenger-panel-background" pointerEvents="none" style={[styles.homePanelBackground,
-      { backgroundColor: theme.roles.surface }]} />
+      { backgroundColor: theme.roles.passengerPanel }]} />
     <View testID="passenger-panel-crown" style={styles.homeCardCrown}>
       <Image source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"
-        style={[styles.homeCardCrownImage, { tintColor: theme.roles.surface }]} />
+        style={[styles.homeCardCrownImage, { tintColor: theme.roles.passengerPanel }]} />
     </View>
   </View>;
 }
@@ -872,14 +874,17 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
   return <ElementEntrance testID={presentation === 'list' && exit ? 'passenger-search-row-presence' : undefined}
     timing={animateEntry ? motionTimings.listEnter : undefined} distance={animateEntry ? motionDistances.listEnterY : 0}
     staggerIndex={animateEntry ? staggerIndex : undefined} enter={animateEntry} exit={exit}><Animated.View style={feedback.style}><Pressable
+    testID={shortcut ? 'passenger-recent-shortcut' : undefined}
     accessibilityRole="button" accessibilityLabel={`${place.name}, ${place.address}`} onPress={onPress}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [presentation === 'card' ? styles.recent : styles.listRow,
       presentation === 'card' ? presentationStyles.card : { backgroundColor: theme.roles.surface, borderBottomColor: theme.roles.border },
-      shortcut && styles.recentShortcut,
-      rich && styles.richRecent, highlighted && { backgroundColor: theme.roles.positiveWash, borderBottomColor: 'transparent' }, pressed && presentationStyles.pressed,
+      shortcut && [styles.recentShortcut, { borderTopColor: theme.roles.border }],
+      rich && styles.richRecent, highlighted && { backgroundColor: theme.roles.positiveWash, borderBottomColor: 'transparent' },
+      pressed && (shortcut ? { backgroundColor: theme.roles.positiveWash } : presentationStyles.pressed),
       pressed && presentation === 'card' && styles.pressedElevation]}>
-    {shortcut ? <VimaGlyph name="clock" color={theme.roles.positiveStrong} size={20} />
+    {shortcut ? <View style={[styles.recentShortcutIcon, { backgroundColor: theme.roles.positiveWash }]}>
+      <VimaGlyph name="clock" color={theme.roles.positiveStrong} size={18} /></View>
       : <PlaceThumbnail place={place} resolveMedia={resolveMedia} size={rich ? 64 : 48} />}
     <View style={styles.fill}><VimaText variant="bodyMedium" numberOfLines={shortcut ? 1 : undefined}>{place.name}</VimaText>
       {shortcut && !disambiguate ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Reciente</VimaText> : null}
@@ -943,7 +948,7 @@ const styles = StyleSheet.create({
   topChrome: { position: 'absolute', left: 16, right: 16, minHeight: 48, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'space-between', zIndex: 2 },
   homeTopChrome: { minHeight: 44, justifyContent: 'flex-end' },
-  headerSide: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: t.radii.pillPx },
+  headerSide: { ...surfaces.control, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   headerTitle: { flex: 1, textAlign: 'center' },
   floatingTitle: { position: 'absolute', alignSelf: 'center', height: confirmationPillHeight,
     paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: t.radii.pillPx,
@@ -957,7 +962,8 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homeBacking: { position: 'absolute', top: 0, width: '100%', height: 84 },
+  homeBacking: { position: 'absolute', top: 0, left: homeBackingInset, right: homeBackingInset },
+  homeBackingImage: { width: '100%', height: 84 },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
   // The crown overlaps the opaque body so the join stays covered at fractional densities.
@@ -986,7 +992,7 @@ const styles = StyleSheet.create({
   homeSearchFrame: { position: 'relative', alignSelf: 'stretch', height: homeSearchHeight },
   homeSearch: { width: '100%', height: homeSearchHeight, borderRadius: 24,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: sm, paddingHorizontal: md,
-    ...elevationStyle('level2', t.colors.carbon) },
+    ...elevationStyle('level1', t.colors.carbon) },
   homeSearchIconFrame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   pressedElevation: { boxShadow: [] },
   quickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20 },
@@ -997,7 +1003,9 @@ const styles = StyleSheet.create({
     ...elevationStyle('level2', t.colors.carbon) },
   homeRecentHeader: { minHeight: 44, marginTop: 0 },
   homeRecentTitle: { flex: 1, fontFamily: interFamilies[700] },
-  recentShortcut: { minHeight: 48, paddingVertical: 2, paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 0 },
+  recentShortcut: { minHeight: 48, paddingVertical: 2, paddingHorizontal: 0, borderRadius: 0,
+    backgroundColor: 'transparent', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0 },
+  recentShortcutIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   savedEntry: { ...surfaces.card, gap: sm, padding: md, ...elevationStyle('level1', t.colors.carbon) },
   recentHeader: { flexDirection: 'row', alignItems: 'center', marginTop: xs },
   recent: { ...surfaces.card, minHeight: t.components.buttonPrimary.heightPx + sm, flexDirection: 'row', alignItems: 'center', gap: md,

@@ -63,10 +63,12 @@ test('Passenger representative states keep geometry while the global theme chang
         panelRadii: [flatten(panel.props.style).borderTopLeftRadius, flatten(panel.props.style).borderTopRightRadius],
       };
       assert.equal(flatten(root.props.style).backgroundColor, themeName === 'dark' ? '#0B0F0E' : '#F6F7F8');
-      assert.equal(flatten(panel.props.style).backgroundColor, themeName === 'dark' ? '#121816' : '#FFFFFF');
+      const panelColor = themeName === 'dark' ? '#14211F' : '#F7FBFB';
+      assert.equal(flatten(panel.props.style).backgroundColor, panelColor);
       const search = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === '¿A dónde vamos?')!;
       await act(async () => search.props.onPress());
       assert.equal(tree.root.findAllByType('TextInput' as never).length, 1);
+      assert.equal(flatten(tree.root.findByProps({ testID: 'passenger-panel-background' }).props.style).backgroundColor, panelColor);
       await act(async () => h.back()); await settle();
       const stateSignatures: unknown[] = [];
       const signature = (state: string) => stateSignatures.push({ state,
@@ -83,6 +85,7 @@ test('Passenger representative states keep geometry while the global theme chang
       const recentLabel = `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`;
       await press(recentLabel);
       assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 1);
+      assert.equal(flatten(tree.root.findByType('SheetBoundary' as never).props.style).backgroundColor, panelColor);
       signature('reviewing');
       await press('Confirmar ubicaciones'); signature('confirm');
       await press('Solicitar viaje'); signature('matching');

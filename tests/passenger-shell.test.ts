@@ -39,9 +39,10 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
     assert.ok(crownStyle.top < card.top && crownStyle.top + style(crownImage).height > card.top);
     assert.equal(style(crownImage).tintColor, card.backgroundColor);
     const backing = id(tree, 'passenger-panel-backing');
-    assert.equal(style(backing).width, '100%');
+    assert.ok(style(backing).left > card.left);
+    assert.equal(style(backing).right, style(backing).left);
     assert.ok(style(backing).top < crownStyle.top);
-    assert.equal(style(backing).tintColor, card.backgroundColor === '#FFFFFF' ? '#247F69' : '#18694F');
+    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#60BAA8' : '#4EA58F');
     assert.ok(host(tree, 'NativeMapBoundary').props.compactCredits);
     assert.equal(style(viewport).paddingBottom, card.bottom);
     assert.equal(style(viewport).marginBottom, undefined);
@@ -60,7 +61,7 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
   assert.equal(background.props.pointerEvents, 'none');
   assert.deepEqual([style(background).position, style(background).top, style(background).left, style(background).right],
     ['absolute', panelOrder.includes('passenger-home-search-frame') ? 32 : 0, 0, 0]);
-  assert.equal(style(background).backgroundColor, '#FFFFFF');
+  assert.equal(style(background).backgroundColor, '#F7FBFB');
   assert.deepEqual([style(background).borderTopLeftRadius, style(background).borderTopRightRadius,
     style(background).borderBottomLeftRadius, style(background).borderBottomRightRadius], [40, 40, 0, 0]);
   const interaction = host(tree, 'SheetBoundary').props.interaction;
@@ -369,13 +370,16 @@ test('Home shows compact pin rows and a single search target while search result
     const homeRecent = tree.root.findAllByType('Pressable' as never)
       .find(n => n.props.accessibilityLabel === `${recent.name}, ${recent.address}`);
     assert.ok(homeRecent);
+    const recentStyle = Object.assign({}, ...homeRecent.props.style({ pressed: false }).flat(Infinity).filter(Boolean));
+    assert.equal(recentStyle.backgroundColor, 'transparent');
+    assert.ok(recentStyle.borderTopWidth > 0);
     assert.ok(homeRecent.findAll(n => String(n.type) === 'Text' && n.props.children === recent.address).length);
     assert.equal(tree.root.findAll(n => n.props.accessibilityLabel === 'Ver todos').length, 1);
-    assert.equal(restingStyle(homeRecent).boxShadow, undefined);
-    assert.equal(restingStyle(homeRecent).borderBottomWidth, 0);
+    assert.equal(recentStyle.boxShadow, undefined);
+    assert.equal(recentStyle.borderBottomWidth, 0);
     assert.equal(homeRecent.findAll(n => typeof n.type === 'function' && n.type.name === 'PlaceThumbnail').length, 0);
     assert.ok(homeRecent.findAll(n => n.props.name === 'clock').length);
-    assert.ok(restingStyle(homeRecent).minHeight >= 44);
+    assert.ok(recentStyle.minHeight >= 44);
     await press(tree, '¿A dónde vamos?');
     const input = host(tree, 'TextInput');
     const fieldHeight = style(id(tree, 'passenger-search-field')).height;
@@ -980,7 +984,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       const themeIndicator = style(id(tree, 'vima-theme-indicator'));
       assert.equal(themeTrack.height, 34); assert.equal(themeTrack.borderRadius, 17);
       assert.ok(themeTrack.boxShadow.length > 0);
-      assert.equal(themeIndicator.height, 28); assert.equal(themeIndicator.backgroundColor, '#247F69');
+      assert.equal(themeIndicator.height, 28); assert.equal(themeIndicator.backgroundColor, '#00826F');
       await act(async () => host(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
       const compass = id(tree, 'passenger-compass');
       assert.equal(chrome.findAll(n => n.props.testID === 'passenger-compass').length, 0);

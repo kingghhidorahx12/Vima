@@ -20,6 +20,8 @@ export interface VimaThemeRoles {
   readonly positiveStrong: string;
   readonly positiveWash: string;
   readonly homeCardBacking: string;
+  readonly passengerCanvas: string;
+  readonly passengerPanel: string;
   readonly searchSurface: string;
   readonly searchInk: string;
   readonly searchAccent: string;

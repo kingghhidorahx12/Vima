@@ -142,9 +142,10 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
       </View>
       <VimaButton secondary label="Volver al inicio" onPress={onBack} />
     </AccessCard> : null}
-    <View style={styles.list}>
-      {items.map(item => <ActivityRow key={item.id} item={item} view={view} onPress={() => setDetailId(item.id)} />)}
-    </View>
+    {items.length ? <AccessCard grouped>
+      {items.map((item, index) => <ActivityRow key={item.id} item={item} view={view} separated={index > 0}
+        onPress={() => setDetailId(item.id)} />)}
+    </AccessCard> : null}
     {history.isError ? <AccessNotice>
       {history.isFetchNextPageError ? 'No pudimos cargar más resultados. Revisa tu conexión e inténtalo de nuevo.'
         : 'No pudimos actualizar la actividad. Revisa tu conexión e inténtalo de nuevo.'}
@@ -160,17 +161,19 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
   </AccessFrame>;
 }
 
-function ActivityRow({ item, view, onPress }: { item: TripHistoryItem; view: TripHistoryView; onPress: () => void }) {
+function ActivityRow({ item, view, onPress, separated }: {
+  item: TripHistoryItem; view: TripHistoryView; onPress: () => void; separated: boolean;
+}) {
   const { roles } = useVimaTheme();
   const status = view === 'cash' && item.cash ? cashLabels[item.cash.outcome] : tripLabels[item.status];
   const success = item.status === 'COMPLETED' && item.cash.outcome === 'cash_received';
   const problem = item.cash?.outcome === 'cash_problem';
   const title = `${item.destination}, ${status}, ${date.format(item.createdAt)}`;
   return <AccessAction label={item.cash ? `${title}, ${money.format(item.cash.totalMinor / 100)} pesos` : title}
-    onPress={onPress} style={[styles.listItem, { backgroundColor: roles.surface, borderColor: roles.border }]}>
+    onPress={onPress} style={[styles.listItem, separated && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: roles.border }]}>
     <View style={styles.row}>
-      <View style={[styles.icon, { backgroundColor: roles.subtleSurface }]}>
-        <VimaGlyph name={view === 'cash' ? 'payment' : 'route'} color={roles.control} />
+      <View style={[styles.icon, { backgroundColor: roles.positiveWash }]}>
+        <VimaGlyph name={view === 'cash' ? 'payment' : 'route'} color={roles.positiveStrong} />
       </View>
       <View style={styles.fill}>
         <VimaText variant="bodyMedium">{item.destination}</VimaText>
@@ -189,7 +192,7 @@ function ActivityRow({ item, view, onPress }: { item: TripHistoryItem; view: Tri
 
 function ActivityDetail({ item, view, onBack }: { item: TripHistoryItem; view: TripHistoryView; onBack: () => void }) {
   const { roles } = useVimaTheme();
-  return <AccessFrame title={view === 'cash' ? 'Detalle del pago' : 'Detalle del viaje'} onBack={onBack}>
+  return <AccessFrame title={view === 'cash' ? 'Detalle del pago' : 'Detalle del viaje'} onBack={onBack} passenger>
     <AccessCard>
       <VimaText variant="h3">{tripLabels[item.status]}</VimaText>
       <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{date.format(item.createdAt)}</VimaText>
@@ -228,8 +231,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, gap: 4 },
   center: { alignItems: 'center', paddingVertical: 8, gap: 8 },
   centerText: { textAlign: 'center' },
-  list: { gap: 10 },
-  listItem: { padding: 14, gap: 12, borderWidth: 1, borderRadius: tokens.radii.cardPx },
+  listItem: { marginHorizontal: 14, paddingVertical: 14, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 44, height: 44, borderRadius: tokens.radii.fieldPx, alignItems: 'center', justifyContent: 'center' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

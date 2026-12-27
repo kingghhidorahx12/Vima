@@ -9,6 +9,7 @@ import { mapControlGap } from './mapCameraFootprint';
 import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { useVimaTheme } from '../../design/themes';
+import { passengerSurfaces } from '../../design/presentation';
 
 /** Mirrors map bearing; only visibility is animated. Fade is permitted by Reduced Motion. */
 export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44, roundedSquare = false }: {
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
   target: { position: 'absolute', bottom: 0, right: 0 },
   button: { width: 44, height: 44, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', ...elevationStyle('level1', t.colors.carbon) },
-  roundedSquare: { borderRadius: t.radii.fieldPx, ...elevationStyle('level2', t.colors.carbon) },
+  roundedSquare: passengerSurfaces.control,
   needle: { width: 24, height: 24 },
   northOutline: { position: 'absolute', top: 0, left: 6, width: 0, height: 0,
     borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 13,

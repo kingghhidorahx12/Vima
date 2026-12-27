@@ -8,6 +8,8 @@ export const passengerSurfaces = {
   floating: { borderRadius: t.radii.cardPx, borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level2', t.colors.carbon) },
   field: { borderRadius: t.radii.fieldPx, borderWidth: t.borders.standardWidthPx },
+  control: { borderRadius: t.radii.fieldPx, ...elevationStyle('level2', t.colors.carbon) },
+  panel: { borderRadius: 24, ...elevationStyle('level1', t.colors.carbon) },
 } as const;
 
 export function usePassengerPresentation() {

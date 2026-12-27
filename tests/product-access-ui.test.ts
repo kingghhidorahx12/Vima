@@ -414,6 +414,10 @@ test('Passenger tabs stay fixed on Trips, Payments and Profile and return to the
         assertPassengerTabs(tree, current);
         await h.act(async () => new Promise(resolve => setTimeout(resolve, 25)));
         assertPassengerTabs(tree, current);
+        const header = tree.root.findByProps({ testID: 'passenger-section-header' });
+        assert.equal(header.findAllByProps({ testID: 'vima-theme-track' }).length, 1);
+        assert.equal(header.findAllByProps({ accessibilityRole: 'header' }).filter(node => String(node.type) === 'Text').length, 1);
+        assert.equal(tree.root.findByType('ScrollView' as never).findAllByProps({ testID: 'passenger-section-header' }).length, 0);
         h.calls.length = 0;
         for (const [label, route] of Object.entries(sections)) {
           await h.act(async () => button(tree, label).props.onPress());
