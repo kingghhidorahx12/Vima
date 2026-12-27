@@ -15,6 +15,17 @@ const initial: Props = { quote, origin: quote.origin, destination: quote.destina
   phase: 'confirm', confirmationRequest: 1, searchActive: false, ready: true, measuredSheetHeight: 360,
   viewport: { width: 390, height: 820, topOcclusion: 96 } };
 
+test('a centered fit gains zoom when the route clears the controls and adds only the needed side margin', () => {
+  const h = createMapHarness();
+  const { centeredFitSidePadding } = h.load('src/features/passenger/mapCameraFootprint.ts');
+  const viewport = { width: 400, height: 700 };
+  const padding = { top: 70, bottom: 200 };
+  const geometry = [[-99.2, 19.2], [-99, 19]] as const;
+  assert.equal(centeredFitSidePadding(geometry, viewport, padding, { left: 345, top: 495, bottom: 500 }, 28, 92), 28);
+  const protectedSide = centeredFitSidePadding(geometry, viewport, padding, { left: 345, top: 438, bottom: 500 }, 28, 92);
+  assert.ok(protectedSide > 28 && protectedSide < 92);
+});
+
 test('a phase label alone cannot refit identical route and occupied viewport', async () => {
   const Probe = (props: Props) => React.createElement('fit', { intent: usePassengerRouteFit(props) });
   let tree!: ReactTestRenderer;

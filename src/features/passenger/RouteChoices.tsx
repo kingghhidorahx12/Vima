@@ -6,6 +6,7 @@ import { useVimaTheme } from '../../design/themes';
 import { VimaButton } from '../../design/components/VimaButton';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { visualTokens as t } from '../../design/tokens';
+import { passengerSurfaces } from '../../design/presentation';
 import type { RouteNoticeKind } from '../../services/geospatial/contracts';
 import type { RideQuote } from './model';
 
@@ -79,7 +80,7 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
       </View>
       {options.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={'Cambiar ruta, ' + (index + 1) + ' de ' + options.length}
         accessibilityState={{ disabled }} disabled={disabled} onPress={() => setDialog('routes')}
-        style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.subtleSurface }]}>
+        style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.positiveWash }]}>
         <View style={styles.actionSymbol}><VimaGlyph name="route" size={16} />
           <VimaText variant="caption" style={styles.numeric}>{index + 1}/{options.length}</VimaText></View>
         <VimaText variant="caption">Cambiar</VimaText>
@@ -97,7 +98,7 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
     {dialog ? <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible onRequestClose={close}>
       <View style={styles.dialogFrame} accessibilityViewIsModal>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: roles.scrim, opacity: 0.44 }]} />
-        <View style={[styles.dialog, { backgroundColor: roles.elevatedSurface, borderColor: roles.border }]}>
+        <View style={[styles.dialog, { backgroundColor: roles.passengerPanel, borderColor: roles.border }]}>
           <VimaText variant="h3" accessibilityRole="header">{dialog === 'routes' ? 'Elige tu ruta' : 'Avisos de la ruta'}</VimaText>
           {dialog === 'routes' ? <ScrollView style={styles.optionList} contentContainerStyle={styles.options} keyboardShouldPersistTaps="handled">
             <View accessibilityRole="radiogroup" style={styles.options}>
@@ -149,5 +150,5 @@ const styles = StyleSheet.create({
   optionTitle: { flexShrink: 1 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 8, borderRadius: 8 },
   dialogFrame: { flex: 1, justifyContent: 'center', padding: 20 },
-  dialog: { gap: 12, padding: 20, borderRadius: t.radii.cardPx, borderWidth: t.borders.standardWidthPx, maxHeight: '88%' },
+  dialog: { ...passengerSurfaces.panel, gap: 12, padding: 20, borderWidth: t.borders.standardWidthPx, maxHeight: '88%' },
 });

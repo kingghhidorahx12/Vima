@@ -592,6 +592,47 @@ test('route labels respect scaled text footprints inside map occlusions', async 
   } finally { await h.act(async () => tree.unmount()); }
 });
 
+test('top route cards keep the order of the distinct paths and retain the selected quote after a rotation', async () => {
+  const h = createMapHarness({ reduced: true });
+  const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
+  const origin = [-99.1, 19.0], destination = [-99.1, 19.2];
+  const options = ([['main', -99.1], ['right', -99.05], ['left', -99.15]] as const).map(([id, lng]) => ({
+    id, distanceKm: 2, durationMinutes: 8, route: { type: 'Feature', properties: {}, geometry: {
+      type: 'LineString', coordinates: [origin, [lng, 19.06], [lng, 19.14], destination],
+    } },
+  }));
+  let rotated = false;
+  let projectionAvailable = true;
+  const map = { current: { project: async ([lng, lat]: number[]) => {
+    if (!projectionAvailable) throw new Error('Projection unavailable');
+    const x = 180 + (lng! + 99.1) * 2300;
+    return [rotated ? 360 - x : x, 120 + (lat! - 19) * 900];
+  } } };
+  let chosen = '';
+  const scene = (cameraRevision: number) => React.createElement(RouteMapOptions, {
+    options, selected: 'main', disabled: false, choose: (id: string) => { chosen = id; }, map, cameraRevision,
+    origin, destination, top: 100, right: 340, bottom: 140, width: 360,
+  });
+  const tree: ReactTestRenderer = await h.render(scene(0));
+  const radios = () => tree.root.findAllByType('Pressable' as never);
+  const order = () => radios().map(node => node.props.testID);
+  try {
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
+    assert.deepEqual(order(), ['route-map-choice-left', 'route-map-choice-main', 'route-map-choice-right']);
+    assert.equal(radios()[1]!.props.accessibilityState.checked, true);
+    assert.equal(Object.assign({}, ...radios()[1]!.props.style({ pressed: false }).filter(Boolean)).borderWidth, 2);
+    await h.act(async () => radios()[0]!.props.onPress());
+    assert.equal(chosen, 'left');
+    rotated = true;
+    await h.act(async () => tree.update(scene(1)));
+    assert.deepEqual(order(), ['route-map-choice-right', 'route-map-choice-main', 'route-map-choice-left']);
+    assert.equal(radios()[1]!.props.accessibilityState.checked, true);
+    projectionAvailable = false;
+    await h.act(async () => tree.update(scene(2)));
+    assert.deepEqual(order(), ['route-map-choice-right', 'route-map-choice-main', 'route-map-choice-left']);
+  } finally { await h.act(async () => tree.unmount()); }
+});
+
 test('route labels hold briefly, fall back during a long pan and ignore late projections', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const h = createMapHarness({ reduced: true });

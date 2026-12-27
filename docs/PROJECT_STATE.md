@@ -2,6 +2,9 @@
 
 ## Silueta de la tarjeta de Inicio Passenger
 
+- En la revisión de `SVID_20261227_092239_1.mp4`, el destino queda oculto hasta asentarse el panel y la fila superior de tarifas pierde el orden visual de las alternativas. Con la cabecera y el contenido medidos, la revisión ahora encuadra los dos pines durante la transición. El encuadre comparativo usa el menor margen lateral simétrico que libra los controles del mapa.
+- La comparación ordena las tarjetas por los tramos proyectados que distinguen a cada ruta. La fila superior conserva ese orden cuando los anclajes no caben. Los importes y tiempos quedan centrados y la principal y la seleccionada tienen énfasis propio. Se armonizaron los controles de búsqueda, revisión y selector con las superficies de Passenger. El respaldo usa un verde intermedio más oscuro con la misma transparencia.
+
 - Después de revisar `89653.jpg`, el respaldo vuelve a menta claro, baja 6 dp y pierde la línea de realce del borde. Casa, Trabajo, Favoritos y los controles del mapa comparten una sombra más visible hacia abajo. La estrella mide 26 dp. La forma aprobada del panel blanco y los botones de 44 dp se conservan.
 
 - La comparación de `89652.jpg` con `89528.png` mostró pendientes superiores casi rectas y hombros demasiado cortos. La máscara superior usa la curva medida en la referencia y baja 50 dp hasta quedar vertical en los costados, con una unión solapada de 8 dp. El respaldo vuelve al verde oscuro con la transparencia del PNG y mantiene un margen de 12 dp dentro de la tarjeta. El destino reciente conserva su separador e icono suave.

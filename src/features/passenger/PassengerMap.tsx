@@ -14,7 +14,7 @@ import type { RequestState } from '../../services/matching/contracts';
 import type { Assignment, Place, RideQuote } from './model';
 import { PassengerMapPin, PassengerUserLocation } from './PassengerMapPin';
 import type { PassengerRouteFitIntent } from './usePassengerRouteFit';
-import { mapControlsRightFootprint, passengerPinClearance } from './mapCameraFootprint';
+import { centeredFitSidePadding, mapControlsRightFootprint, passengerPinClearance, type MapControlRail } from './mapCameraFootprint';
 
 /** Required appearance/viewports are injected. The unfinished map design gets no production defaults. */
 export interface PassengerMapConfig {
@@ -25,9 +25,11 @@ export interface PassengerMapConfig {
   readonly vehicleMotion: VehicleMotionConfig;
 }
 export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
-  cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect }: {
+  cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect,
+  locationsOnly = false, controlsRail, bearing = 0 }: {
   quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
   ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean;
+  locationsOnly?: boolean; controlsRail?: MapControlRail; bearing?: number;
   centerRouteInViewport?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
   recenter?: RecenterIntent; fitRoute?: Omit<PassengerRouteFitIntent, 'sheetHeight'> & { sheetHeight?: number }; northRequest?: number;
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
@@ -78,7 +80,7 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
       passengerPinClearance.bottom + safetyMargin +
       (fitRoute?.confirmationBottomPadding ?? 0),
     left: horizontalFitPadding, right: rightFitPadding };
-  if (safetyMargin > 0) {
+  if (safetyMargin > 0 && fitRoute) {
     // The measured sheet/chrome already excludes the covered map. Pin artwork,
     // safety gap and the historical confirmation bias share that edge clearance;
     // summing all three needlessly shrinks an already compact visible viewport.
@@ -91,11 +93,24 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     const verticalClearance = Math.max(topClearance, bottomClearance);
     // In the review and comparison, the sheet and chrome bound the usable area.
     // Mirror the rail clearance so reserving the controls cannot shift the fit left.
-    fitPadding.top = (target.padding.top ?? 0) + (centerRouteInViewport ? verticalClearance : topClearance);
+    fitPadding.top = (target.padding.top ?? 0) + (centerRouteInViewport && !locationsOnly ? verticalClearance : topClearance);
     fitPadding.bottom = (stableViewport.padding?.bottom ?? 0) + (fitRoute?.sheetHeight ?? sheetHeight) +
-      (centerRouteInViewport ? verticalClearance : bottomClearance);
-    fitPadding.left = centerRouteInViewport ? Math.max(left, right) : left;
-    fitPadding.right = centerRouteInViewport ? Math.max(left, right) : right;
+      (centerRouteInViewport && !locationsOnly ? verticalClearance : bottomClearance);
+    if (centerRouteInViewport) {
+      const side = Math.max(left, target.padding.right ?? 0);
+      fitPadding.left = fitPadding.right = side;
+      // With a rotated map, keep the conservative rail allowance. Native still owns the bounds and zoom.
+      const northUp = Math.abs(((bearing % 360) + 540) % 360 - 180) < 1;
+      if (mapControlsVisible) {
+        const maximum = Math.max(side, right);
+        fitPadding.left = fitPadding.right = controlsRail && fitRoute.viewportSize && northUp
+          ? centeredFitSidePadding(fitRoute.coordinates, fitRoute.viewportSize, fitPadding, controlsRail, side, maximum)
+          : maximum;
+      }
+    } else {
+      fitPadding.left = left;
+      fitPadding.right = right;
+    }
   }
   const fitSize = safetyMargin > 0 ? fitRoute?.viewportSize : undefined;
   // An intermediate/occluded layout must never send impossible padding to MapLibre.

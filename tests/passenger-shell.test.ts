@@ -43,7 +43,7 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
     assert.ok(style(backing).left > card.left);
     assert.equal(style(backing).right, style(backing).left);
     assert.equal(style(backing).top, 6);
-    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#60BAA8' : '#4EA58F');
+    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#388D79' : '#368671');
     assert.ok(host(tree, 'NativeMapBoundary').props.compactCredits);
     assert.equal(style(viewport).paddingBottom, card.bottom);
     assert.equal(style(viewport).marginBottom, undefined);
@@ -1639,7 +1639,14 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     const pinCoordinates = [map().origin.coordinate, map().destination.coordinate];
     h.projection.project = async () => [-30, 300]; // GPS outside the viewport after pin fit.
     await act(async () => nativeMap().props.onDidFinishLoadingMap());
+    await act(async () => {
+      id(tree, 'passenger-sheet-content').props.onLayout({ nativeEvent: { layout: { height: 250 } } });
+      id(tree, 'passenger-sheet-header').props.onLayout({ nativeEvent: { layout: { height: 28 } } });
+    });
+    const earlyPinFit = map().fitRoute;
+    assert.deepEqual(earlyPinFit.coordinates, pinCoordinates);
     await measure(tree);
+    assert.equal(map().fitRoute.sequence, earlyPinFit.sequence);
     await new Promise(resolve => setTimeout(resolve, 170)); await settle();
     assert.deepEqual(map().fitRoute.coordinates, pinCoordinates);
     assert.equal(map().fitRoute.safetyMargin, 28);
