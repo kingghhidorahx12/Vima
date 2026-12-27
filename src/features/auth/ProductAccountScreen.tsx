@@ -50,7 +50,7 @@ export function ProductAccountScreen() {
   if (!account) return <RestorationSurface error={error} onRetry={() => setAttempt(value => value + 1)} onBack={back} />;
   const initials = account.displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   const canDrive = account.capabilities.includes('driver');
-  return <AccessFrame title="Mi perfil" onBack={busy ? undefined : back}>
+  return <AccessFrame title="Mi perfil" onBack={busy ? undefined : back} passengerTab="Perfil">
     <AccessCard>
       <View style={styles.identity}>
         <View accessibilityLabel="Avatar con tus iniciales" style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>

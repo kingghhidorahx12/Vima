@@ -29,8 +29,9 @@ const moveEnter = FadeInDown.duration(motionTimings.navigation.duration).easing(
 const moveExit = FadeOutDown.duration(motionTimings.navigation.duration).easing(motionTimings.sheetClose.easing)
   .withTargetValues({ transform: [{ translateY: travel }] }).reduceMotion(ReduceMotion.Never);
 
-export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrips, onPayments, onProfile }: {
+export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrips, onPayments, onProfile, selected = 'Inicio' }: {
   visible: boolean; bottomInset: number; onHome: () => void; onTrips?: () => void; onPayments?: () => void; onProfile?: () => void;
+  selected?: typeof tabs[number]['label'];
 }) {
   const { reducedMotion } = useMotionPolicy();
   const theme = useVimaTheme();
@@ -39,7 +40,7 @@ export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrip
     entering={reducedMotion ? fadeEnter : moveEnter} exiting={reducedMotion ? fadeExit : moveExit}
     style={[styles.navigation, { backgroundColor: theme.roles.surface,
       height: bottomNavigationHeight(bottomInset), paddingBottom: navigationBottomPadding(bottomInset) }]}>
-    {tabs.map(tab => <NavTab key={tab.label} tab={tab} selected={tab.label === 'Inicio'} onPress={actions[tab.label]} />)}
+    {tabs.map(tab => <NavTab key={tab.label} tab={tab} selected={tab.label === selected} onPress={actions[tab.label]} />)}
   </Animated.View> : null;
 }
 function NavTab({ tab, onPress, selected }: { tab: typeof tabs[number]; onPress?: () => void; selected: boolean }) {

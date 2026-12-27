@@ -236,6 +236,7 @@ test('a new destination hides the previous route while pending; an absent route 
     await reachMatching(h, tree);
     await h.act(async () => press(tree, 'Cancelar')); await settle(h);
     await h.act(async () => press(tree, 'Volver')); await settle(h);
+    await h.act(async () => press(tree, 'Ver todos')); await settle(h);
     await h.act(async () => press(tree, `${fixturePlaces[2]!.name}, ${fixturePlaces[2]!.address}`)); await settle(h);
     assert.equal(nativeNode(tree, 'PassengerMapContent').props.quote, undefined);
     assert.ok(tree.root.findAllByProps({ accessibilityLabel: 'Calculando ruta y tarifa' }).length);
@@ -674,9 +675,9 @@ test('rendered passenger flow preserves the actual shell/map instance across mat
     assert.equal(lockup.length, 0);
     assert.ok(tree.root.findAllByType('Pressable' as never).some(node => node.props.accessibilityLabel === 'Cambiar a modo oscuro'));
     assert.ok(!text(tree).includes('Vima'));
-    assert.ok(text(tree).includes('Casa'));
-    assert.ok(text(tree).includes('Trabajo'));
-    assert.ok(text(tree).includes('Favoritos'));
+    for (const label of ['Casa', 'Trabajo', 'Favoritos']) {
+      assert.ok(tree.root.findAllByType('Pressable' as never).some(node => node.props.accessibilityLabel === label));
+    }
     assert.ok(!text(tree).includes('Datos de prueba'));
     await harness.act(async () => press(tree, `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`));
     await settle(harness);
@@ -1069,7 +1070,7 @@ test('bottom Inicio exists only in Home, and internal back returns there from se
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('Home previews two destinations and keeps full details, saved slots and direct selection', async () => {
+test('Home previews a destination and keeps full details, saved slots and direct selection', async () => {
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   let slots: { home: Place | null; work: Place | null } = { home: null, work: null };
   let searches = 0;

@@ -1,5 +1,10 @@
 # Estado real del proyecto
 
+## Inicio Passenger · tarjeta flotante
+
+- Inicio usa la búsqueda clara, tres accesos circulares y un destino reciente con acceso a la lista completa. La barra Inicio, Viajes, Pagos y Perfil se comparte en las secciones de cuenta e historial, con pestaña activa y retorno al mapa existente.
+- Se conserva el mapa vectorial sin capas decorativas añadidas durante el arranque. Pendiente comprobar geometría, acciones y modos claro/oscuro en Android físico.
+
 ## Inicio Passenger · Fondo suave
 
 - La OTA correctiva Android `01a2b4dd-d448-7c1c-ada0-59f06f0e70cc` (`f603909`, runtime `0.0.3`, canal `product-access-preview`) elimina las capas de ilustración que se montaban al cargar Inicio. Pasaron 485/485 pruebas, TypeScript, lint, worklets, splash y aislamiento. El SHA-256 del paquete servido coincide con el export verificado. Pendiente confirmar apertura en el teléfono.

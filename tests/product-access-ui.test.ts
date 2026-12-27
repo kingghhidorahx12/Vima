@@ -16,6 +16,7 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
   activityQueries?: { QueryClientProvider: React.ComponentType<React.PropsWithChildren<{ client: unknown }>>; client: unknown }) {
   const calls: unknown[][] = []; let back: (() => boolean) | undefined;
   const router = { replace: (route: unknown) => calls.push(['replace', route]), back: () => calls.push(['back']),
+    dismissTo: (route: unknown) => calls.push(['dismissTo', route]),
     canGoBack: () => true, dismissAll: () => calls.push(['dismiss']) };
   let theme!: unknown;
   const native = { ...Object.fromEntries(['View', 'Text', 'TextInput', 'Image', 'Pressable', 'ScrollView', 'KeyboardAvoidingView', 'ActivityIndicator', 'Modal'].map(n => [n, n])),
@@ -40,14 +41,17 @@ function harness(auth: Record<string, unknown>, dark = false, googleAccess = fal
     'expo-sqlite/kv-store': { getItem: async () => null },
     'expo-modules-core': { requireOptionalNativeModule: () => ({ manifest: '{"version":"2.3.4"}' }) },
     'expo-updates': { isEnabled: true, isEmbeddedLaunch: false, updateId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
-    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 28 }) },
     'expo-router': { useRouter: () => router, useLocalSearchParams: () => ({}),
       useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]) },
     '@tanstack/react-query': activityQueries ? require('@tanstack/react-query') : { useQueryClient: () => ({ clear: () => calls.push(['clear']) }) },
   } });
   theme = h.load(dark ? 'src/design/themes/dark.ts' : 'src/design/themes/light.ts')[dark ? 'darkTheme' : 'lightTheme'];
   return { ...h, calls, back: () => back?.(), renderAuth: () => h.render(React.createElement(h.load('src/features/auth/ProductAuthScreen.tsx').ProductAuthScreen)),
-    renderAccount: () => h.render(React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen)),
+    renderAccount: () => h.render(activityQueries
+      ? React.createElement(activityQueries.QueryClientProvider, { client: activityQueries.client },
+        React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen))
+      : React.createElement(h.load('src/features/auth/ProductAccountScreen.tsx').ProductAccountScreen)),
     renderPassenger: () => h.render(React.createElement(h.load('src/features/passenger/ProductPassengerScreen.tsx').default)),
     renderRestoration: (closing: boolean) => h.render(React.createElement(h.load('src/features/auth/AccessSurface.tsx').RestorationSurface, { closing })),
     renderActivity: (view: 'trips' | 'cash') => h.render(React.createElement(activityQueries!.QueryClientProvider, { client: activityQueries!.client },
@@ -256,7 +260,7 @@ test('account shows real name, theme setting and confirmed product logout; unsup
     const info = about.findAllByType('Text' as never).map(n => React.Children.toArray(n.props.children).join('')).join('\n');
     assert.match(info, /Acerca de Vima/); assert.match(info, /Versión del APK · 2\.3\.4/);
     assert.match(info, /Desarrollo/); assert.doesNotMatch(info, /última versión/i);
-    const labels = tree.root.findAllByType('Pressable' as never).map(n => n.props.accessibilityLabel);
+    const labels = tree.root.findByType('ScrollView' as never).findAllByType('Pressable' as never).map(n => n.props.accessibilityLabel);
     assert.equal(labels.some(label => /foto|editar|pago|soporte|conductor/i.test(label ?? '')), false);
     await h.act(async () => button(tree, 'Cambiar apariencia').props.onPress()); assert.ok(h.calls.some((c: unknown[]) => c[0] === 'theme'));
     await h.act(async () => button(tree, 'Cerrar sesión').props.onPress()); assert.equal(loggedOut, 0);
@@ -380,6 +384,45 @@ test('session restoration centers the title, copy and each step in both themes',
   }
 });
 
+function assertPassengerTabs(tree: ReactTestRenderer, selected: string) {
+  const tabs = tree.root.findAllByType('Pressable' as never).filter(node => node.props.accessibilityRole === 'tab');
+  assert.deepEqual(tabs.map(node => node.props.accessibilityLabel), ['Inicio', 'Viajes', 'Pagos', 'Perfil']);
+  assert.deepEqual(tabs.filter(node => node.props.accessibilityState.selected).map(node => node.props.accessibilityLabel), [selected]);
+  const frame = tree.root.findByType('SafeAreaView' as never);
+  assert.deepEqual(frame.props.edges, ['top', 'left', 'right']);
+  const bar = frame.findByProps({ testID: 'passenger-bottom-navigation' });
+  assert.equal(Object.assign({}, ...bar.props.style).paddingBottom, 28);
+  assert.equal(frame.findByType('ScrollView' as never).findAllByProps({ testID: 'passenger-bottom-navigation' }).length, 0);
+}
+
+test('Passenger tabs stay fixed on Trips, Payments and Profile and return to the existing map without stacking routes', async () => {
+  const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
+  for (const dark of [false, true]) {
+    const client = new QueryClient();
+    const session = { status: 'authenticated', generation: 4 };
+    const h = harness({ current: async () => account, getSnapshot: () => session, subscribe: () => () => {},
+      api: { request: async (request: ApiRequest<unknown>) => request.decode({ items: [], nextCursor: null }) },
+    }, dark, false, undefined, { QueryClientProvider, client });
+    const sections = { Viajes: '/trips', Pagos: '/payments', Perfil: '/account' } as const;
+    for (const current of Object.keys(sections)) {
+      const tree: ReactTestRenderer = current === 'Perfil' ? await h.renderAccount()
+        : await h.renderActivity(current === 'Viajes' ? 'trips' : 'cash');
+      try {
+        assertPassengerTabs(tree, current);
+        await h.act(async () => new Promise(resolve => setTimeout(resolve, 25)));
+        assertPassengerTabs(tree, current);
+        h.calls.length = 0;
+        for (const [label, route] of Object.entries(sections)) {
+          await h.act(async () => button(tree, label).props.onPress());
+          assert.deepEqual(h.calls.splice(0), label === current ? [] : [['replace', route]]);
+        }
+        await h.act(async () => button(tree, 'Inicio').props.onPress());
+        assert.deepEqual(h.calls.splice(0), [['dismissTo', '/passenger']]);
+      } finally { await h.act(async () => tree.unmount()); client.clear(); }
+    }
+  }
+});
+
 test('Passenger payments show real receipts, recover offline and clear details on expiration', async () => {
   const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
   const client = new QueryClient();
@@ -405,9 +448,11 @@ test('Passenger payments show real receipts, recover offline and clear details o
   }
   try {
     await waitFor(() => button(tree, 'Reintentar'));
+    assertPassengerTabs(tree, 'Pagos');
     offline = false;
     await h.act(async () => button(tree, 'Reintentar').props.onPress());
     await waitFor(() => textNode(tree, 'Destino registrado'));
+    assertPassengerTabs(tree, 'Pagos');
     assert.deepEqual(requests, ['/v1/passenger/history?view=cash', '/v1/passenger/history?view=cash']);
     const row = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel?.startsWith('Destino registrado'));
     assert.ok(row);

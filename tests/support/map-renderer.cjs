@@ -30,7 +30,10 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
     Pressable: 'Pressable', Text: 'Text', TextInput: 'TextInput', ActivityIndicator: 'ActivityIndicator',
     useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale }),
     StyleSheet: { create: s => s, absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } } };
+  const animation = () => ({ duration: animation, easing: animation, reduceMotion: animation,
+    withInitialValues: animation, withTargetValues: animation });
   const animated = {
+    FadeIn: animation(), FadeOut: animation(), FadeInDown: animation(), FadeOutDown: animation(),
     __esModule: true, default: { View: 'View', createAnimatedComponent: Component => function Animated(props) {
       return React.createElement(Component, { ...props, ...props.animatedProps });
     } },

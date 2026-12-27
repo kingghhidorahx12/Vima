@@ -1,6 +1,8 @@
 import type { PropsWithChildren } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, type Href } from 'expo-router';
+import { PassengerBottomNavigation } from '../passenger/PassengerBottomNavigation';
 import { VimaText } from '../../design/primitives';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaThemeToggle } from '../../design/components/VimaThemeToggle';
@@ -14,9 +16,9 @@ import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import Animated from 'react-native-reanimated';
 
-export function AccessFrame({ children, onBack, title }: PropsWithChildren<{ onBack?: () => void; title?: string }>) {
+export function AccessFrame({ children, onBack, title, passengerTab }: PropsWithChildren<{ onBack?: () => void; title?: string; passengerTab?: 'Viajes' | 'Pagos' | 'Perfil' }>) {
   const theme = useVimaTheme(); const press = usePressFeedback();
-  return <SafeAreaView testID="product-access-frame" style={[styles.fill, { backgroundColor: theme.roles.background }]}>
+  return <SafeAreaView testID="product-access-frame" edges={passengerTab ? ['top', 'left', 'right'] : undefined} style={[styles.fill, { backgroundColor: theme.roles.background }]}>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.scroll}>
@@ -32,7 +34,19 @@ export function AccessFrame({ children, onBack, title }: PropsWithChildren<{ onB
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
+    {passengerTab ? <AccountNavigation selected={passengerTab} /> : null}
   </SafeAreaView>;
+}
+
+function AccountNavigation({ selected }: { selected: 'Viajes' | 'Pagos' | 'Perfil' }) {
+  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const open = (label: typeof selected, route: Href) => { if (selected !== label) router.replace(route); };
+  return <PassengerBottomNavigation visible bottomInset={bottom} selected={selected}
+    onHome={() => router.dismissTo('/passenger' as Href)}
+    onTrips={() => open('Viajes', '/trips' as Href)}
+    onPayments={() => open('Pagos', '/payments' as Href)}
+    onProfile={() => open('Perfil', '/account' as Href)} />;
 }
 
 /** Local translucent wash only; no global Glass or native blur dependency. */
