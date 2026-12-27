@@ -4,7 +4,7 @@
 
 - Android `0.0.3` sobre `de83c4d`, OTA `01a2b411-0eb9-747b-b776-a106defd433c` en `product-access-preview`. El paquete de Expo coincidió por SHA-256 con el export Hermes de producción. Pasaron 485/485 pruebas, TypeScript, lint, worklets, splash y aislamiento. Se conservan el APK y el Gateway.
 - Se retiraron el logo y la campana inactiva del mapa de Inicio. El control de tema queda arriba a la derecha. La búsqueda es una sola acción y los tres accesos usan el mismo fondo suave. Favoritos reúne también la edición de Casa y Trabajo.
-- [Diseño y cartografía](design/DESIGN_SYSTEM_V2.md). Validación en teléfono pendiente en ambos temas, con texto ampliado, gestos, cambio de tema y vuelta de búsqueda. Las ilustraciones dependen de los datos y del espacio disponible en cada tesela.
+- [Diseño y cartografía](design/DESIGN_SYSTEM_V2.md). Tras el cierre de Android mostrado en `SVID_20261226_151129_1.mp4`, se retiraron los símbolos dinámicos de Inicio y se conservó la paleta. La prueba automatizada verifica que al cargar el mapa no se agregan las capas ni las imágenes decorativas. La excepción nativa y la apertura en el teléfono quedan por confirmar.
 
 ## Primera prueba Android en dos teléfonos
 

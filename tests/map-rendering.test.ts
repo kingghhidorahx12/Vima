@@ -10,40 +10,24 @@ const require = createRequire(import.meta.url);
 const { createMapHarness } = require('./support/map-renderer.cjs');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-test('Home landmarks use named vector POIs, respect collisions and leave the map mounted', async () => {
-  const { validateStyleMin, featureFilter } = require('@maplibre/maplibre-gl-style-spec');
+test('the native map can finish loading without inserting additional images or layers', async () => {
   const h = createMapHarness({ reduced: true });
   const { VimaMap } = h.load('src/map/VimaMap.tsx');
-  const scene = (homeLandmarks: boolean) => React.createElement(VimaMap, { homeLandmarks });
-  const tree: ReactTestRenderer = await h.render(scene(true));
+  function StartupMap() {
+    const [ready, setReady] = React.useState(false);
+    return React.createElement(VimaMap, {
+      onDidFinishLoadingMap: () => setReady(true),
+      homeLandmarks: ready, // Exercise the previous startup prop to guard the removed native injection.
+    });
+  }
+  const tree: ReactTestRenderer = await h.render(React.createElement(StartupMap));
   try {
     const map = tree.root.findByType('MapLibreMap' as never);
-    const base = map.props.mapStyle;
-    const icons = tree.root.findByType('MapLibreImages' as never).props.images;
-    const layers = tree.root.findAllByType('MapLibreLayer' as never).map(({ props }) => {
-      const { id, type, source, filter, layout, minzoom, beforeId } = props;
-      assert.equal(source, 'openmaptiles');
-      assert.equal(props['source-layer'], 'poi');
-      assert.equal(layout['icon-allow-overlap'], false);
-      assert.ok(icons[layout['icon-image']]);
-      assert.ok(base.layers.some((layer: { id: string }) => layer.id === beforeId));
-      return { id, type, source, filter, layout, minzoom, 'source-layer': props['source-layer'] };
-    });
-    assert.deepEqual(layers.map(layer => layer.id), ['vima-home-parks', 'vima-home-temples']);
-    assert.deepEqual(validateStyleMin({ ...base, layers: [...base.layers, ...layers] }), []);
-    const matches = (index: number, properties: Record<string, string>, type = 1) =>
-      featureFilter(layers[index]!.filter, 'layers[' + index + '].filter').filter({ zoom: 15 }, { type, properties });
-    const park = { class: 'park', name: 'Alameda 2000' };
-    const parish = { class: 'place_of_worship', subclass: 'christian', name: 'Parroquia De Santa María Guadalupe' };
-    assert.ok(matches(0, park));
-    assert.ok(!matches(0, park, 3));
-    assert.ok(!matches(0, { class: 'park' }));
-    assert.ok(matches(1, parish));
-    assert.ok(!matches(1, { ...parish, class: 'shop' }));
-    assert.ok(!matches(1, { ...parish, name: 'Capilla' }));
-    await h.act(async () => tree.update(scene(false)));
+    const nativeMap = map.instance;
+    await h.act(async () => map.props.onDidFinishLoadingMap());
+    assert.equal(tree.root.findByType('MapLibreMap' as never).instance, nativeMap);
+    assert.equal(tree.root.findAllByType('MapLibreImages' as never).length, 0);
     assert.equal(tree.root.findAllByType('MapLibreLayer' as never).length, 0);
-    assert.equal(tree.root.findByType('MapLibreMap' as never).instance, map.instance);
   } finally {
     await h.act(async () => tree.unmount());
   }

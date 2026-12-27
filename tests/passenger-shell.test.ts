@@ -1107,10 +1107,7 @@ test('bottom nav exists only in normal Home and returns after internal back with
   } });
   try {
     await settle(); assert.equal(hasNav(tree), true);
-    await act(async () => host(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
-    assert.equal(host(tree, 'NativeMapBoundary').props.homeLandmarks, true);
     await press(tree, '¿A dónde vamos?'); assert.equal(hasNav(tree), false);
-    assert.equal(host(tree, 'NativeMapBoundary').props.homeLandmarks, false);
     await press(tree, `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`);
     assert.equal(hasNav(tree), false); // Selection/reviewing has no nav.
     const destination = host(tree, 'PassengerMapContent').props.destination;
