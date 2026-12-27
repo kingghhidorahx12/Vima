@@ -2,6 +2,8 @@
 
 ## Silueta de la tarjeta de Inicio Passenger
 
+- Después de revisar `89653.jpg`, el respaldo vuelve a menta claro, baja 6 dp y pierde la línea de realce del borde. Casa, Trabajo, Favoritos y los controles del mapa comparten una sombra más visible hacia abajo. La estrella mide 26 dp. La forma aprobada del panel blanco y los botones de 44 dp se conservan.
+
 - La comparación de `89652.jpg` con `89528.png` mostró pendientes superiores casi rectas y hombros demasiado cortos. La máscara superior usa la curva medida en la referencia y baja 50 dp hasta quedar vertical en los costados, con una unión solapada de 8 dp. El respaldo vuelve al verde oscuro con la transparencia del PNG y mantiene un margen de 12 dp dentro de la tarjeta. El destino reciente conserva su separador e icono suave.
 - Búsqueda, confirmación y viaje comparten el color de panel de Inicio y los controles cuadrados redondeados. Viajes, Pagos, Perfil y el detalle usan un encabezado fijo con Sol/Luna y superficies del mismo sistema. Los registros de actividad se agrupan en filas con separadores. Conservan los contratos y navegación existentes.
 

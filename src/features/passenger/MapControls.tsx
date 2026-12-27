@@ -8,7 +8,7 @@ import { motionDistances, motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { elevationStyle } from '../../design/themes/light';
-import { passengerSurfaces as surfaces, usePassengerPresentation } from '../../design/presentation';
+import { passengerControlShadow, passengerSurfaces as surfaces, usePassengerPresentation } from '../../design/presentation';
 import { useVimaTheme } from '../../design/themes';
 import { VimaGlyph, type VimaGlyphName } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   button: { width: mapControlSize, height: mapControlSize, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level2', t.colors.carbon) },
-  roundedSquare: surfaces.control,
+  roundedSquare: { ...surfaces.control, ...passengerControlShadow },
   toast: { position: 'absolute', right: mapControlSize + mapControlGap, top: 4, minWidth: 170, paddingHorizontal: t.spacing.scalePx[2], paddingVertical: t.spacing.scalePx[1],
     borderRadius: t.radii.pillPx, borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level1', t.colors.carbon), flexDirection: 'row', gap: t.spacing.scalePx[1], alignItems: 'center' },

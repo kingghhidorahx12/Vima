@@ -42,8 +42,8 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
     const backing = id(tree, 'passenger-panel-backing');
     assert.ok(style(backing).left > card.left);
     assert.equal(style(backing).right, style(backing).left);
-    assert.ok(style(backing).top < crownStyle.top);
-    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#247F69' : '#18694F');
+    assert.equal(style(backing).top, 6);
+    assert.equal(style(backing.findByType('Image' as never)).tintColor, card.backgroundColor === '#F7FBFB' ? '#60BAA8' : '#4EA58F');
     assert.ok(host(tree, 'NativeMapBoundary').props.compactCredits);
     assert.equal(style(viewport).paddingBottom, card.bottom);
     assert.equal(style(viewport).marginBottom, undefined);
@@ -983,8 +983,9 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(restingStyle(themeButton).width, 78); assert.equal(restingStyle(themeButton).height, 44);
       const themeTrack = style(id(tree, 'vima-theme-track'));
       const themeIndicator = style(id(tree, 'vima-theme-indicator'));
+      const shortcutShadow = restingStyle(savedButtons.findAllByType('Pressable' as never)[0]!).boxShadow;
       assert.equal(themeTrack.height, 34); assert.equal(themeTrack.borderRadius, 17);
-      assert.ok(themeTrack.boxShadow.length > 0);
+      assert.deepEqual(themeTrack.boxShadow, shortcutShadow);
       assert.equal(themeIndicator.height, 28); assert.equal(themeIndicator.backgroundColor, '#00826F');
       await act(async () => host(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
       const compass = id(tree, 'passenger-compass');
@@ -998,7 +999,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
         const surface = label === 'Orientar mapa al norte' ? style(button.find(n => String(n.type) === 'View' && style(n).borderRadius === 12))
           : restingStyle(button);
         assert.equal(surface.borderRadius, 12);
-        assert.ok(surface.boxShadow.length > 0);
+        assert.deepEqual(surface.boxShadow, shortcutShadow);
       }
       assert.equal(controls.findAll(n => n.props.testID === 'passenger-theme-control').length, 0);
       assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === 'Cambiar a modo oscuro').length, 1);
@@ -1480,10 +1481,11 @@ test('Home saved places have separate clipped surfaces and the same compact flex
         const surface = restingStyle(button); fills.add(surface.backgroundColor);
         assert.equal(surface.height, 44); assert.equal(surface.width, 44);
         assert.equal(surface.borderRadius, 22);
+        assert.deepEqual(surface.boxShadow.map(({ offsetY }: { offsetY: number }) => offsetY), [6, 2]);
         assert.equal(style(button.parent!).boxShadow, undefined);
         const glyph = button.findAll(n => typeof n.type === 'function' && n.type.name === 'VimaGlyph')[0]!;
         assert.equal(glyph.props.name, ['home', 'work', 'star'][buttons.indexOf(button)]);
-        assert.equal(glyph.props.size, 22);
+        assert.equal(glyph.props.size, button.props.accessibilityLabel === 'Favoritos' ? 26 : 22);
         assert.equal(glyph.props.color, themeName === 'light' ? '#00826F' : '#00D68F');
       }
       assert.deepEqual([...fills], [themeName === 'light' ? '#FFFFFF' : '#18201D']);

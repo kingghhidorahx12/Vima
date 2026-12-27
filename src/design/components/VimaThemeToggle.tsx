@@ -4,6 +4,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'rea
 import { useVimaTheme, useVimaThemeControl } from '../themes';
 import { elevationStyle } from '../themes/light';
 import { visualTokens as t } from '../tokens';
+import { passengerControlShadow } from '../presentation';
 import { VimaGlyph } from './VimaGlyph';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
@@ -39,7 +40,7 @@ export function VimaThemeToggle({ touchSize = 40, segmented = false, roundedSqua
     hitSlop={2}
     accessibilityLabel={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     onPress={control.toggleTheme} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
-    style={({ pressed }) => [touchSize === 44 ? styles.touchTarget : styles.button, roundedSquare && styles.roundedSquare,
+    style={({ pressed }) => [touchSize === 44 ? styles.touchTarget : styles.button, touchSize !== 44 && roundedSquare && styles.roundedSquare,
       { backgroundColor: touchSize === 44 ? 'transparent' : pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
     {touchSize === 44 ? <View pointerEvents="none" style={[styles.button, styles.surface, roundedSquare && styles.roundedSquare,
       { backgroundColor: theme.roles.elevatedSurface }]} /> : null}
@@ -52,11 +53,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, justifyContent: 'space-between' },
   segmentedPressed: { opacity: 0.9 },
   track: { position: 'absolute', top: 5, left: 0, right: 0, height: 34, borderRadius: 17,
-    ...elevationStyle('level2', t.colors.carbon) },
+    ...passengerControlShadow },
   selection: { position: 'absolute', left: 3, top: 8, width: segmentedStep, height: 28, borderRadius: 14 },
   touchTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   surface: { position: 'absolute' },
-  roundedSquare: { borderRadius: t.radii.fieldPx },
+  roundedSquare: { borderRadius: t.radii.fieldPx, ...passengerControlShadow },
   button: { width: 40, height: 40, borderRadius: t.radii.pillPx, alignItems: 'center', justifyContent: 'center', ...elevationStyle('level2', t.colors.carbon) },
   icon: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });

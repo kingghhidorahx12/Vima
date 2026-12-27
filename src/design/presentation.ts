@@ -2,6 +2,13 @@ import { visualTokens as t } from './tokens/index.ts';
 import { elevationStyle } from './themes/light.ts';
 import { useVimaTheme } from './themes/index.tsx';
 
+export const passengerControlShadow = {
+  boxShadow: [
+    { offsetX: 0, offsetY: 6, blurRadius: 12, color: 'rgba(13, 54, 49, 0.25)' },
+    { offsetX: 0, offsetY: 2, blurRadius: 4, color: 'rgba(11, 15, 14, 0.12)' },
+  ],
+};
+
 /** Geometry is shared. Presentation colors always come from the active global theme. */
 export const passengerSurfaces = {
   card: { borderRadius: t.radii.cardPx, borderWidth: t.borders.standardWidthPx },

@@ -23,7 +23,7 @@ export const lightThemeRoles: VimaThemeRoles = {
   positive: visualTokens.colors.green,
   positiveStrong: visualTokens.colors.greenDark,
   positiveWash: wash(visualTokens.colors.greenDark, 0.06),
-  homeCardBacking: '#247F69',
+  homeCardBacking: '#60BAA8',
   passengerCanvas: '#EAF2F4',
   passengerPanel: '#F7FBFB',
   searchSurface: '#003D2A',

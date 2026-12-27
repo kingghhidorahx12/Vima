@@ -13,7 +13,7 @@ import { rideSheetGeometry, type SheetSnap } from '../../design/components/rideS
 import { VimaText } from '../../design/primitives';
 import { textStyle, interFamilies } from '../../design/typography';
 import { visualTokens as t } from '../../design/tokens';
-import { passengerSurfaces as surfaces, usePassengerPresentation } from '../../design/presentation';
+import { passengerControlShadow, passengerSurfaces as surfaces, usePassengerPresentation } from '../../design/presentation';
 import { useVimaTheme } from '../../design/themes';
 import { elevationStyle } from '../../design/themes/light';
 import { semanticHaptics } from '../../motion/haptics';
@@ -913,7 +913,7 @@ function QuickPlace({ label, icon, onPress, raised = false }: {
     accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.quickPlace, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
-    <VimaGlyph name={icon} color={theme.roles.positiveStrong} size={22} />
+    <VimaGlyph name={icon} color={theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
   </Pressable></Animated.View></ElementEntrance>;
 }
 function Metric({ icon, value, label, emphasis = false }: { icon: VimaGlyphName; value: string; label: string; emphasis?: boolean }) {
@@ -962,7 +962,7 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homeBacking: { position: 'absolute', top: 0, left: homeBackingInset, right: homeBackingInset },
+  homeBacking: { position: 'absolute', top: 6, left: homeBackingInset, right: homeBackingInset },
   homeBackingImage: { width: '100%', height: 84 },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
@@ -1000,7 +1000,7 @@ const styles = StyleSheet.create({
   raisedQuickItem: { top: -3 },
   quickPlace: { width: homeShortcutSize, height: homeShortcutSize, borderRadius: homeShortcutSize / 2,
     alignItems: 'center', justifyContent: 'center',
-    ...elevationStyle('level2', t.colors.carbon) },
+    ...passengerControlShadow },
   homeRecentHeader: { minHeight: 44, marginTop: 0 },
   homeRecentTitle: { flex: 1, fontFamily: interFamilies[700] },
   recentShortcut: { minHeight: 48, paddingVertical: 2, paddingHorizontal: 0, borderRadius: 0,
