@@ -2,6 +2,7 @@
 
 ## Inicio Passenger · tarjeta flotante
 
+- Publicado para Android en `product-access-preview`, runtime `0.0.3`, OTA `01a2b54b-f402-75c3-b9e3-2b8fd1421119`, código `a1e828e`. El paquete servido coincide con el export. Pasaron TypeScript, lint, worklets, splash e aislamiento. La suite reportó 484/486 y las dos pruebas adaptadas al acceso de recientes pasaron después de forma focal.
 - Inicio usa la búsqueda clara, tres accesos circulares y un destino reciente con acceso a la lista completa. La barra Inicio, Viajes, Pagos y Perfil se comparte en las secciones de cuenta e historial, con pestaña activa y retorno al mapa existente.
 - Se conserva el mapa vectorial sin capas decorativas añadidas durante el arranque. Pendiente comprobar geometría, acciones y modos claro/oscuro en Android físico.
 
