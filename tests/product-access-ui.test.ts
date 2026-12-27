@@ -398,7 +398,7 @@ function assertPassengerTabs(tree: ReactTestRenderer, selected: string) {
   assert.equal(frame.findByType('ScrollView' as never).findAllByProps({ testID: 'passenger-bottom-navigation' }).length, 0);
 }
 
-test('Passenger tabs stay fixed on Trips, Payments and Profile and return to the existing map without stacking routes', async () => {
+test('Passenger tabs use bottom navigation without a back arrow or stacked routes', async () => {
   const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
   for (const dark of [false, true]) {
     const client = new QueryClient();
@@ -412,9 +412,12 @@ test('Passenger tabs stay fixed on Trips, Payments and Profile and return to the
         : await h.renderActivity(current === 'Viajes' ? 'trips' : 'cash');
       try {
         assertPassengerTabs(tree, current);
+        assert.equal(tree.root.findByProps({ testID: 'passenger-section-header' })
+          .findAllByProps({ accessibilityLabel: 'Volver' }).length, 0);
         await h.act(async () => new Promise(resolve => setTimeout(resolve, 25)));
         assertPassengerTabs(tree, current);
         const header = tree.root.findByProps({ testID: 'passenger-section-header' });
+        assert.equal(header.findAllByProps({ accessibilityLabel: 'Volver' }).length, 0);
         assert.equal(header.findAllByProps({ testID: 'vima-theme-track' }).length, 1);
         assert.equal(header.findAllByProps({ accessibilityRole: 'header' }).filter(node => String(node.type) === 'Text').length, 1);
         assert.equal(tree.root.findByType('ScrollView' as never).findAllByProps({ testID: 'passenger-section-header' }).length, 0);
@@ -464,7 +467,9 @@ test('Passenger payments show real receipts, recover offline and clear details o
     const row = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel?.startsWith('Destino registrado'));
     assert.ok(row);
     await h.act(async () => row.props.onPress());
-    assert.equal(tree.root.findByType('Modal' as never).props.animationType, 'none');
+    const detail = tree.root.findByType('Modal' as never);
+    assert.equal(detail.props.animationType, 'none');
+    assert.equal(detail.findAllByType('Pressable' as never).filter(node => node.props.accessibilityLabel === 'Volver').length, 1);
     assert.ok(textNode(tree, 'Recogida registrada'));
     assert.ok(textNode(tree, '$68.50 MXN'));
     await h.act(async () => {

@@ -34,7 +34,7 @@ export function PassengerActivityScreen({ view }: { view: TripHistoryView }) {
     if (router.canGoBack()) router.back();
     else router.replace('/passenger' as Href);
   };
-  if (!setup.auth) return <AccessFrame title={titles[view]} onBack={goBack} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
+  if (!setup.auth) return <AccessFrame title={titles[view]} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
     <AccessNotice>{accessErrorMessage(setup.error)}</AccessNotice>
   </AccessFrame>;
   return <ActivitySession auth={setup.auth} view={view} onBack={goBack} />;
@@ -68,7 +68,7 @@ function ActivitySession({ auth, view, onBack }: { auth: Auth; view: TripHistory
   const account = session.status === 'authenticated' && !redirect ? identity.data?.account : undefined;
   if (account) return <ActivityContent key={`${account.accountId}:${session.generation}:${view}`}
     auth={auth} accountId={account.accountId} generation={session.generation} view={view} onBack={onBack} />;
-  return <AccessFrame title={titles[view]} onBack={onBack} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
+  return <AccessFrame title={titles[view]} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
     {session.status === 'storage-blocked' ? <>
       <AccessNotice>No pudimos abrir tu sesión en este dispositivo.</AccessNotice>
       <VimaButton secondary label="Volver al acceso" onPress={() => router.replace('/auth?notice=session_storage' as Href)} />
@@ -115,7 +115,7 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
   });
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   const detail = items.find(item => item.id === detailId);
-  return <AccessFrame title={titles[view]} onBack={onBack} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
+  return <AccessFrame title={titles[view]} passengerTab={view === 'trips' ? 'Viajes' : 'Pagos'}>
     {view === 'cash' ? <>
       <AccessCard>
         <View style={styles.row}>

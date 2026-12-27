@@ -31,7 +31,6 @@ export function ProductAccountScreen() {
     }).catch(reason => { if (active) setError(accessErrorMessage(reason)); });
     return () => { active = false; controller.abort(); };
   }, [router, attempt]);
-  const back = () => { if (router.canGoBack()) router.back(); else router.replace('/passenger' as Href); };
   const logout = async () => {
     if (lock.current) return;
     lock.current = true; setBusy(true);
@@ -47,7 +46,7 @@ export function ProductAccountScreen() {
     client.clear(); router.dismissAll();
     router.replace(unconfirmed ? '/auth?notice=local_logout' as Href : '/auth' as Href);
   };
-  if (!account) return <AccessFrame title="Mi perfil" onBack={back} passengerTab="Perfil">
+  if (!account) return <AccessFrame title="Mi perfil" passengerTab="Perfil">
     {error ? <><AccessNotice>{error}</AccessNotice><VimaButton label="Reintentar" onPress={() => {
       setError(''); setAttempt(value => value + 1);
     }} /></> : <AccessCard><View style={styles.identity} accessibilityState={{ busy: true }}>
@@ -58,7 +57,7 @@ export function ProductAccountScreen() {
   </AccessFrame>;
   const initials = account.displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   const canDrive = account.capabilities.includes('driver');
-  return <AccessFrame title="Mi perfil" onBack={busy ? undefined : back} passengerTab="Perfil">
+  return <AccessFrame title="Mi perfil" passengerTab="Perfil">
     <AccessCard>
       <View style={styles.identity}>
         <View accessibilityLabel="Avatar con tus iniciales" style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>

@@ -6,6 +6,7 @@
 - El catálogo incorpora el Santuario del Señor del Huerto del centro de Atlacomulco con el alias del video. Se contrastó el detalle TomTom con la referencia cartográfica y se vincula solo esa identidad para evitar un duplicado. Los templos homónimos conservan sus identidades. [Plan municipal](https://sedui.edomex.gob.mx/sites/sedui.edomex.gob.mx/files/files/planes_municipales/edomex/P.M.D.UA_.pdf#page=121) · [Nodo del santuario](https://www.openstreetmap.org/node/11203649915).
 - La búsqueda pierde el borde brillante. Los paneles usan la paleta de Inicio, Sol/Luna permanece arriba a la derecha y el mensaje al confirmar ubicaciones queda centrado. Las tarjetas de tarifas permanecen en la fila superior, ordenadas por el lado de su trazo y con las etiquetas «Recomendada» y «Alternativa». La cámara reserva el alto medido de la fila.
 - Pendiente comprobar en Android físico la búsqueda sin escribir el municipio, el teclado, los paneles en ambos temas y la comparación de tres rutas.
+- Viajes, Pagos y Mi perfil se recorren con la barra inferior y dejan libre de flechas la cabecera. Los detalles conservan su acción Volver.
 
 ## Silueta de la tarjeta de Inicio Passenger
 
