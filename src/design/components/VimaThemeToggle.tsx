@@ -10,6 +10,8 @@ import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { fadeTo } from '../../motion/helpers';
 import { motionTimings } from '../../motion/timing';
 
+const segmentedStep = 36;
+
 export function VimaThemeToggle({ touchSize = 40, segmented = false }: { touchSize?: 40 | 44; segmented?: boolean }) {
   const theme = useVimaTheme(); const control = useVimaThemeControl(); const feedback = usePressFeedback();
   const { reducedMotion } = useMotionPolicy(); const dark = control.name === 'dark';
@@ -17,14 +19,18 @@ export function VimaThemeToggle({ touchSize = 40, segmented = false }: { touchSi
   useEffect(() => { progress.set(fadeTo(Number(dark), motionTimings.focus)); return () => cancelAnimation(progress); }, [dark, progress]);
   const sun = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ rotate: `${reducedMotion ? 0 : (1 - progress.get()) * -12}deg` }] }));
   const moon = useAnimatedStyle(() => ({ opacity: 1 - progress.get(), transform: [{ rotate: `${reducedMotion ? 0 : progress.get() * 12}deg` }] }));
-  const selector = useAnimatedStyle(() => ({ transform: [{ translateX: reducedMotion ? (dark ? 0 : 40) : (1 - progress.get()) * 40 }] }));
+  const selector = useAnimatedStyle(() => ({ transform: [{ translateX: (reducedMotion
+    ? Number(!dark) : 1 - progress.get()) * segmentedStep }] }));
   if (segmented) return <Animated.View style={feedback.style}>
     <Pressable accessibilityRole="button" accessibilityLabel={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       onPress={control.toggleTheme} onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
-      style={({ pressed }) => [styles.segmented, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
-      <Animated.View pointerEvents="none" style={[styles.selection, { backgroundColor: theme.roles.searchSurface }, selector]} />
-      <VimaGlyph name="moon" size={20} color={dark ? theme.roles.searchInk : theme.roles.control} />
-      <VimaGlyph name="sun" size={20} color={dark ? theme.roles.control : theme.roles.searchInk} />
+      style={({ pressed }) => [styles.segmented, pressed && styles.segmentedPressed]}>
+      <View testID="vima-theme-track" pointerEvents="none"
+        style={[styles.track, { backgroundColor: theme.roles.elevatedSurface }]} />
+      <Animated.View testID="vima-theme-indicator" pointerEvents="none"
+        style={[styles.selection, { backgroundColor: theme.roles.homeCardBacking }, selector]} />
+      <VimaGlyph name="moon" size={18} color={dark ? theme.roles.onAction : theme.roles.control} />
+      <VimaGlyph name="sun" size={18} color={dark ? theme.roles.control : theme.roles.onAction} />
     </Pressable>
   </Animated.View>;
   return <Animated.View style={feedback.style}><Pressable accessibilityRole="button"
@@ -39,9 +45,12 @@ export function VimaThemeToggle({ touchSize = 40, segmented = false }: { touchSi
   </Pressable></Animated.View>;
 }
 const styles = StyleSheet.create({
-  segmented: { width: 88, height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14,
-    justifyContent: 'space-between', borderRadius: 22, ...elevationStyle('level1', t.colors.carbon) },
-  selection: { position: 'absolute', left: 4, top: 4, width: 40, height: 36, borderRadius: 18 },
+  segmented: { width: 78, height: 44, flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 12, justifyContent: 'space-between' },
+  segmentedPressed: { opacity: 0.9 },
+  track: { position: 'absolute', top: 5, left: 0, right: 0, height: 34, borderRadius: 17,
+    ...elevationStyle('level2', t.colors.carbon) },
+  selection: { position: 'absolute', left: 3, top: 8, width: segmentedStep, height: 28, borderRadius: 14 },
   touchTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   surface: { position: 'absolute' },
   button: { width: 40, height: 40, borderRadius: t.radii.pillPx, alignItems: 'center', justifyContent: 'center', ...elevationStyle('level2', t.colors.carbon) },

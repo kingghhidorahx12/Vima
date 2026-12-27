@@ -28,7 +28,7 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
   if (header.findAll(n => n.props.testID === 'passenger-home-search').length) {
     assert.equal(background.props.pointerEvents, 'none');
     const card = style(background);
-    assert.deepEqual([card.top, card.left, card.right, card.bottom], [80, 10, 10, 20]);
+    assert.deepEqual([card.top, card.left, card.right, card.bottom], [76, 10, 10, 20]);
     assert.deepEqual([card.borderBottomLeftRadius, card.borderBottomRightRadius], [24, 24]);
     assert.equal(card.boxShadow.length, 2);
     const crown = id(tree, 'passenger-panel-crown');
@@ -38,7 +38,11 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
     assert.equal(crownStyle.right, card.right);
     assert.ok(crownStyle.top < card.top && crownStyle.top + style(crownImage).height > card.top);
     assert.equal(style(crownImage).tintColor, card.backgroundColor);
-    assert.equal(host(tree, 'NativeMapBoundary').props.compactCredits, true);
+    const backing = id(tree, 'passenger-panel-backing');
+    assert.equal(style(backing).width, '100%');
+    assert.ok(style(backing).top < crownStyle.top);
+    assert.equal(style(backing).tintColor, card.backgroundColor === '#FFFFFF' ? '#247F69' : '#18694F');
+    assert.ok(host(tree, 'NativeMapBoundary').props.compactCredits);
     assert.equal(style(viewport).paddingBottom, card.bottom);
     assert.equal(style(viewport).marginBottom, undefined);
     assert.equal(style(viewport).marginHorizontal, card.left);
@@ -177,7 +181,7 @@ test('compact Home gives its bounded native scroll the touch surface, keeping ma
       });
       const sheet = tree.root.findByType(h.load('src/design/components/VimaRideSheet.tsx').VimaRideSheet);
       const { height, targetOffset } = sheet.props.interaction;
-      assert.equal(height - targetOffset, 222);
+      assert.equal(height - targetOffset, 204);
       const scroll = host(tree, 'ScrollView');
       assert.equal(scroll.props.pointerEvents, undefined);
       assert.equal(style(scroll).flex, 1); assert.equal(scroll.props.nestedScrollEnabled, true);
@@ -320,11 +324,11 @@ test('Home shows compact pin rows and a single search target while search result
     const pill = id(tree, 'passenger-home-search');
     const glow = id(tree, 'passenger-home-search-glow');
     assert.equal(style(frame).position, 'relative');
-    assert.equal(style(frame).height, 58);
+    assert.equal(style(frame).height, 44);
     assert.equal(style(frame).marginHorizontal, undefined);
     assert.equal(style(frame).alignSelf, 'stretch');
     assert.equal(style(frame).width, undefined);
-    assert.equal(restingStyle(pill).height, 58);
+    assert.equal(restingStyle(pill).height, 44);
     assert.equal(restingStyle(pill).width, '100%');
     assert.equal(restingStyle(pill).paddingHorizontal, 12);
     assert.equal(restingStyle(pill).marginHorizontal, undefined);
@@ -940,18 +944,18 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(style(chrome).justifyContent, 'flex-end');
       assert.equal(chrome.props.pointerEvents, 'box-none');
       const savedButtons = id(tree, 'passenger-saved-place-buttons');
-      assert.equal(style(savedButtons).gap, 24);
+      assert.equal(style(savedButtons).gap, 20);
       assert.equal(style(savedButtons).boxShadow, undefined);
       for (const label of ['Casa', 'Trabajo', 'Favoritos']) {
         const button = savedButtons.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === label)!;
-        assert.equal(restingStyle(button).borderRadius, 24);
-        assert.equal(restingStyle(button).height, 48);
+        assert.equal(restingStyle(button).borderRadius, 22);
+        assert.equal(restingStyle(button).height, 44);
         assert.ok(restingStyle(button).boxShadow.length > 0);
         assert.equal(style(button.parent!).boxShadow, undefined);
       }
       const search = id(tree, 'passenger-home-search');
       const searchStyle = Object.assign({}, ...search.props.style({ pressed: false }).filter(Boolean));
-      assert.equal(searchStyle.height, 58); assert.equal(searchStyle.borderRadius, 24);
+      assert.equal(searchStyle.height, 44); assert.equal(searchStyle.borderRadius, 24);
       assert.ok(searchStyle.boxShadow.length > 0);
       assert.equal(searchStyle.marginHorizontal, undefined);
       assert.equal(style(id(tree, 'passenger-home-search-frame')).alignSelf, 'stretch');
@@ -971,7 +975,12 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(style(host(tree, 'SheetBoundary')).backgroundColor, 'transparent');
       const themeButton = chrome.findByType('Pressable' as never);
       assert.equal(themeButton.props.accessibilityLabel, 'Cambiar a modo oscuro');
-      assert.equal(restingStyle(themeButton).width, 88); assert.equal(restingStyle(themeButton).height, 44);
+      assert.equal(restingStyle(themeButton).width, 78); assert.equal(restingStyle(themeButton).height, 44);
+      const themeTrack = style(id(tree, 'vima-theme-track'));
+      const themeIndicator = style(id(tree, 'vima-theme-indicator'));
+      assert.equal(themeTrack.height, 34); assert.equal(themeTrack.borderRadius, 17);
+      assert.ok(themeTrack.boxShadow.length > 0);
+      assert.equal(themeIndicator.height, 28); assert.equal(themeIndicator.backgroundColor, '#247F69');
       await act(async () => host(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
       const compass = id(tree, 'passenger-compass');
       assert.equal(chrome.findAll(n => n.props.testID === 'passenger-compass').length, 0);
@@ -979,6 +988,13 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.testID === 'map-recenter-slot' || n.props.accessibilityLabel === 'Capas del mapa')
         .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'map-recenter-slot', 'Capas del mapa']);
       assert.equal(style(compass).width, 44); assert.equal(style(compass).height, 0);
+      for (const label of ['Tu ubicación', 'Orientar mapa al norte', 'Capas del mapa']) {
+        const button = controls.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === label)!;
+        const surface = label === 'Orientar mapa al norte' ? style(button.find(n => String(n.type) === 'View' && style(n).borderRadius === 12))
+          : restingStyle(button);
+        assert.equal(surface.borderRadius, 12);
+        assert.ok(surface.boxShadow.length > 0);
+      }
       assert.equal(controls.findAll(n => n.props.testID === 'passenger-theme-control').length, 0);
       assert.equal(tree.root.findAllByType('Pressable' as never).filter(n => n.props.accessibilityLabel === 'Cambiar a modo oscuro').length, 1);
       assert.equal(style(compass).position, undefined);
@@ -1199,7 +1215,7 @@ test('only normal Home caps the sheet to leave map space and keeps the persisten
   try {
     await settle(); await mapLayout(tree);
     const homeHeight = await measure(tree, 250, 96);
-    assert.equal(homeHeight, 222);
+    assert.equal(homeHeight, 204);
     assert.equal(host(tree, 'SheetBoundary').props.interaction.height, 700);
     assert.equal(host(tree, 'PassengerMapContent').props.homeBottomOcclusion, homeHeight);
     assert.equal(id(tree, 'passenger-home-search').props.accessibilityLabel, '¿A dónde vamos?');
@@ -1235,9 +1251,9 @@ test('Home map controls and recenter share the measured search boundary after a 
     const map = () => host(tree, 'PassengerMapContent').props;
     const controls = id(tree, 'passenger-map-controls');
     const controlBottom = style(controls).bottom;
-    assert.equal(visibleHeight, 222);
+    assert.equal(visibleHeight, 204);
     assert.equal(map().homeBottomOcclusion, visibleHeight);
-    assert.equal(controlBottom, visibleHeight + 8);
+    assert.equal(controlBottom, visibleHeight + 16);
     assert.ok(728 - controlBottom - (44 * 2 + 8) >= map().topOcclusion);
     const recenter = id(tree, 'map-recenter-slot');
     assert.equal(style(controls).right, 20);
@@ -1448,17 +1464,20 @@ test('Home saved places have separate clipped surfaces and the same compact flex
     try {
       await settle();
       const group = id(tree, 'passenger-saved-place-buttons');
-      assert.equal(style(group).gap, 24); assert.equal(style(group).justifyContent, 'center');
+      assert.equal(style(group).gap, 20); assert.equal(style(group).justifyContent, 'center');
       assert.equal(style(group).backgroundColor, undefined); assert.equal(style(group).boxShadow, undefined);
       const buttons = group.findAllByType('Pressable' as never);
       assert.deepEqual(buttons.map(n => n.props.accessibilityLabel), ['Casa', 'Trabajo', 'Favoritos']);
+      const raisedShortcut = group.find(n => typeof n.type === 'string' && style(n).top === -3);
+      assert.equal(raisedShortcut.findByType('Pressable' as never), buttons[1]);
       const fills = new Set();
       for (const button of buttons) {
         const surface = restingStyle(button); fills.add(surface.backgroundColor);
-        assert.equal(surface.height, 48); assert.equal(surface.width, 48);
-        assert.equal(surface.borderRadius, 24);
+        assert.equal(surface.height, 44); assert.equal(surface.width, 44);
+        assert.equal(surface.borderRadius, 22);
         assert.equal(style(button.parent!).boxShadow, undefined);
         const glyph = button.findAll(n => typeof n.type === 'function' && n.type.name === 'VimaGlyph')[0]!;
+        assert.equal(glyph.props.name, ['home', 'work', 'star'][buttons.indexOf(button)]);
         assert.equal(glyph.props.size, 22);
         assert.equal(glyph.props.color, themeName === 'light' ? '#00826F' : '#00D68F');
       }
@@ -1528,7 +1547,7 @@ test('cold Passenger layout remeasures after the first real frame without restar
     assert.equal(sheet.props.interaction, undefined);
     h.nativeHeights.set('passenger-sheet-header', 96);
     h.nativeHeights.set('passenger-sheet-content', 250);
-    h.nativeHeights.set('passenger-sheet-viewport', 222 - 96);
+    h.nativeHeights.set('passenger-sheet-viewport', 204 - 96);
     await mapLayout(tree); // measureKey unchanged; first nonzero frame is the trigger.
     assert.ok(frames.size > 0);
     await act(async () => host(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
@@ -1536,7 +1555,7 @@ test('cold Passenger layout remeasures after the first real frame without restar
     assert.equal(host(tree, 'SheetBoundary'), sheet);
     assert.equal(id(tree, 'vima-launch-surface').props.pointerEvents, 'none');
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
-    assert.equal(host(tree, 'PassengerMapContent').props.sheetHeight, 222);
+    assert.equal(host(tree, 'PassengerMapContent').props.sheetHeight, 204);
   } finally {
     await act(async () => tree.unmount()); fixture.controls.dispose();
     globalThis.requestAnimationFrame = previousFrame; globalThis.cancelAnimationFrame = previousCancel;

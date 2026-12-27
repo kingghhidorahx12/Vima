@@ -4,15 +4,16 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { resolveMapStyle } from './style';
 import { resolveBasemapStyle } from './basemap';
 import { useVimaTheme } from '../design/themes';
+import { mapSourceCredits } from './sourceCredits';
 
 export type { MapRef as VimaMapRef } from '@maplibre/maplibre-react-native';
 
 export type VimaMapProps = Omit<MapProps, 'mapStyle' | 'attribution'> & {
-  readonly compactCredits?: boolean;
+  readonly compactCredits?: { readonly top: number; readonly ready: boolean };
 };
 
 /** The persistent Vima renderer. Orbis style/asset URLs enter only through map configuration. */
-export function VimaMap({ style, logo, compactCredits, ...props }: VimaMapProps) {
+export function VimaMap({ style, logo, compactCredits, onTouchStart, ...props }: VimaMapProps) {
   const theme = useVimaTheme();
   // Direct access is required for Expo's public environment inlining.
   const lightStyle = resolveMapStyle(process.env.EXPO_PUBLIC_MAP_STYLE_URL, __DEV__);
@@ -22,6 +23,7 @@ export function VimaMap({ style, logo, compactCredits, ...props }: VimaMapProps)
   const mapStyle = resolveBasemapStyle(configuredStyle, theme.roles.mapVariant);
   const displayKey = process.env.EXPO_PUBLIC_TOMTOM_DISPLAY_KEY?.trim();
   const [credentialReady, setCredentialReady] = useState(!displayKey);
+  const [creditDismissed, setCreditDismissed] = useState(false);
   useEffect(() => {
     if (!displayKey) return;
     let active = true;
@@ -34,38 +36,33 @@ export function VimaMap({ style, logo, compactCredits, ...props }: VimaMapProps)
     return () => { active = false; TransformRequestManager.removeHeader(languageId); TransformRequestManager.removeHeader(id); };
   }, [displayKey]);
   // Only replace the credit control when we know which sources the configured style uses.
-  const inlineCredits = compactCredits && typeof mapStyle !== 'string';
+  const ownCredits = !!compactCredits && typeof mapStyle !== 'string';
+  const showCredit = credentialReady && ownCredits && compactCredits.ready && !creditDismissed;
+  useEffect(() => {
+    if (!showCredit) return;
+    const timer = setTimeout(() => setCreditDismissed(true), 5000);
+    return () => clearTimeout(timer);
+  }, [showCredit]);
   return credentialReady ? <>
-    <Map {...props} mapStyle={mapStyle} attribution={!inlineCredits} logo={compactCredits ? false : logo}
+    <Map {...props} mapStyle={mapStyle} attribution={!ownCredits} logo={compactCredits ? false : logo}
+      onTouchStart={showCredit ? (event) => { setCreditDismissed(true); onTouchStart?.(event); } : onTouchStart}
       style={[styles.fill, style]} />
-    {inlineCredits ? <MapCredits /> : null}
+    {showCredit ? <MapCreditNotice top={compactCredits.top} /> : null}
   </> : <View style={[styles.fill, style]} />;
 }
 
-const mapCredits = [
-  ['© OpenStreetMap', 'https://www.openstreetmap.org/copyright'],
-  ['OpenFreeMap', 'https://openfreemap.org'],
-  ['© OpenMapTiles', 'https://openmaptiles.org'],
-  ['Positron / CARTO', 'https://github.com/openmaptiles/positron-gl-style'],
-] as const;
-
-function MapCredits() {
+function MapCreditNotice({ top }: { top: number }) {
   const { roles } = useVimaTheme();
-  return <View style={styles.creditsPosition} pointerEvents="box-none">
-    <Text numberOfLines={1} adjustsFontSizeToFit
-      style={[styles.credits, { color: roles.textSecondary, backgroundColor: roles.surface }]}>
-      {mapCredits.map(([label, url], index) => <Text key={url}>
-        {index ? ' · ' : null}
-        <Text accessibilityRole="link" accessibilityLabel={label}
-          onPress={() => { void Linking.openURL(url).catch(() => {}); }}>{label}</Text>
-      </Text>)}
-    </Text>
+  return <View testID="map-source-notice" pointerEvents="box-none"
+    style={[styles.creditNotice, { top, backgroundColor: roles.surface }]}>
+    {[mapSourceCredits.openStreetMap, mapSourceCredits.openMapTiles].map(({ label, url }) =>
+      <Text key={url} accessibilityRole="link" style={[styles.credit, { color: roles.textSecondary }]}
+        onPress={() => { void Linking.openURL(url).catch(() => {}); }}>{label}</Text>)}
   </View>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  creditsPosition: { position: 'absolute', bottom: 2, left: 10, right: 10, alignItems: 'center' },
-  credits: { fontSize: 10, lineHeight: 14, borderRadius: 7, textAlign: 'center',
-    paddingHorizontal: 5, paddingVertical: 1 },
+  creditNotice: { position: 'absolute', left: 16, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: '55%' },
+  credit: { fontSize: 11 },
 });

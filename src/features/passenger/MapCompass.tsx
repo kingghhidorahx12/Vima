@@ -11,9 +11,10 @@ import { usePressFeedback } from '../../motion/usePressFeedback';
 import { useVimaTheme } from '../../design/themes';
 
 /** Mirrors map bearing; only visibility is animated. Fade is permitted by Reduced Motion. */
-export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44 }: {
+export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44, roundedSquare = false }: {
   bearing: number; ready: boolean; onPress: () => void; size?: 40 | 44;
   touchSize?: 40 | 44;
+  roundedSquare?: boolean;
 }) {
   const angle = Number.isFinite(bearing) ? ((bearing % 360) + 540) % 360 - 180 : 0;
   const visible = ready && angle !== 0;
@@ -38,9 +39,11 @@ export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44 
       hitSlop={touchSize === 40 ? 2 : 0}
       onPressIn={visible ? feedback.onPressIn : undefined} onPressOut={visible ? feedback.onPressOut : undefined}
       onPress={onPress} style={({ pressed }) => [touchSize !== size ? styles.touchTarget : styles.button,
+        touchSize === size && roundedSquare && styles.roundedSquare,
         { width: touchSize, height: touchSize, backgroundColor: touchSize !== size ? 'transparent' : theme.roles.elevatedSurface },
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }]}>
-      {touchSize !== size ? <View pointerEvents="none" style={[styles.button, { position: 'absolute', width: size, height: size, backgroundColor: theme.roles.elevatedSurface }]} /> : null}
+      {touchSize !== size ? <View pointerEvents="none" style={[styles.button, roundedSquare && styles.roundedSquare,
+        { position: 'absolute', width: size, height: size, backgroundColor: theme.roles.elevatedSurface }]} /> : null}
       <View testID="passenger-compass-needle" style={[styles.needle, { transform: [{ rotate: `${-angle}deg` }] }]}>
         <View testID="passenger-compass-north-outline" style={[styles.northOutline, { borderBottomColor: theme.roles.control }]} />
         <View testID="passenger-compass-north" style={[styles.north, { borderBottomColor: theme.roles.onAction }]} />
@@ -56,6 +59,7 @@ const styles = StyleSheet.create({
   target: { position: 'absolute', bottom: 0, right: 0 },
   button: { width: 44, height: 44, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', ...elevationStyle('level1', t.colors.carbon) },
+  roundedSquare: { borderRadius: t.radii.fieldPx, ...elevationStyle('level2', t.colors.carbon) },
   needle: { width: 24, height: 24 },
   northOutline: { position: 'absolute', top: 0, left: 6, width: 0, height: 0,
     borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 13,

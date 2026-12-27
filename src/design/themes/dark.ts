@@ -23,7 +23,7 @@ export const darkThemeRoles: VimaThemeRoles = {
   positive: visualTokens.colors.green,
   positiveStrong: visualTokens.colors.green,
   positiveWash: 'rgba(0, 214, 143, 0.12)',
-  waveBack: '#155D50', waveFront: '#22957E',
+  homeCardBacking: '#18694F',
   searchSurface: '#65F3AF',
   searchInk: '#002F23',
   searchAccent: '#003D2A',

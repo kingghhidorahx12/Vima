@@ -5,7 +5,9 @@ import { motionTimings } from '../motion/timing';
 import { fitBounds, type CameraTarget, type ApprovedCameraMotion, type MapPadding } from './models';
 export type { CameraTarget, ApprovedCameraMotion } from './models';
 export type CameraMode = 'automatic' | 'search-locked' | 'user-controlled';
-export interface RecenterIntent { readonly coordinate: readonly [number, number]; readonly sequence: number }
+export interface RecenterIntent {
+  readonly coordinate: readonly [number, number]; readonly sequence: number; readonly zoom?: number;
+}
 export interface RouteFitIntent { readonly coordinates: readonly (readonly [number, number])[]; readonly sequence: number; readonly padding?: MapPadding }
 
 export function Camera({ target, motion, mode = 'automatic', recenter, recenterPadding, fitRoute, northRequest,
@@ -32,6 +34,7 @@ export function Camera({ target, motion, mode = 'automatic', recenter, recenterP
   useEffect(() => {
     if (!recenter) return;
     void ref.current?.setStop({ center: [...recenter.coordinate] as [number, number],
+      ...(recenter.zoom === undefined ? {} : { zoom: recenter.zoom }),
       padding: currentPadding.current,
       ...(allowCameraAnimation ? { duration: motionTimings.map.duration, easing: 'ease' as const } : { duration: 0 }) });
   }, [recenter, allowCameraAnimation]);

@@ -19,8 +19,7 @@ export interface VimaThemeRoles {
   readonly positive: string;
   readonly positiveStrong: string;
   readonly positiveWash: string;
-  readonly waveBack: string;
-  readonly waveFront: string;
+  readonly homeCardBacking: string;
   readonly searchSurface: string;
   readonly searchInk: string;
   readonly searchAccent: string;

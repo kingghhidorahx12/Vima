@@ -3,6 +3,7 @@ export type Coordinate = readonly [longitude: number, latitude: number];
 /** west > east explicitly represents a box crossing the antimeridian. */
 export interface Bounds { readonly southwest: Coordinate; readonly northeast: Coordinate }
 export interface MapPadding { top?: number; right?: number; bottom?: number; left?: number }
+export const locationRecenterZoom = 16;
 export type CameraTarget = {
   zoom?: number; bearing?: number; pitch?: number; padding?: MapPadding;
 } & ({ center: Coordinate; coordinates?: never; bounds?: never }

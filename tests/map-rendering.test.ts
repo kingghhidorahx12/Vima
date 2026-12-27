@@ -33,6 +33,31 @@ test('the native map can finish loading without inserting additional images or l
   }
 });
 
+test('Home briefly credits the bundled map sources and dismisses the notice when the map is touched', async () => {
+  const h = createMapHarness();
+  const { VimaMap } = h.load('src/map/VimaMap.tsx');
+  let touches = 0;
+  const scene = (ready: boolean) => React.createElement(VimaMap, {
+    compactCredits: { top: 44, ready }, onTouchStart: () => { touches += 1; },
+  });
+  const tree: ReactTestRenderer = await h.render(scene(false));
+  const nativeMap = () => tree.root.findByType('MapLibreMap' as never);
+  const notices = () => tree.root.findAll(node => node.props.testID === 'map-source-notice');
+  try {
+    assert.equal(nativeMap().props.logo, false);
+    assert.equal(nativeMap().props.attribution, false);
+    assert.equal(notices().length, 0);
+    await h.act(async () => tree.update(scene(true)));
+    assert.equal(notices().length, 1);
+    assert.equal(notices()[0]!.findAll(node => node.props.accessibilityRole === 'link').length, 2);
+    await h.act(async () => nativeMap().props.onTouchStart({}));
+    assert.equal(touches, 1);
+    assert.equal(notices().length, 0);
+  } finally {
+    await h.act(async () => tree.unmount());
+  }
+});
+
 test('MapLibre owns one persistent map, camera fit, Vima pins and route layers', async () => {
   const h = createMapHarness({ reduced: true });
   const { VimaMap } = h.load('src/map/VimaMap.tsx');
@@ -269,7 +294,7 @@ test('explicit Recenter works during Search lock without automatic refit', async
   const { Camera } = h.load('src/map/Camera.tsx');
   const scene = (sequence?: number, bottom = 300) => React.createElement(Camera, {
     mode: 'search-locked', target: { center: [-99, 19], padding: { bottom } },
-    recenter: sequence ? { coordinate: [-99.5, 19.5], sequence } : undefined,
+    recenter: sequence ? { coordinate: [-99.5, 19.5], sequence, zoom: 16 } : undefined,
   });
   const tree: ReactTestRenderer = await h.render(scene());
   assert.equal(h.calls.filter((call: unknown[]) => call[0] === 'setStop').length, 0);
@@ -277,7 +302,7 @@ test('explicit Recenter works during Search lock without automatic refit', async
   assert.equal(h.calls.filter((call: unknown[]) => call[0] === 'setStop').length, 0);
   await h.act(async () => tree.update(scene(1, 450)));
   assert.deepEqual(h.calls.filter((call: unknown[]) => call[0] === 'setStop').at(-1)?.[1],
-    { center: [-99.5, 19.5], padding: { bottom: 450 }, duration: 0 });
+    { center: [-99.5, 19.5], zoom: 16, padding: { bottom: 450 }, duration: 0 });
   await h.act(async () => tree.unmount());
 });
 

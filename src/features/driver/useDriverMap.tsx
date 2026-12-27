@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { Camera } from '../../map/Camera';
-import type { CameraTarget } from '../../map/models';
+import { Camera, type RecenterIntent } from '../../map/Camera';
+import { locationRecenterZoom, type CameraTarget } from '../../map/models';
 import { DriverVehicleMarker } from '../../map/DriverVehicleMarker';
 import { RouteLayer } from '../../map/RouteLayer';
 import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
@@ -23,7 +23,7 @@ import type { VimaMapProps } from '../../map/VimaMap';
 export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }) {
   const theme = useVimaTheme();
   const [controlledTarget, setControlledTarget] = useState<CameraTarget>();
-  const [recenter, setRecenter] = useState<{ coordinate: readonly [number, number]; sequence: number }>();
+  const [recenter, setRecenter] = useState<RecenterIntent>();
   const [camera, setCamera] = useState(() => ({ state, intent: advanceDriverCamera(initialDriverCameraIntent, state) }));
   // Reconcile authority before committing children; no effect-driven second camera render.
   let intent = camera.intent;
@@ -71,7 +71,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       compass={<MapCompass bearing={bearing} ready={ready && !failed} onPress={() => setNorth(value => (value ?? 0) + 1)} />}
       recenter={{ label: 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
         const coordinate = content.location?.coordinate;
-        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1 }));
+        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: locationRecenterZoom }));
       } }}
       onOpen={() => setOpen(value => !value)} onToggle={layer => {
         if (!capabilities[layer]) return;

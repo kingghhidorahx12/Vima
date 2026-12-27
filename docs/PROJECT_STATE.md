@@ -2,8 +2,12 @@
 
 ## Silueta de la tarjeta de Inicio Passenger
 
-- En `SVID_20261227_005857_1.mp4` se aprecian bordes verdes cortados a los lados de la tarjeta en Light y Dark. Inicio usa ahora una curva superior continua, dos curvas verdes con bordes transparentes y elevación para la tarjeta, la búsqueda y los accesos. Las tres imágenes son máscaras PNG estáticas que toman sus colores del tema.
-- En Inicio con el mapa base de Vima, los créditos de las fuentes se leen en una línea al centro sobre la navegación. Incluye enlaces a OpenStreetMap, OpenFreeMap, OpenMapTiles y Positron. Para estilos externos se conserva su control nativo de atribución.
+- La comparación de la captura Android `89629.jpg` con la referencia `89528.png` reduce la altura mínima del panel contraído a 204 dp cuando hay espacio, acorta la búsqueda a 44 dp y deja un solo respaldo verde oscuro con simetría horizontal. Casa, Trabajo y Favoritos se agrupan en círculos de 44 dp separados 20 dp. Trabajo queda 3 dp más alto y Favoritos usa la estrella de la referencia. Pendiente contrastar el resultado en Android en los dos temas.
+- En Inicio, Recentrar, Brújula y Capas usan esquinas de 12 dp y sombra. Sol/Luna usa una cápsula visible de 78 × 34 dp y conserva el área táctil de 44 dp de alto y la preferencia global.
+
+- En `SVID_20261227_005857_1.mp4` se aprecian bordes verdes cortados a los lados de la tarjeta en Light y Dark. Se introdujeron una curva superior continua y sombras para la tarjeta, la búsqueda y los accesos. El panel y su respaldo usan máscaras PNG estáticas con los colores del tema.
+- La tira sobre la navegación desaparece de Inicio. Los créditos completos quedan en Perfil → Acerca de Vima. El mapa base muestra los dos créditos requeridos durante cinco segundos al abrir Inicio, o hasta el primer toque en el mapa. Los estilos externos conservan su control nativo de atribución.
+- Pulsar el botón de ubicación centra el GPS y aplica zoom 16 en Passenger y Driver. Passenger conserva su encuadre de ruta cuando el botón muestra «Recentrar ruta».
 - Pendiente confirmar en Android la silueta, la separación al expandir y contraer y el contraste en ambos temas.
 
 ## Arranque y tarjeta desplegable Passenger · Android

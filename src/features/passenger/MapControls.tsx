@@ -18,11 +18,13 @@ import type { TrafficLayerPreferences, MapLayerCapabilities } from '../../map/tr
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { mapControlGap, mapControlSize, mapLayersMenuWidth } from './mapCameraFootprint';
 
-export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, compass, themeControl, recenter }: {
+export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, compass, themeControl, recenter,
+  roundedSquare = false }: {
   available: boolean; layers: TrafficLayerPreferences; open: boolean;
   capabilities?: MapLayerCapabilities;
   compass?: ReactNode;
   themeControl?: ReactNode;
+  roundedSquare?: boolean;
   recenter?: { label: string; onPress: () => void; busy?: boolean; active?: boolean; disabled?: boolean; centered?: boolean };
   onOpen: () => void; onToggle: (layer: keyof TrafficLayerPreferences) => void;
 }) {
@@ -69,7 +71,8 @@ export function MapControls({ available, capabilities, layers, open: requestedOp
     {compass}
     {recenter ? <View testID="map-recenter-slot" pointerEvents="box-none" style={styles.controlSpacing}>
       <MapControl label={recenter.label} icon="recenter" disabled={recenter.disabled || recenter.busy}
-        active={recenter.active} busy={recenter.busy} confirmed={recenter.centered} onPress={() => tap(recenter.onPress)} />
+        active={recenter.active} busy={recenter.busy} confirmed={recenter.centered} roundedSquare={roundedSquare}
+        onPress={() => tap(recenter.onPress)} />
       {recenter.centered ? <CenteredToast /> : null}
     </View> : null}
     <Animated.View testID="passenger-layers-slot" pointerEvents="box-none" style={[styles.menuSlot, slotMotion]}>
@@ -82,7 +85,8 @@ export function MapControls({ available, capabilities, layers, open: requestedOp
       </Animated.View>
     </Animated.View>
     <MapControl label="Capas del mapa" icon="layers" disabled={!anyAvailable} active={open || !closed || supported.traffic && layers.traffic || supported.incidents && layers.incidents}
-      expanded={open || !closed} onPress={() => { revision.current += 1; setClosed(false); tap(onOpen); }} />
+      expanded={open || !closed} roundedSquare={roundedSquare}
+      onPress={() => { revision.current += 1; setClosed(false); tap(onOpen); }} />
   </ElementEntrance>;
 }
 
@@ -130,34 +134,38 @@ function LayerSwitch({ checked }: { checked: boolean }) {
   return <View style={[styles.switch, { backgroundColor: checked ? theme.roles.positive : theme.roles.disabledSurface }]}>
     <Animated.View style={[styles.knob, { backgroundColor: theme.roles.onAction }, knob]} /></View>;
 }
-function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false, confirmed = false }: {
+function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false, confirmed = false,
+  roundedSquare = false }: {
   label: string; icon: VimaGlyphName; onPress: () => void; disabled?: boolean; active?: boolean; expanded?: boolean; busy?: boolean; confirmed?: boolean;
+  roundedSquare?: boolean;
 }) {
   const { reducedMotion } = useMotionPolicy();
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
+  const accent = roundedSquare ? theme.roles.positiveStrong : theme.roles.locationStrong;
   return <Animated.View style={feedback.style}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       accessibilityState={{ disabled, busy, expanded: icon === 'layers' ? expanded : undefined }}
       onPressIn={disabled ? undefined : feedback.onPressIn} onPressOut={disabled ? undefined : feedback.onPressOut} onPress={disabled ? undefined : onPress}
-      style={({ pressed }) => [styles.button, presentation.floating, active && { borderColor: theme.roles.positive },
+      style={({ pressed }) => [styles.button, presentation.floating, roundedSquare && styles.roundedSquare,
+        active && (!roundedSquare || expanded || icon === 'recenter') && { borderColor: theme.roles.positive },
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }, disabled && styles.buttonDisabled]}>
-      {busy && !reducedMotion ? <ActivityIndicator accessible={false} size="small" color={theme.roles.locationStrong} />
-        : icon === 'recenter' && !confirmed ? <MapLocator />
+      {busy && !reducedMotion ? <ActivityIndicator accessible={false} size="small" color={accent} />
+        : icon === 'recenter' && !confirmed ? <MapLocator color={accent} monochrome={roundedSquare} />
         : <VimaGlyph name={confirmed ? 'check' : icon === 'layers' && expanded ? 'close' : icon}
-          color={confirmed ? theme.roles.locationStrong : active ? theme.roles.positive : theme.roles.control} />}
+          color={confirmed || roundedSquare ? accent : active ? theme.roles.positive : theme.roles.control} />}
     </Pressable>
   </Animated.View>;
 }
 /** A centered point and four map edges form the Vima locator at small sizes. */
-function MapLocator() {
+function MapLocator({ color, monochrome }: { color: string; monochrome: boolean }) {
   const { roles } = useVimaTheme();
-  const stroke = { backgroundColor: roles.control };
+  const stroke = { backgroundColor: monochrome ? color : roles.control };
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     testID="map-locator-glyph" style={styles.locator}>
-    <View style={[styles.ring, { borderColor: roles.locationStrong }]} />
-    <View style={[styles.dot, { backgroundColor: roles.locationStrong }]} />
+    <View style={[styles.ring, { borderColor: color }]} />
+    <View style={[styles.dot, { backgroundColor: color }]} />
     <View style={[styles.verticalTick, styles.topTick, stroke]} />
     <View style={[styles.verticalTick, styles.bottomTick, stroke]} />
     <View style={[styles.horizontalTick, styles.leftTick, stroke]} />
@@ -179,6 +187,7 @@ const styles = StyleSheet.create({
   button: { width: mapControlSize, height: mapControlSize, borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center', borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level2', t.colors.carbon) },
+  roundedSquare: { borderRadius: t.radii.fieldPx, ...elevationStyle('level2', t.colors.carbon) },
   toast: { position: 'absolute', right: mapControlSize + mapControlGap, top: 4, minWidth: 170, paddingHorizontal: t.spacing.scalePx[2], paddingVertical: t.spacing.scalePx[1],
     borderRadius: t.radii.pillPx, borderWidth: t.borders.standardWidthPx,
     ...elevationStyle('level1', t.colors.carbon), flexDirection: 'row', gap: t.spacing.scalePx[1], alignItems: 'center' },

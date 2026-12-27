@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { ActivityIndicator, BackHandler, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { VimaMapRef } from '../../map/VimaMap';
+import type { RecenterIntent } from '../../map/Camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { VimaGlyph, type VimaGlyphName } from '../../design/components/VimaGlyph';
@@ -30,7 +31,7 @@ import { usePassengerFlow } from './usePassengerFlow';
 import { matchingPolicy } from './matchingPolicy';
 import { passengerErrorMessage } from './passengerErrors';
 import type { PlaceSuggestion } from '../../services/geospatial/contracts';
-import { normalizeCoordinate, type Coordinate } from '../../map/models';
+import { locationRecenterZoom, normalizeCoordinate, type Coordinate } from '../../map/models';
 import { defaultTrafficLayers, displayKeyAvailable, type TrafficLayerPreferences } from '../../map/traffic';
 import { mapLayerStorage } from '../../services/storage/mapLayers';
 import { MapControls } from './MapControls';
@@ -69,12 +70,13 @@ export interface PassengerScreenProps {
 
 const confirmationPillTop = 12;
 const confirmationPillHeight = 40;
-const homeSearchHeight = 58;
+const homeSearchHeight = 44;
 const passengerPanelTopRadius = 40;
 const homeCardInset = 10;
 const homeCardBottomGap = 20;
-const homeCardCrownTop = 36;
-const homeCardCrownHeight = 52;
+const homeCardCrownTop = 40;
+const homeCardCrownHeight = 44;
+const homeShortcutSize = 44;
 
 export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }: PassengerScreenProps) {
   const flow = usePassengerFlow(gateway);
@@ -109,7 +111,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [mapLayers, setMapLayers] = useState<TrafficLayerPreferences>(defaultTrafficLayers);
   const [layersOpen, setLayersOpen] = useState(false);
   const [incident, setIncident] = useState<IncidentDetails | null>(null);
-  const [recenter, setRecenter] = useState<{ coordinate: Coordinate; sequence: number }>();
+  const [recenter, setRecenter] = useState<RecenterIntent>();
   const [routeFitRequestId, setRouteFitRequestId] = useState<number>();
   const [routeRecenterRequest, setRouteRecenterRequest] = useState<number>();
   const routeFitSerial = useRef(0);
@@ -183,7 +185,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [homeExpanded, setHomeExpanded] = useState(false);
   const homeRecentLimit = homeExpanded ? 4 : 1;
   const homeRestHeight = Math.max(sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[0]! / 100,
-    Math.min(222, sheetFrameHeight * 0.58));
+    Math.min(204, sheetFrameHeight * 0.58));
   const homeOpenHeight = Math.max(homeRestHeight,
     Math.min(sheetFrameHeight * 0.72, 252 + 60 * Math.min(4, flow.recents.length)));
   const settleHome = useCallback((offset: number) => {
@@ -285,7 +287,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     ? Math.max(0, height - (interaction ? (interaction.height ?? sheetFrameHeight) - interaction.targetOffset : 0))
     : Math.max(0, height - visibleSheetHeight);
   const bottomFootprint = Math.max(0, height - usefulHeight);
-  const controlsBottomGap = homeFloatingSearch ? mapControlGap : t.spacing.scalePx[2]!;
+  const controlsBottomGap = homeFloatingSearch ? 16 : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
   const controlsVisible = mapReady && !mapFailed && (!flow.field || pickingMap) && controlsRoom >= mapControlsHeight(1);
   const recenterVisible = controlsVisible && (routeCanRecenter || !!flow.currentLocation) && controlsRoom >= mapControlsHeight(2);
@@ -372,7 +374,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     }
     if (!flow.currentLocation) return;
     pendingCenter.current = flow.currentLocation.coordinate; setRecentering(true); setCentered(false);
-    setRecenter((previous) => ({ coordinate: flow.currentLocation!.coordinate, sequence: (previous?.sequence ?? 0) + 1 }));
+    setRecenter((previous) => ({ coordinate: flow.currentLocation!.coordinate, sequence: (previous?.sequence ?? 0) + 1,
+      zoom: locationRecenterZoom }));
   };
   const choosePlace = (place: Place | PlaceSuggestion, target?: 'origin' | 'destination') => {
     setRouteFitRequestId(undefined);
@@ -401,9 +404,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       {homeFloatingSearch ? <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
         <QuickPlace label="Casa" icon="home"
           onPress={() => flow.savedSlots.home ? choosePlace(flow.savedSlots.home, 'destination') : openSavedPicker('home')} />
-        <QuickPlace label="Trabajo" icon="work"
+        <QuickPlace label="Trabajo" icon="work" raised
           onPress={() => flow.savedSlots.work ? choosePlace(flow.savedSlots.work, 'destination') : openSavedPicker('work')} />
-        <QuickPlace label="Favoritos" icon="favorite" onPress={() => setHomePanel('favorites')} />
+        <QuickPlace label="Favoritos" icon="star" onPress={() => setHomePanel('favorites')} />
       </View> : null}
       {homeFloatingSearch ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: homeExpanded }}
         accessibilityLabel={homeExpanded ? 'Contraer destinos' : 'Expandir destinos'}
@@ -686,7 +689,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <View testID="passenger-map-surface" collapsable={false} style={styles.primarySurface}
       onLayout={(event) => { setHeight(event.nativeEvent.layout.height); setMapWidth(event.nativeEvent.layout.width); setMapLayoutNavHeight(navHeight); }}>
       <PassengerRideShell trip={flow.trip} mapViewportStyle={[styles.mapViewport, { backgroundColor: theme.roles.background }]}
-        map={{ ref: nativeMap, compass: false, compactCredits: homeFloatingSearch,
+        map={{ ref: nativeMap, compass: false, compactCredits: homeFloatingSearch ? {
+          top: topInset + 10, ready: focused && mapReady && !mapFailed && flow.activeReady && settledSheetHeight !== undefined,
+        } : undefined,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
           onRegionWillChange: event => {
             locationVisibility.start();
@@ -751,9 +756,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         top={topFrameShift + confirmationPillTop} /> : null}
       {controlsVisible ? <View pointerEvents="box-none" testID="passenger-map-controls"
         style={[styles.mapControls, { bottom: bottomFootprint + controlsBottomGap }]}>
-        <MapControls available={hasDisplayKey} layers={mapLayers}
+        <MapControls available={hasDisplayKey} layers={mapLayers} roundedSquare={homeNormal}
           themeControl={!homeNormal && themeFits ? <VimaThemeToggle touchSize={44} /> : undefined}
-          compass={<MapCompass bearing={mapBearing} ready={compassFits}
+          compass={<MapCompass bearing={mapBearing} ready={compassFits} roundedSquare={homeNormal}
             onPress={() => setNorthRequest(value => (value ?? 0) + 1)} />}
           recenter={recenterVisible ? {
             label: routeCanRecenter ? reviewLocationsOnly ? 'Recentrar ubicaciones' : 'Recentrar ruta' : 'Tu ubicación',
@@ -782,10 +787,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
 function HomeBackdrop() {
   const theme = useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-    <Image source={require('../../../assets/passenger/home-backdrop.png')} resizeMode="stretch"
-      style={[styles.homeRibbon, { tintColor: theme.roles.waveBack }]} />
-    <Image source={require('../../../assets/passenger/home-ribbon.png')} resizeMode="stretch"
-      style={[styles.homeRibbon, { tintColor: theme.roles.waveFront }]} />
+    <Image testID="passenger-panel-backing"
+      source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
+      style={[styles.homeBacking, { tintColor: theme.roles.homeCardBacking }]} />
     <View testID="passenger-panel-background" pointerEvents="none" style={[styles.homePanelBackground,
       { backgroundColor: theme.roles.surface }]} />
     <View testID="passenger-panel-crown" style={styles.homeCardCrown}>
@@ -895,10 +899,12 @@ function SavedSlotEntry({ label, place, onChange, onRemove }: { label: string; p
       {place ? <TextAction danger label="Eliminar" onPress={onRemove} /> : null}</View>
   </View>;
 }
-function QuickPlace({ label, icon, onPress }: { label: string; icon: VimaGlyphName; onPress: () => void }) {
+function QuickPlace({ label, icon, onPress, raised = false }: {
+  label: string; icon: VimaGlyphName; onPress: () => void; raised?: boolean;
+}) {
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
-  return <ElementEntrance style={styles.quickItem}><Animated.View style={feedback.style}><Pressable
+  return <ElementEntrance style={[styles.quickItem, raised && styles.raisedQuickItem]}><Animated.View style={feedback.style}><Pressable
     accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.quickPlace, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
@@ -951,7 +957,7 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homeRibbon: { position: 'absolute', top: 0, width: '100%', height: 112 },
+  homeBacking: { position: 'absolute', top: 0, width: '100%', height: 84 },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
   // The crown overlaps the opaque body so the join stays covered at fractional densities.
@@ -966,7 +972,7 @@ const styles = StyleSheet.create({
   homeViewport: { marginHorizontal: homeCardInset, paddingBottom: homeCardBottomGap,
     borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
   homeHeader: { marginHorizontal: homeCardInset, gap: 0, paddingHorizontal: 14, paddingBottom: 4 },
-  grab: { width: 84, height: 28, justifyContent: 'center', alignItems: 'center' },
+  grab: { width: 84, height: 26, justifyContent: 'center', alignItems: 'center' },
   detachedPanelContent: { backgroundColor: 'transparent', borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0, overflow: 'hidden' },
   sheetHeader: { paddingHorizontal: base, alignItems: 'center', paddingTop: sm, paddingBottom: md, gap: sm },
@@ -983,13 +989,15 @@ const styles = StyleSheet.create({
     ...elevationStyle('level2', t.colors.carbon) },
   homeSearchIconFrame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   pressedElevation: { boxShadow: [] },
-  quickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
-  quickItem: { width: 48, height: 48 },
-  quickPlace: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+  quickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20 },
+  quickItem: { width: homeShortcutSize, height: homeShortcutSize },
+  raisedQuickItem: { top: -3 },
+  quickPlace: { width: homeShortcutSize, height: homeShortcutSize, borderRadius: homeShortcutSize / 2,
+    alignItems: 'center', justifyContent: 'center',
     ...elevationStyle('level2', t.colors.carbon) },
   homeRecentHeader: { minHeight: 44, marginTop: 0 },
   homeRecentTitle: { flex: 1, fontFamily: interFamilies[700] },
-  recentShortcut: { minHeight: 54, paddingVertical: 4, paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 0 },
+  recentShortcut: { minHeight: 48, paddingVertical: 2, paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 0 },
   savedEntry: { ...surfaces.card, gap: sm, padding: md, ...elevationStyle('level1', t.colors.carbon) },
   recentHeader: { flexDirection: 'row', alignItems: 'center', marginTop: xs },
   recent: { ...surfaces.card, minHeight: t.components.buttonPrimary.heightPx + sm, flexDirection: 'row', alignItems: 'center', gap: md,

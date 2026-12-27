@@ -872,6 +872,7 @@ test('recenter acknowledges only the native completion at the requested coordina
     assert.equal(tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Tu ubicación')!
       .props.accessibilityState.busy, true);
     const coordinate = nativeNode(tree, 'PassengerMapContent').props.recenter.coordinate;
+    assert.equal(nativeNode(tree, 'PassengerMapContent').props.recenter.zoom, 16);
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: { center: [0, 0], userInteraction: false } }));
     assert.ok(!text(tree).includes('Ubicación centrada'));
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: { center: coordinate, userInteraction: false } }));
@@ -1043,7 +1044,7 @@ test('the persistent recenter button highlights an offscreen location without co
     await h.act(async () => layout.props.onLayout({ nativeEvent: { layout: { width: 390, height: 700 } } }));
     await h.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
     await settleProjection(); assert.equal(highlighted(), false);
-    h.projection.point = [195, 480];
+    h.projection.point = [195, 535]; // Covered by the compact Home card, revealed by the smaller reported height below.
     await h.act(async () => region()); await settleProjection();
     assert.equal(highlighted(), true);
     assert.equal(nativeNode(tree, 'PassengerMapContent').props.recenter, undefined);

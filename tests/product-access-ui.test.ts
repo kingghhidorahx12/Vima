@@ -278,8 +278,10 @@ test('About Vima is a discrete final Profile section in both themes, without rep
       const views = tree.root.findAll(n => typeof n.type === 'string');
       assert.ok(views.indexOf(about) > views.indexOf(button(tree, 'Cerrar sesión')));
       assert.equal(about.findAllByType('Pressable' as never).length, 0);
-      assert.ok(about.findAllByType('Text' as never).some(node =>
-        node.props.accessibilityRole === 'link' && node.props.children === '© OpenStreetMap contributors'));
+      const credits = about.findAllByType('Text' as never).filter(node => node.props.accessibilityRole === 'link');
+      assert.deepEqual(credits.map(node => node.props.children.split(' (')[0]), [
+        '© OpenStreetMap contributors', '© OpenMapTiles', 'OpenFreeMap', 'Positron / CARTO',
+      ]);
       assert.ok(button(tree, 'Cambiar apariencia'));
       assert.equal(h.calls.length, 0); // Metadata reading has no session/update/navigation side effect.
     } finally { await h.act(async () => tree.unmount()); }
