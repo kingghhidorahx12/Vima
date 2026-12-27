@@ -1,5 +1,11 @@
 # Estado real del proyecto
 
+## Silueta de la tarjeta de Inicio Passenger
+
+- En `SVID_20261227_005857_1.mp4` se aprecian bordes verdes cortados a los lados de la tarjeta en Light y Dark. Inicio usa ahora una curva superior continua, dos curvas verdes con bordes transparentes y elevación para la tarjeta, la búsqueda y los accesos. Las tres imágenes son máscaras PNG estáticas que toman sus colores del tema.
+- En Inicio con el mapa base de Vima, los créditos de las fuentes se leen en una línea al centro sobre la navegación. Incluye enlaces a OpenStreetMap, OpenFreeMap, OpenMapTiles y Positron. Para estilos externos se conserva su control nativo de atribución.
+- Pendiente confirmar en Android la silueta, la separación al expandir y contraer y el contraste en ambos temas.
+
 ## Arranque y tarjeta desplegable Passenger · Android
 
 - Validación del 27 de diciembre de 2026: 489/489 pruebas, TypeScript, lint, worklets, splash y diff-check correctos. El arnés de pruebas reutiliza la compilación de archivos idénticos dentro del proceso y conserva una instancia aislada por montaje.

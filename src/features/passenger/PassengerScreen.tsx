@@ -71,6 +71,10 @@ const confirmationPillTop = 12;
 const confirmationPillHeight = 40;
 const homeSearchHeight = 58;
 const passengerPanelTopRadius = 40;
+const homeCardInset = 10;
+const homeCardBottomGap = 20;
+const homeCardCrownTop = 36;
+const homeCardCrownHeight = 52;
 
 export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }: PassengerScreenProps) {
   const flow = usePassengerFlow(gateway);
@@ -179,7 +183,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [homeExpanded, setHomeExpanded] = useState(false);
   const homeRecentLimit = homeExpanded ? 4 : 1;
   const homeRestHeight = Math.max(sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[0]! / 100,
-    Math.min(216, sheetFrameHeight * 0.58));
+    Math.min(222, sheetFrameHeight * 0.58));
   const homeOpenHeight = Math.max(homeRestHeight,
     Math.min(sheetFrameHeight * 0.72, 252 + 60 * Math.min(4, flow.recents.length)));
   const settleHome = useCallback((offset: number) => {
@@ -682,7 +686,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <View testID="passenger-map-surface" collapsable={false} style={styles.primarySurface}
       onLayout={(event) => { setHeight(event.nativeEvent.layout.height); setMapWidth(event.nativeEvent.layout.width); setMapLayoutNavHeight(navHeight); }}>
       <PassengerRideShell trip={flow.trip} mapViewportStyle={[styles.mapViewport, { backgroundColor: theme.roles.background }]}
-        map={{ ref: nativeMap, compass: false,
+        map={{ ref: nativeMap, compass: false, compactCredits: homeFloatingSearch,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
           onRegionWillChange: event => {
             locationVisibility.start();
@@ -778,12 +782,16 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
 function HomeBackdrop() {
   const theme = useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-    <View style={styles.waveClip}>
-      <View style={[styles.wave, { backgroundColor: theme.roles.waveBack }]} />
-      <View style={[styles.wave, styles.waveFront, { backgroundColor: theme.roles.waveFront }]} />
-    </View>
+    <Image source={require('../../../assets/passenger/home-backdrop.png')} resizeMode="stretch"
+      style={[styles.homeRibbon, { tintColor: theme.roles.waveBack }]} />
+    <Image source={require('../../../assets/passenger/home-ribbon.png')} resizeMode="stretch"
+      style={[styles.homeRibbon, { tintColor: theme.roles.waveFront }]} />
     <View testID="passenger-panel-background" pointerEvents="none" style={[styles.homePanelBackground,
       { backgroundColor: theme.roles.surface }]} />
+    <View testID="passenger-panel-crown" style={styles.homeCardCrown}>
+      <Image source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"
+        style={[styles.homeCardCrownImage, { tintColor: theme.roles.surface }]} />
+    </View>
   </View>;
 }
 
@@ -943,17 +951,21 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  waveClip: { position: 'absolute', top: 2, height: 116, left: 0, right: 0, overflow: 'hidden',
-    borderBottomLeftRadius: 56, borderBottomRightRadius: 56 },
-  wave: { position: 'absolute', left: '19%', width: '62%', height: 180, borderRadius: 100,
-    top: 12, transform: [{ scaleX: 1.85 }, { rotate: '-4deg' }] },
-  waveFront: { top: 24, left: '16%', transform: [{ scaleX: 1.65 }, { rotate: '4deg' }] },
-  homePanelBackground: { position: 'absolute', top: 32, left: 10, right: 10, bottom: 14,
-    borderTopLeftRadius: 40, borderTopRightRadius: 40, borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
-    ...elevationStyle('level2', t.colors.carbon) },
+  homeRibbon: { position: 'absolute', top: 0, width: '100%', height: 112 },
+  homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
+  homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
+  // The crown overlaps the opaque body so the join stays covered at fractional densities.
+  homePanelBackground: { position: 'absolute', top: homeCardCrownTop + homeCardCrownHeight - 8,
+    left: homeCardInset, right: homeCardInset, bottom: homeCardBottomGap,
+    borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
+    boxShadow: [
+      { offsetX: 0, offsetY: 7, blurRadius: 14, color: 'rgba(12, 51, 55, 0.23)' },
+      { offsetX: 0, offsetY: 2, blurRadius: 5, color: 'rgba(0, 0, 0, 0.14)' },
+    ] },
   // Keep the floating gap inside the measured viewport so the first map can release its launch cover.
-  homeViewport: { marginHorizontal: 10, paddingBottom: 14, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  homeHeader: { marginHorizontal: 10, gap: 0, paddingHorizontal: 14, paddingBottom: 4 },
+  homeViewport: { marginHorizontal: homeCardInset, paddingBottom: homeCardBottomGap,
+    borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  homeHeader: { marginHorizontal: homeCardInset, gap: 0, paddingHorizontal: 14, paddingBottom: 4 },
   grab: { width: 84, height: 28, justifyContent: 'center', alignItems: 'center' },
   detachedPanelContent: { backgroundColor: 'transparent', borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0, overflow: 'hidden' },
@@ -968,13 +980,13 @@ const styles = StyleSheet.create({
   homeSearchFrame: { position: 'relative', alignSelf: 'stretch', height: homeSearchHeight },
   homeSearch: { width: '100%', height: homeSearchHeight, borderRadius: 24,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: sm, paddingHorizontal: md,
-    ...elevationStyle('level1', t.colors.carbon) },
+    ...elevationStyle('level2', t.colors.carbon) },
   homeSearchIconFrame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   pressedElevation: { boxShadow: [] },
   quickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
   quickItem: { width: 48, height: 48 },
   quickPlace: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-    ...elevationStyle('level1', t.colors.carbon) },
+    ...elevationStyle('level2', t.colors.carbon) },
   homeRecentHeader: { minHeight: 44, marginTop: 0 },
   homeRecentTitle: { flex: 1, fontFamily: interFamilies[700] },
   recentShortcut: { minHeight: 54, paddingVertical: 4, paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 0 },
