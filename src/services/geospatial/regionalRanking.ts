@@ -1,6 +1,7 @@
+import type { Coordinate } from '../../map/models.ts';
 import type { PlaceSuggestion } from './contracts.ts';
 import type { VimaLocalPlace } from './localPlaces.ts';
-import { samePlace } from './placeIdentity.ts';
+import { distanceMeters, samePlace } from './placeIdentity.ts';
 
 export const initialRegion = ['atlacomulco', 'jocotitlan', 'san-felipe-del-progreso', 'el-oro', 'acambay', 'ixtlahuaca', 'temascalcingo'] as const;
 const regionAliases: Readonly<Record<string, readonly string[]>> = {
@@ -45,8 +46,15 @@ export function rankingReason(place: PlaceSuggestion, query: string, aliases: re
     explicitRegion ? tier === 0 ? 'explicit-region' : 'external' : ['explicit-local', 'atlacomulco', 'initial-region', 'external'][tier]}` };
 }
 
-/** Lexicographic relevance then region. No geographic exclusion, numeric weights or radius. */
-export function rankRegionalPlaces<T extends PlaceSuggestion>(provider: readonly T[], local: readonly VimaLocalPlace[], query: string): readonly (T | VimaLocalPlace)[] {
+export const nearbySearchRadiusMeters = 15_000;
+
+export function placeDistanceFrom(place: PlaceSuggestion & { coordinate?: Coordinate }, origin: Coordinate): number {
+  return place.coordinate ? distanceMeters(origin, place.coordinate) : place.distanceMeters ?? Infinity;
+}
+
+/** Keep textual matches and explicit regions relevant while preferring nearby places for ambiguous queries. */
+export function rankRegionalPlaces<T extends PlaceSuggestion>(provider: readonly T[], local: readonly VimaLocalPlace[],
+  query: string, origin?: Coordinate): readonly (T | VimaLocalPlace)[] {
   const candidates: (T | VimaLocalPlace)[] = [];
   for (const place of provider) {
     if (!candidates.some(other => samePlace(other, place))) candidates.push(place);
@@ -64,9 +72,16 @@ export function rankRegionalPlaces<T extends PlaceSuggestion>(provider: readonly
         if (samePlace(candidates[index]!, place)) candidates.splice(index, 1);
     }
   }
-  return candidates.map((place, index) => ({ place, index,
-    rank: rankingReason(place, query, 'aliases' in place ? place.aliases : []) }))
-    .sort((a, b) => a.rank.relevance - b.rank.relevance || a.rank.tier - b.rank.tier ||
+  const useDistance = !!origin && !regionForText(query);
+  return candidates.map((place, index) => {
+    const rank = rankingReason(place, query, 'aliases' in place ? place.aliases : []);
+    const distance = useDistance ? placeDistanceFrom(place, origin) : Infinity;
+    const verified = place.provenance === 'vima-local' && rank.relevance === 0 && distance <= nearbySearchRadiusMeters;
+    const proximity = verified ? 0 : distance <= nearbySearchRadiusMeters && rank.relevance < 2 ? 1 : 2;
+    return { place, index, rank, proximity, distance };
+  }).sort((a, b) => (useDistance ? a.proximity - b.proximity : 0) ||
+      a.rank.relevance - b.rank.relevance ||
+      (useDistance ? a.distance - b.distance || a.rank.tier - b.rank.tier : a.rank.tier - b.rank.tier) ||
       a.rank.nameNoise - b.rank.nameNoise ||
       Number(b.place.provenance === 'vima-local') - Number(a.place.provenance === 'vima-local') || a.index - b.index)
     .map(({ place }) => place);

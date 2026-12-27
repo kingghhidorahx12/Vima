@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
 import { VimaGlyph } from '../design/components/VimaGlyph';
 import { useMotionPolicy } from './ReducedMotion';
-import { motionEasings, motionTimings } from './timing';
+import { motionEasings } from './timing';
 import { motionTokens as m } from './tokens';
 import { useVimaTheme } from '../design/themes';
-import { fadeTo } from './helpers';
 
 export interface SearchCycle {
   readonly progress: SharedValue<number>;
@@ -60,37 +59,16 @@ export function SearchPulse({ visible, expanded, cycle }: { visible: boolean; ex
   </View>;
 }
 
-/** A stationary exterior halo. Focus changes fade; only the shared cycle breathes. */
-export function useSearchFocusBorder(focused: boolean) {
+export function SearchInputGlow({ cycle }: { cycle: SearchCycle }) {
   const theme = useVimaTheme();
-  const progress = useSharedValue(focused ? 1 : 0);
-  useEffect(() => {
-    cancelAnimation(progress);
-    progress.set(fadeTo(Number(focused), motionTimings.focus));
-    return () => cancelAnimation(progress);
-  }, [focused, progress]);
-  return useAnimatedStyle(() => ({ borderColor: interpolateColor(progress.get(), [0, 1],
-    [theme.roles.positive, theme.roles.positiveStrong]) }));
-}
-
-export function SearchInputGlow({ cycle, focused = false, home = false }: {
-  cycle: SearchCycle; focused?: boolean; home?: boolean;
-}) {
-  const theme = useVimaTheme();
-  const focus = useSharedValue(focused ? 1 : 0);
-  useEffect(() => {
-    cancelAnimation(focus);
-    focus.set(fadeTo(focused ? 1 : 0, motionTimings.focus));
-    return () => cancelAnimation(focus);
-  }, [focus, focused]);
   const halo = useAnimatedStyle(() => {
     const breath = cycle.running ? 1 - Math.abs(cycle.progress.get() * 2 - 1) : 0;
-    return { opacity: (home ? 0.18 : 0.20) + focus.get() * m.interactionRules.inputFocusHaloBoost + breath * 0.05 };
+    return { opacity: 0.18 + breath * 0.05 };
   });
-  return <Animated.View testID={home ? 'passenger-home-search-glow' : 'passenger-active-search-glow'}
-    pointerEvents="none" style={[styles.inputGlow, { backgroundColor: theme.roles.positiveWash,
-      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: home ? 6 : 16, spreadDistance: home ? 0 : 4, color: theme.roles.positive }] },
-      home && styles.homeGlow, halo]} />;
+  return <Animated.View testID="passenger-home-search-glow" pointerEvents="none" style={[styles.inputGlow,
+    { backgroundColor: theme.roles.positiveWash,
+      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 6, spreadDistance: 0, color: theme.roles.positive }] },
+    styles.homeGlow, halo]} />;
 }
 function ring(progress: number, animate: boolean) {
   'worklet';

@@ -274,12 +274,14 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       }
       return normalizeProviderSearch(response);
     },
-    async followDiscover(reference: DiscoverReference, bias: Coordinate | undefined, context: UpstreamContext) {
+    async followDiscover(reference: DiscoverReference, bias: Coordinate | undefined, context: UpstreamContext,
+      radiusInMeters?: number) {
       if (reference.kind !== 'discover') throw new GeospatialError('invalid_result');
       const body = { ...(reference.query === undefined ? {} : { query: reference.query }), maxResults: config.maxResults,
         filters: { countryCodesIso2: ['MX'], ...(reference.types ? { types: reference.types } : {}),
           ...(reference.poiTypes ? { poiTypes: reference.poiTypes } : {}),
-          ...(reference.areaTypes ? { areaTypes: reference.areaTypes } : {}) },
+          ...(reference.areaTypes ? { areaTypes: reference.areaTypes } : {}),
+          ...(bias && radiusInMeters ? { geometry: { type: 'circle', center: bias, radiusInMeters } } : {}) },
         ...(bias ? { origin: { type: 'point', coordinates: bias }, preferences: { geometry: { type: 'point', coordinates: bias } } } : {}) };
       const response = await request('/maps/orbis/places/discover', 3, 'results(id,type,title,subtitles,address,distanceInMeters,position,more)',
         context, 'search_unavailable', body);

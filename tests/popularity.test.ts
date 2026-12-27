@@ -11,6 +11,9 @@ import { createGateway } from '../gateway/server.ts';
 import { gatewayConfig } from '../gateway/config.ts';
 import { createTomTomAdapter } from '../gateway/tomtom.ts';
 
+const verifiedAtlacomulcoIds = localPlaces.filter(place => place.regionId === 'atlacomulco' && place.status === 'verified')
+  .map(place => place.id);
+
 test('only allowed place actions count; event replay and same-installation repeats cannot inflate a day', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'vima-popularity-test-'));
   const now = Date.UTC(2026, 9, 2, 12);
@@ -20,7 +23,7 @@ test('only allowed place actions count; event replay and same-installation repea
     installationId: 'installation-test-0001' };
   try {
     assert.deepEqual((await repository.discovery('atlacomulco')).popular, []);
-    assert.equal((await repository.discovery('atlacomulco')).featured.length, 2);
+    assert.deepEqual((await repository.discovery('atlacomulco')).featured.map(place => place.id), verifiedAtlacomulcoIds);
     assert.deepEqual(await repository.signal(base), { accepted: true });
     assert.deepEqual(await repository.signal(base), { accepted: false });
     assert.deepEqual(await repository.signal({ ...base, eventId: 'signal-test-event-0002' }), { accepted: false });
@@ -49,7 +52,8 @@ test('discovery and signal endpoints expose bounded verified places without manu
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const empty = await (await fetch(`${base}/v1/geospatial/discovery?regionId=atlacomulco`)).json();
-    assert.deepEqual(empty.popular, []); assert.equal(empty.featured.length, 2);
+    assert.deepEqual(empty.popular, []);
+    assert.deepEqual(empty.featured.map((place: { id: string }) => place.id), verifiedAtlacomulcoIds);
     const response = await fetch(`${base}/v1/geospatial/place-signals`, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         eventId: 'signal-http-event-0001', type: 'destination_confirmed', canonicalPlaceId: localPlaces[0]!.id,

@@ -27,3 +27,23 @@ test('optional image metadata and an image loading failure never change search o
   assert.deepEqual(after, before);
   assert.equal(coordinator.visible('merc', withImage, [])[0]?.image?.source, 'vima');
 });
+
+test('search uses nearby matches without a city suffix and separates distances cached for different locations', () => {
+  const coordinator = createSearchCoordinator(approvedLocalPlaces);
+  const atlacomulco = [-99.878, 19.801] as const;
+  const cdmx = [-99.225, 19.32] as const;
+  const query = 'Iglesia del Señor del Huerto';
+  const remote = { id: 'cdmx', name: query, address: 'Ciudad de México', distanceMeters: 86_000 };
+  coordinator.remember(query, [remote], atlacomulco);
+  const matches = coordinator.visible(query, [], [], undefined, undefined, atlacomulco);
+  assert.equal(matches[0]?.id, 'vima-local:santuario-senor-del-huerto-atlacomulco');
+  assert.ok((matches[0]?.distanceMeters ?? Infinity) < 1000);
+  assert.equal(matches[1]?.id, 'cdmx');
+  assert.equal(coordinator.visible(query, [], [], undefined, undefined, cdmx).some(place => place.id === 'cdmx'), false);
+  const nearCdmx = { ...remote, distanceMeters: 200 };
+  assert.equal(coordinator.visible(query, [], [], [nearCdmx], query, cdmx)[0]?.id, 'cdmx');
+  const providerDuplicate = { id: 'provider-near', canonicalId: 'tomtom:e25500d9b13c9a4da3d8a5c417bb2ba5',
+    name: 'Santuario del Señor del Huerto', address: 'Avenida Miguel Hidalgo 8, Atlacomulco', distanceMeters: 615 };
+  assert.deepEqual(coordinator.visible(query, [], [], [providerDuplicate, remote], query, atlacomulco).map(place => place.id),
+    ['vima-local:santuario-senor-del-huerto-atlacomulco', 'cdmx']);
+});

@@ -36,6 +36,12 @@ export const approvedLocalPlaces: readonly VimaLocalPlace[] = [
     name: 'Centro Universitario UAEM Atlacomulco', aliases: ['Centro Universitario Atlacomulco', 'UAEM Atlacomulco'],
     address: 'Carretera Toluca–Atlacomulco km 60, Atlacomulco',
     coordinate: [-99.84073, 19.76183], provenance: 'vima-local', regionId: 'atlacomulco', category: 'university', status: 'verified' },
+  // Centro de Atlacomulco, not the homonymous temples in other cities. OSM node 11203649915.
+  { id: 'vima-local:santuario-senor-del-huerto-atlacomulco', canonicalName: 'Santuario del Señor del Huerto',
+    name: 'Santuario del Señor del Huerto', aliases: ['Iglesia del Señor del Huerto', 'Señor del Huerto'],
+    address: 'Av. Miguel Hidalgo 8, Centro, Atlacomulco de Fabela',
+    coordinate: [-99.87296, 19.79821], provenance: 'vima-local', regionId: 'atlacomulco', category: 'place_of_worship', status: 'verified',
+    providerRefs: ['tomtom:e25500d9b13c9a4da3d8a5c417bb2ba5'] },
 ];
 
 /** Merge without filtering distant/intermunicipal results or inventing local POIs. */

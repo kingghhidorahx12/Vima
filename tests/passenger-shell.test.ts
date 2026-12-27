@@ -268,14 +268,14 @@ test('Passenger Home, Search and address controls have exactly one 0.97 press ow
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('Home and Search share one 1900 ms glow clock with matching; background and Reduced Motion stop it', async () => {
+test('Home and matching share one 1900 ms glow clock; background and Reduced Motion stop it', async () => {
   for (const reduced of [false, true]) {
     const h = createHarness({}, { reduced });
     const { SearchInputGlow, SearchPulse, useSearchCycle } = h.load('src/motion/SearchPulse.tsx');
-    function Probe({ mode, focused = false }: { mode: 'home' | 'search' | 'matching' | null; focused?: boolean }) {
+    function Probe({ mode }: { mode: 'home' | 'matching' | null }) {
       const cycle = useSearchCycle(mode !== null);
       return mode === 'matching' ? React.createElement(SearchPulse, { visible: true, expanded: false, cycle })
-        : mode ? React.createElement(SearchInputGlow, { cycle, home: mode === 'home', focused }) : null;
+        : mode ? React.createElement(SearchInputGlow, { cycle }) : null;
     }
     let tree: ReactTestRenderer;
     await act(async () => { tree = create(React.createElement(Probe, { mode: 'home' })); });
@@ -283,21 +283,8 @@ test('Home and Search share one 1900 ms glow clock with matching; background and
       const homeGlow = id(tree!, 'passenger-home-search-glow');
       assert.equal(style(homeGlow).boxShadow[0].color, '#00D68F');
       assert.equal(style(homeGlow).opacity, 0.18);
-      const homeOpacity = style(homeGlow).opacity;
       assert.equal(h.repeats.length, reduced ? 0 : 1);
       if (!reduced) assert.ok(h.animations.some((animation: { duration: number }) => animation.duration === 1900));
-      await act(async () => tree!.update(React.createElement(Probe, { mode: 'search' })));
-      assert.equal(style(id(tree!, 'passenger-active-search-glow')).opacity, 0.20);
-      await act(async () => tree!.update(React.createElement(Probe, { mode: 'search', focused: true })));
-      await act(async () => tree!.update(React.createElement(Probe, { mode: 'search', focused: true })));
-      const activeGlow = id(tree!, 'passenger-active-search-glow');
-      assert.ok(style(activeGlow).opacity > homeOpacity);
-      assert.ok(Math.abs(style(activeGlow).opacity - 0.38) < 1e-9);
-      assert.equal(h.animations.at(-1).duration, 160);
-      await act(async () => tree!.update(React.createElement(Probe, { mode: 'search' })));
-      await act(async () => tree!.update(React.createElement(Probe, { mode: 'search' })));
-      assert.equal(style(id(tree!, 'passenger-active-search-glow')).opacity, 0.20);
-      assert.equal(h.repeats.length, reduced ? 0 : 1);
       await act(async () => tree!.update(React.createElement(Probe, { mode: 'matching' })));
       assert.equal(h.repeats.length, reduced ? 0 : 1);
       assert.equal(tree!.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
@@ -384,14 +371,15 @@ test('Home shows compact pin rows and a single search target while search result
     await press(tree, '¿A dónde vamos?');
     const input = host(tree, 'TextInput');
     const fieldHeight = style(id(tree, 'passenger-search-field')).height;
-    await act(async () => input.props.onFocus());
+    const fieldBorder = style(id(tree, 'passenger-search-field')).borderColor;
+    assert.notEqual(fieldBorder, '#00D68F');
+    assert.equal(input.props.autoFocus, true);
     assert.equal(style(id(tree, 'passenger-search-field')).height, fieldHeight);
     await act(async () => input.props.onChangeText('Plaza')); await settle();
-    assert.equal(style(id(tree, 'passenger-search-field')).borderColor, '#00826F');
-    await act(async () => input.props.onBlur());
+    assert.equal(style(id(tree, 'passenger-search-field')).borderColor, fieldBorder);
     await act(async () => input.props.onChangeText('Plaz')); await settle();
-    assert.equal(style(id(tree, 'passenger-search-field')).borderColor, '#00D68F');
-    assert.ok(id(tree, 'passenger-active-search-glow'));
+    assert.equal(style(id(tree, 'passenger-search-field')).borderColor, fieldBorder);
+    assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
     const results = id(tree, 'passenger-search-results');
     const rows = results.findAllByType('Pressable' as never);
     assert.ok(rows.length >= 1);
@@ -411,7 +399,7 @@ test('Home shows compact pin rows and a single search target while search result
     assert.ok(h.animations.length > before);
     assert.ok(h.delays.includes(28));
     assert.equal(fieldHeight, 52);
-    assert.ok(id(tree, 'passenger-active-search-glow'));
+    assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-home-search-glow').length, 0);
     assert.equal(h.repeats.length, 1);
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
@@ -469,10 +457,11 @@ test('Search animates only the first five unseen canonical places, never details
       else for (const delay of [28, 56, 84, 112]) assert.ok(h.delays.includes(delay));
       assert.ok(h.animations.some((a: { value: number; duration: number }) => a.value === 1 && a.duration === 180));
       const listEnters = h.animations.filter((a: { value: number; duration: number }) => a.value === 1 && a.duration === 180).length;
-      await act(async () => input.props.onFocus());
+      await act(async () => h.setAppState('background'));
       assert.equal(rows().every(row => !row.props.animateEntry), true);
       assert.equal(h.animations.filter((a: { value: number; duration: number }) => a.value === 1 && a.duration === 180).length,
         listEnters);
+      await act(async () => h.setAppState('active'));
       offered = [{ ...initial[0]!, id: 'provider-details-update', name: 'Lugar 0 actualizado' },
         ...initial.slice(1).map(place => place.id === 'result-2' ? { ...place, canonicalId: 'canonical-2' } : place),
         { ...fixturePlaces[0]!, id: 'new-result', canonicalId: 'canonical-new', name: 'Lugar nuevo', address: 'Calle nueva' }];
@@ -490,7 +479,7 @@ test('Search animates only the first five unseen canonical places, never details
   }
 });
 
-test('Reduced Motion keeps the Home search fill, field border and stationary halos', async () => {
+test('Reduced Motion keeps the stationary Home halo and a quiet search field', async () => {
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness({}, { reduced: true });
   const tree: ReactTestRenderer = await h.render(fixture.gateway);
   try {
@@ -498,8 +487,8 @@ test('Reduced Motion keeps the Home search fill, field border and stationary hal
     assert.equal(restingStyle(id(tree, 'passenger-home-search')).backgroundColor, '#FFFFFF');
     assert.equal(style(id(tree, 'passenger-home-search-glow')).opacity, 0.18);
     await press(tree, '¿A dónde vamos?');
-    assert.equal(style(id(tree, 'passenger-search-field')).borderColor, '#00D68F');
-    assert.equal(style(id(tree, 'passenger-active-search-glow')).opacity, 0.20);
+    assert.notEqual(style(id(tree, 'passenger-search-field')).borderColor, '#00D68F');
+    assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
     assert.equal(h.repeats.length, 0);
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
@@ -572,7 +561,7 @@ test('review and confirmation put one green address panel first in the sheet con
     assert.equal(h.repeats.length, 1);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
     await press(tree, 'Solicitar viaje'); await settle();
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, undefined);
+    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
     assert.equal(h.repeats.length, 2); // Home stops before matching starts its use of the shared cycle.
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
@@ -608,7 +597,7 @@ test('destination Search places its sole input after the handle inside the measu
     assert.equal(input.props.autoFocus, true);
     assert.equal(style(id(tree, 'passenger-search-field')).height, 52);
     assert.equal(style(id(tree, 'passenger-panel-header')).paddingHorizontal, 20);
-    assert.equal(style(id(tree, 'passenger-search-field').parent!).alignSelf, 'stretch');
+    assert.equal(style(id(tree, 'passenger-search-field')).alignSelf, 'stretch');
     await act(async () => input.props.onChangeText(fixturePlaces[1]!.name)); await settle();
     assert.ok(id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-search-results').length === 1);
     assert.equal(host(tree, 'SheetBoundary').props.interaction.targetOffset, 84);
@@ -669,10 +658,10 @@ test('review, confirmation and requesting measure addresses inside content; late
     assert.ok(finishRequest);
     await act(async () => finishRequest!()); await settle();
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-address-frame').length, 0);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, undefined);
+    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
     await act(async () => fixture.controls.advance('assigned')); await settle();
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-address-frame').length, 0);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, undefined);
+    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
   } finally { finishRequest?.(); await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
@@ -946,7 +935,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(host(tree, 'PassengerMapContent').props.topOcclusion, top! + 72);
       assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-confirmation-pill').length, 0);
       assert.equal(chrome.findAllByType('Image' as never).length, 0);
-      assert.equal(style(chrome).justifyContent, 'flex-end');
+      assert.equal(chrome.findAll(node => node.props.testID === 'vima-theme-track').length, 1);
       assert.equal(chrome.props.pointerEvents, 'box-none');
       const savedButtons = id(tree, 'passenger-saved-place-buttons');
       assert.equal(style(savedButtons).gap, 20);
@@ -1676,7 +1665,11 @@ test('Passenger reviews pins, compares on the map and submits the selected quote
     assert.ok(id(tree, label('best-route')).props.accessibilityState.checked);
     assert.equal(nativeMap().findAll(node => node.props.testID === label('best-route')).length, 0);
     assert.ok(withId(label('alternate-route')).length > 0);
-    assert.ok(id(tree, 'route-map-selector')); // Both choices remain on the map when anchors overlap.
+    const selector = id(tree, 'route-map-selector');
+    const cardTop = style(selector).top;
+    await act(async () => selector.props.onLayout({ nativeEvent: { layout: { height: 66 } } }));
+    assert.equal(map().topOcclusion, cardTop + 66 + 8);
+    assert.equal(style(id(tree, 'route-map-selector')).top, cardTop);
 
     await act(async () => nativeMap().props.onRegionWillChange(region));
     assert.ok(withId(label('best-route')).length > 0);

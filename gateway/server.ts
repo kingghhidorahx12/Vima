@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { GeospatialError, type GeospatialErrorCode } from '../src/services/geospatial/contracts.ts';
 import { decodeSuggestion, decodePlace } from '../src/services/geospatial/normalize.ts';
-import { rankRegionalPlaces } from '../src/services/geospatial/regionalRanking.ts';
+import { nearbySearchRadiusMeters, normalizeSearchText, placeDistanceFrom, rankRegionalPlaces, rankingReason,
+  regionForText } from '../src/services/geospatial/regionalRanking.ts';
 import type { VimaLocalPlace } from '../src/services/geospatial/localPlaces.ts';
 import type { GatewayConfig } from './config.ts';
 import { createGatewayState } from './state.ts';
@@ -178,8 +179,9 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
         if (request.method !== 'POST' || !action) { reply(405, { error: { code: 'invalid_result' } }); return; }
         const session = state.get(id); context.sessionId = session.id;
         const input = await readBody(request, config.maxBodyBytes);
-        const sendSuggestions = (provider: Awaited<ReturnType<TomTomAdapter['search']>>, inputText: string, includeLocal: boolean) => {
-          const ranked = rankRegionalPlaces(provider.map(value => value.suggestion), includeLocal ? options.localPlaces ?? [] : [], inputText)
+        const sendSuggestions = (provider: Awaited<ReturnType<TomTomAdapter['search']>>, inputText: string, includeLocal: boolean,
+          bias: ReturnType<typeof optionalBias>) => {
+          const ranked = rankRegionalPlaces(provider.map(value => value.suggestion), includeLocal ? options.localPlaces ?? [] : [], inputText, bias)
             .slice(0, config.maxResults);
           for (const result of ranked) {
             const ref = provider.find(value => value.suggestion.id === result.id)?.reference;
@@ -202,22 +204,40 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
         }
         if (action === 'follow-up') {
           const body = allowFields(input, ['id', 'bias']); const selection = query(body.id, config);
+          const bias = optionalBias(body.bias);
           const choice = session.choices.get(selection);
           if (!choice || 'coordinate' in choice || choice.kind !== 'discover') throw new GeospatialError('no_result');
-          const provider = await adapter.followDiscover(choice, optionalBias(body.bias), context);
-          sendSuggestions(provider, choice.query ?? '', false); return;
+          const provider = await adapter.followDiscover(choice, bias, context);
+          sendSuggestions(provider, choice.query ?? '', false, bias); return;
         }
         const body = allowFields(input, ['input', 'bias']); const inputText = query(body.input, config);
-        const provider = await adapter.search(inputText, optionalBias(body.bias), action === 'autocomplete', context);
+        const bias = optionalBias(body.bias);
+        const provider = await adapter.search(inputText, bias, action === 'autocomplete', context);
+        const local = rankRegionalPlaces([], options.localPlaces ?? [], inputText, bias);
+        const discovery = provider.find(value => value.reference.kind === 'discover')?.reference;
+        const hasNearbyMatch = bias && [...local, ...provider.map(value => value.suggestion)].some(place =>
+          place.kind !== 'action' && placeDistanceFrom(place, bias) <= nearbySearchRadiusMeters &&
+          rankingReason(place, inputText, 'aliases' in place ? place.aliases : []).relevance < 3);
+        if (bias && !hasNearbyMatch && !regionForText(inputText) && normalizeSearchText(inputText).length >= 4) {
+          const reference = discovery?.kind === 'discover' ? discovery : { kind: 'discover' as const, query: inputText };
+          try {
+            const nearbyContext = { ...context, signal: AbortSignal.any([context.signal, AbortSignal.timeout(1600)]) };
+            const nearby = await adapter.followDiscover(reference, bias, nearbyContext, nearbySearchRadiusMeters);
+            sendSuggestions([...nearby, ...provider], inputText, true, bias); return;
+          } catch (error) {
+            if (context.signal.aborted) throw error;
+            // The nationwide results remain usable if the nearby query fails.
+          }
+          sendSuggestions(provider, inputText, true, bias); return;
+        }
         const actionable = action === 'autocomplete' && !provider.some(value => value.reference.kind === 'details') &&
-          rankRegionalPlaces([], options.localPlaces ?? [], inputText).length === 0
-          ? provider.find(value => value.reference.kind === 'discover') : undefined;
-        if (actionable?.reference.kind === 'discover') {
+          local.length === 0 ? discovery : undefined;
+        if (actionable?.kind === 'discover') {
           // At most one documented Suggest action is followed automatically per cycle.
-          try { sendSuggestions(await adapter.followDiscover(actionable.reference, optionalBias(body.bias), context), inputText, true); return; }
+          try { sendSuggestions(await adapter.followDiscover(actionable, bias, context), inputText, true, bias); return; }
           catch { /* Keep the explicit action selectable when Discover is unavailable. */ }
         }
-        sendSuggestions(provider, inputText, true); return;
+        sendSuggestions(provider, inputText, true, bias); return;
       }
       if (request.method !== 'POST') { reply(404, { error: { code: 'no_result' } }); return; }
       const input = await readBody(request, config.maxBodyBytes);

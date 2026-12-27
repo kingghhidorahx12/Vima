@@ -573,22 +573,24 @@ test('both passenger fit intents use measured occlusion and exclude exterior mar
   }
 });
 
-test('route labels respect scaled text footprints inside map occlusions', async () => {
+test('top route cards measure their scaled text footprint without map anchors', async () => {
   const h = createMapHarness({ reduced: true, fontScale: 2 });
   const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
   const options = [{ id: 'a', distanceKm: 2, durationMinutes: 8, route: { type: 'Feature', properties: {},
     geometry: { type: 'LineString', coordinates: [[-99.1, 19.0], [-99.0, 19.0]] } } }];
   const map = { current: { project: async ([lng]: number[]) => [190, lng === -99.1 || lng === -99 ? 530 : 310] } };
-  const scene = (right: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
-    choose: () => {}, map, cameraRevision: 1, origin: [-99.1, 19.0], destination: [-99.0, 19.0], top: 80, right, bottom: 500, width: 360 });
-  const tree: ReactTestRenderer = await h.render(scene(210));
+  let height: number | undefined;
+  const scene = React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
+    choose: () => {}, map, cameraRevision: 1, top: 80, width: 360,
+    onHeightChange: (value: number) => { height = value; } });
+  const tree: ReactTestRenderer = await h.render(scene);
   const labels = () => tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'route-map-choice-a');
   try {
     assert.equal(labels().length, 1);
-    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
-    await h.act(async () => tree.update(scene(340)));
-    assert.equal(labels().length, 1);
-    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
+    const selector = tree.root.findByProps({ testID: 'route-map-selector' });
+    await h.act(async () => selector.props.onLayout({ nativeEvent: { layout: { height: 106.5 } } }));
+    assert.equal(height, 107);
+    assert.match(labels()[0]!.props.accessibilityLabel, /^Recomendada/);
   } finally { await h.act(async () => tree.unmount()); }
 });
 
@@ -611,7 +613,7 @@ test('top route cards keep the order of the distinct paths and retain the select
   let chosen = '';
   const scene = (cameraRevision: number) => React.createElement(RouteMapOptions, {
     options, selected: 'main', disabled: false, choose: (id: string) => { chosen = id; }, map, cameraRevision,
-    origin, destination, top: 100, right: 340, bottom: 140, width: 360,
+    top: 100, width: 360, onHeightChange: () => {},
   });
   const tree: ReactTestRenderer = await h.render(scene(0));
   const radios = () => tree.root.findAllByType('Pressable' as never);
@@ -633,14 +635,12 @@ test('top route cards keep the order of the distinct paths and retain the select
   } finally { await h.act(async () => tree.unmount()); }
 });
 
-test('route labels hold briefly, fall back during a long pan and ignore late projections', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('route cards stay at the top during pans and late projections', async () => {
   const h = createMapHarness({ reduced: true });
   const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
   const option = (id: string, latitude: number, minutes: number) => ({ id, distanceKm: 2, durationMinutes: minutes,
     route: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-99.1, latitude], [-99.0, latitude]] } } });
   const options = [option('a', 19.0, 8), option('b', 19.01, 9), option('c', 19.02, 12)];
-  const origin = [-99.1, 19.0]; const destination = [-99.0, 19.01];
   const projected: number[][] = [];
   let pending: Promise<void> | undefined;
   let crowded = false;
@@ -651,25 +651,25 @@ test('route labels hold briefly, fall back during a long pan and ignore late pro
   } } };
   let chosen = '';
   const scene = (cameraRevision?: number) => React.createElement(RouteMapOptions, { options, selected: 'a', disabled: false,
-    choose: (id: string) => { chosen = id; }, map, cameraRevision, origin, destination, top: 80, right: 320, bottom: 510, width: 360 });
+    choose: (id: string) => { chosen = id; }, map, cameraRevision, top: 80, width: 360, onHeightChange: () => {} });
   const tree: ReactTestRenderer = await h.render(scene(0));
   const radios = () => tree.root.findAll(node => node.type === ('Pressable' as never) && node.props.accessibilityRole === 'radio');
   try {
     assert.equal(tree.root.findAllByType('MapLibreMarker' as never).length, 0);
     assert.ok(projected.some(([lng, lat]) => lng! > -99.1 && lng! < -99.0 && lat === 19.01));
     assert.equal(radios().length, 3);
-    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
     assert.equal(radios()[0]!.props.accessibilityState.checked, true);
     assert.equal(radios()[1]!.props.accessibilityState.checked, false);
+    assert.match(radios()[1]!.props.accessibilityLabel, /^Alternativa,/);
     await h.act(async () => radios()[1]!.props.onPress());
     assert.equal(chosen, 'b');
 
     const late = Promise.withResolvers<void>(); pending = late.promise;
     await h.act(async () => tree.update(scene(1)));
     assert.equal(radios().length, 3);
-    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
+    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
     await h.act(async () => tree.update(scene()));
-    await h.act(async () => t.mock.timers.tick(401));
     await h.act(async () => late.resolve());
     assert.equal(radios().length, 3);
     assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));

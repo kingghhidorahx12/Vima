@@ -66,17 +66,30 @@ test('Passenger representative states keep geometry while the global theme chang
       const panelColor = themeName === 'dark' ? '#14211F' : '#F7FBFB';
       assert.equal(flatten(panel.props.style).backgroundColor, panelColor);
       const search = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === '¿A dónde vamos?')!;
+      const chrome = () => tree.root.findByProps({ testID: 'passenger-top-chrome' });
+      const themeLabel = themeName === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+      const initialChrome = flatten(chrome().props.style);
+      const assertThemeSlot = () => {
+        assert.equal(chrome().findAll(node => node.props.testID === 'vima-theme-track').length, 1);
+        assert.equal(chrome().findAllByType('Pressable' as never).filter(node => node.props.accessibilityLabel === themeLabel).length, 1);
+        assert.deepEqual(flatten(chrome().props.style), initialChrome);
+      };
       await act(async () => search.props.onPress());
       assert.equal(tree.root.findAllByType('TextInput' as never).length, 1);
+      assertThemeSlot();
       assert.equal(flatten(tree.root.findByProps({ testID: 'passenger-panel-background' }).props.style).backgroundColor, panelColor);
       await act(async () => h.back()); await settle();
       const stateSignatures: unknown[] = [];
-      const signature = (state: string) => stateSignatures.push({ state,
-        actions: tree.root.findAllByType('Pressable' as never).map(node => node.props.accessibilityLabel).filter(Boolean),
+      const signature = (state: string) => {
+        assertThemeSlot();
+        stateSignatures.push({ state,
+        actions: tree.root.findAllByType('Pressable' as never).map(node => node.props.accessibilityLabel)
+          .filter(label => label && label !== themeLabel),
         addressFrames: tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length,
         sheetRadii: [flatten(tree.root.findByType('SheetBoundary' as never).props.style).borderTopLeftRadius,
           flatten(tree.root.findByType('SheetBoundary' as never).props.style).borderTopRightRadius],
-      });
+        });
+      };
       const press = async (label: string) => {
         const target = tree.root.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === label);
         assert.ok(target, `Missing Passenger action: ${label}`);

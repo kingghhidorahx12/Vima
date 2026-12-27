@@ -56,7 +56,7 @@ export function PlaceThumbnail({ place, resolveMedia, size = 48 }: { place: Plac
   const category = fallback(place);
   const color = category.tone === 'positive' ? theme.roles.positiveStrong : category.tone === 'location'
     ? theme.roles.location : category.tone === 'danger' ? theme.roles.danger : theme.roles.control;
-  return <View accessible={false} style={[styles.container, { width: size, height: size, backgroundColor: theme.roles.subtleSurface }]}>
+  return <View accessible={false} style={[styles.container, { width: size, height: size, backgroundColor: theme.roles.positiveWash }]}>
     <VimaGlyph name={category.icon} color={color} />
     {media && (!(productMedia || qaCredentials) || headers) && failedKey !== media.cacheKey ? <Image key={media.cacheKey}
       source={{ uri: media.uri, cacheKey: media.cacheKey,

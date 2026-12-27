@@ -1,5 +1,12 @@
 # Estado real del proyecto
 
+## Passenger · búsqueda cercana y comparación de rutas
+
+- En `SVID_20261227_094621_1.mp4`, «Iglesia del Señor del Huerto» colocó primero un templo de Ciudad de México. En el Gateway publicado se reprodujo el santuario local a 615 m, detrás de tres homónimos a más de 60 km. Passenger usa la ubicación del dispositivo como referencia de búsqueda, muestra la distancia cuando se conoce y distingue la caché por posición. El Gateway prioriza coincidencias cercanas sin excluir destinos lejanos. Si faltan coincidencias próximas, intenta una consulta complementaria a TomTom en un radio de 15 km, con 1.6 s de plazo y conservando la respuesta nacional.
+- El catálogo incorpora el Santuario del Señor del Huerto del centro de Atlacomulco con el alias del video. Se contrastó el detalle TomTom con la referencia cartográfica y se vincula solo esa identidad para evitar un duplicado. Los templos homónimos conservan sus identidades. [Plan municipal](https://sedui.edomex.gob.mx/sites/sedui.edomex.gob.mx/files/files/planes_municipales/edomex/P.M.D.UA_.pdf#page=121) · [Nodo del santuario](https://www.openstreetmap.org/node/11203649915).
+- La búsqueda pierde el borde brillante. Los paneles usan la paleta de Inicio, Sol/Luna permanece arriba a la derecha y el mensaje al confirmar ubicaciones queda centrado. Las tarjetas de tarifas permanecen en la fila superior, ordenadas por el lado de su trazo y con las etiquetas «Recomendada» y «Alternativa». La cámara reserva el alto medido de la fila.
+- Pendiente comprobar en Android físico la búsqueda sin escribir el municipio, el teclado, los paneles en ambos temas y la comparación de tres rutas.
+
 ## Silueta de la tarjeta de Inicio Passenger
 
 - En la revisión de `SVID_20261227_092239_1.mp4`, el destino queda oculto hasta asentarse el panel y la fila superior de tarifas pierde el orden visual de las alternativas. Con la cabecera y el contenido medidos, la revisión ahora encuadra los dos pines durante la transición. El encuadre comparativo usa el menor margen lateral simétrico que libra los controles del mapa.

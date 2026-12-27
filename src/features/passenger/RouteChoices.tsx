@@ -105,7 +105,7 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
               {options.map((option, i) => {
                 const picked = option.id === quote.id;
                 const data = routeOptionEstimate(option);
-                const title = i === 0 ? 'Ruta recomendada' : 'Alternativa ' + i;
+                const title = i === 0 ? 'Ruta recomendada' : 'Alternativa';
                 const via = snapshot(option)?.route.conditions?.mainRoad;
                 const notice = routeNoticeText(option);
                 return <Pressable key={option.id} testID={'passenger-route-picker-' + option.id} accessibilityRole="radio"

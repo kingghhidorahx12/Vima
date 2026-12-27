@@ -183,6 +183,40 @@ test('HTTP Suggest follows at most one necessary discoverAction and resolves its
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
+test('nearby Discover fills a Suggest gap while retaining the nationwide choice and the original session', async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const far = { ...providerPlace, id: 'far-temple', title: 'Iglesia del Huerto', distanceInMeters: 85_000,
+    position: undefined, subtitles: ['Ciudad de México'] };
+  const near = { ...providerPlace, id: 'near-temple', title: 'Iglesia del Huerto de San Juan', distanceInMeters: 500 };
+  let localUnavailable = false;
+  const adapter = createTomTomAdapter('dummy-key', config, async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/suggest')) return Response.json({ results: [far] });
+    if (String(url).endsWith('/discover'))
+      return localUnavailable ? new Response('', { status: 503 }) : Response.json({ results: [near] });
+    return Response.json(near);
+  });
+  const server = createGateway(config, adapter);
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const client = createGeospatialClient(createApiClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    async () => null, { development: true }), 2000);
+  try {
+    const session = await client.startPlacesSession();
+    const found = await session.autocomplete('Iglesia del Huerto', undefined, [-99.885, 19.792]);
+    assert.deepEqual(found.map(place => place.name), [near.title, far.title]);
+    assert.deepEqual(JSON.parse(String(calls[1]?.init?.body)).filters.geometry,
+      { type: 'circle', center: [-99.885, 19.792], radiusInMeters: 15_000 });
+    const pick = await session.resolve(found[0]!.id);
+    assert.deepEqual(pick.coordinate, position);
+    const ids = calls.map(call => new Headers(call.init?.headers).get('Session-Id'));
+    assert.ok(ids[0]); assert.equal(new Set(ids).size, 1);
+    localUnavailable = true;
+    const fallback = await client.startPlacesSession();
+    assert.deepEqual((await fallback.autocomplete('Iglesia del Huerto', undefined, [-99.885, 19.792])).map(place => place.name), [far.title]);
+    await fallback.close();
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
 test('provider diagnostics report only bounded structure before a malformed Details result is rejected', async () => {
   const events: ProviderDiagnostic[] = [];
   const upstream = { id: 'raw-provider-id', type: 'area', title: 'Centro Universitario UAEM Atlacomulco',

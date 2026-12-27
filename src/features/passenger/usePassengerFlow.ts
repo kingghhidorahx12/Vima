@@ -56,7 +56,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const [savedPicker, setSavedPicker] = useState<SavedSlot | 'favorite' | null>(null);
   const [search, setSearch] = useState('');
   const [searchCoordinator] = useState(() => createSearchCoordinator(approvedLocalPlaces));
-  const [followUpResults, setFollowUpResults] = useState<{ query: string; results: readonly PlaceSuggestion[] }>();
+  const [followUpResults, setFollowUpResults] = useState<{ query: string; biasKey?: string; results: readonly PlaceSuggestion[] }>();
   const quoteOperation = useRef<{ draft: string; id: string } | undefined>(undefined);
   const [quoteExpired, setQuoteExpired] = useState(false);
   const [routeSelection, setRouteSelection] = useState<{ groupId: string; quoteId: string }>();
@@ -79,6 +79,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const origin = originChoice?.place ?? location.data ?? null;
   // An address is supplemental. Never let a late lookup change a quote key or replace a chosen pickup.
   const gps = location.data;
+  const searchBias = gps?.coordinate ?? origin?.coordinate;
+  const searchBiasKey = searchBias?.join(',');
   const address = useQuery({ queryKey: ['passenger', gateway.scope, 'gps-address', gps?.id, gps?.coordinate],
     enabled: !!gateway.reversePlace && !!gps && !gps.address && gps.id.startsWith('current-location:'),
     queryFn: async ({ signal }) => (await gateway.reversePlace!(gps!.coordinate, signal))?.address ?? '',
@@ -90,14 +92,14 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const discovery = useQuery({ queryKey: ['passenger', gateway.scope, 'discovery', discoveryRegion],
     queryFn: ({ signal }) => gateway.discoverPlaces?.(discoveryRegion, signal) ?? Promise.resolve({ popular: [], featured: [] }),
     enabled: field !== null && !search.trim() && !!gateway.discoverPlaces, retry: false, staleTime: 60_000 });
-  const places = useQuery({ queryKey: ['passenger', gateway.scope, 'places', field, search, origin?.coordinate],
+  const places = useQuery({ queryKey: ['passenger', gateway.scope, 'places', field, search, searchBiasKey],
     queryFn: async ({ signal }) => {
-      const results = gateway.suggestPlaces ? await gateway.suggestPlaces(search, signal, origin?.coordinate)
+      const results = gateway.suggestPlaces ? await gateway.suggestPlaces(search, signal, searchBias)
         : await gateway.findPlaces(search, signal);
-      if (!signal.aborted) searchCoordinator.remember(search, results);
+      if (!signal.aborted) searchCoordinator.remember(search, results, searchBias);
       return results;
     }, enabled: field !== null && search.trim().length > 0, retry: false, gcTime: 0, staleTime: 0,
-    placeholderData: previous => previous });
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[5] === searchBiasKey ? previous : undefined });
   const geography = useQuery({ queryKey: ['passenger', gateway.scope, 'geography', field, search, origin?.coordinate],
     queryFn: async ({ signal }) => gateway.findPlaces(search, signal),
     enabled: field !== null && isGeographicQuery(search), retry: false, staleTime: 0 });
@@ -222,8 +224,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     try {
       if ('kind' in value && value.kind === 'action') {
         if (!gateway.followPlaceAction) throw new Error('search_unavailable');
-        const results = await gateway.followPlaceAction(value.id, controller.signal, origin?.coordinate);
-        if (!controller.signal.aborted) setFollowUpResults({ query: search, results });
+        const results = await gateway.followPlaceAction(value.id, controller.signal, searchBias);
+        if (!controller.signal.aborted) setFollowUpResults({ query: search, biasKey: searchBiasKey, results });
         return;
       }
       const resolved = await gateway.resolvePlace(value.id, controller.signal);
@@ -237,8 +239,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     cancelSelection();
     const controller = new AbortController(); selection.current = controller; setResolving(true);
     try {
-      const results = await gateway.searchPlaces(search, controller.signal, origin?.coordinate);
-      if (!controller.signal.aborted) setFollowUpResults({ query: search, results });
+      const results = await gateway.searchPlaces(search, controller.signal, searchBias);
+      if (!controller.signal.aborted) setFollowUpResults({ query: search, biasKey: searchBiasKey, results });
     } catch (error) {
       if (!controller.signal.aborted) setSelectionError(error instanceof Error ? error : new Error('search_unavailable'));
     } finally { if (selection.current === controller) { selection.current = undefined; setResolving(false); } }
@@ -370,10 +372,11 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     } catch { setSelectionError(new Error('No se pudo eliminar el lugar')); }
   };
   const error = activeError ?? selectionError ?? (requestCurrent ? request.error : null) ?? (commandCurrent ? command.error : null) ?? trip.error ?? quote.error ?? recents.error ?? favorites.error ?? savedSlots.error ?? places.error;
+  const currentFollowUp = followUpResults?.query === search && followUpResults.biasKey === searchBiasKey ? followUpResults : undefined;
   const visiblePlaces = search.trim() ? searchCoordinator.visible(search, favorites.data ?? [],
     [...(geography.data ?? []), ...(recents.data ?? [])],
-    followUpResults?.query === search ? followUpResults.results : places.data,
-    followUpResults?.query === search || !places.isPlaceholderData ? search : undefined) : [];
+    currentFollowUp?.results ?? places.data,
+    currentFollowUp || !places.isPlaceholderData ? search : undefined, searchBias) : [];
   return { activeReady, activeError, phase, connection, quoteExpired, origin: displayOrigin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
     locationAvailable: !!location.data, locationLoading: location.isPending, canUseCurrentLocation: validPlace(location.data),
     savedPicker, useCurrentLocationForSavedSlot, field, search, setSearch: (value: string) => {

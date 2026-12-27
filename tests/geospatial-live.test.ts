@@ -87,7 +87,7 @@ test('local Discovery IDs resolve and quote from the verified catalog without a 
     assert.deepEqual(quote.route.geometry.coordinates.at(-1), local.coordinate);
   }
   assert.deepEqual(paths, ['/v1/geospatial/discovery?regionId=atlacomulco',
-    '/v1/passenger/quotes', '/v1/passenger/quotes']);
+    ...discovery.featured.map(() => '/v1/passenger/quotes')]);
 });
 
 test('local resolution closes provider search and retains session validation for external IDs', async () => {
