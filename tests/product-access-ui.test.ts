@@ -369,13 +369,14 @@ test('Viajes, Pagos and Perfil open only with corresponding product boundaries',
 const textNode = (tree: ReactTestRenderer, value: string) =>
   tree.root.findAllByType('Text' as never).find(node => React.Children.toArray(node.props.children).join('') === value);
 
-test('session restoration centers the title, copy and each step in both themes', async () => {
+test('startup keeps one centered live status without the old checklist or duplicate controls', async () => {
   for (const dark of [false, true]) {
     const h = harness({}, dark);
     const tree: ReactTestRenderer = await h.renderRestoration(false);
     try {
-      for (const value of ['Restaurando tu sesión', 'Recuperamos tu cuenta y comprobamos si tienes un viaje para continuar.',
-        'Verificando tu cuenta', 'Recuperando tu viaje', 'Preferencias listas']) {
+      assert.equal(textNode(tree, 'Preferencias listas'), undefined);
+      assert.equal(tree.root.findAllByType('ActivityIndicator' as never).length, 1);
+      for (const value of ['Verificando tu cuenta']) {
         const text = textNode(tree, value);
         assert.ok(text);
         assert.ok(text.props.style.flat(Infinity).some((style: { textAlign?: string } | undefined) => style?.textAlign === 'center'));

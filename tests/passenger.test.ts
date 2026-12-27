@@ -405,6 +405,24 @@ test('clearing or whitespace-only search cancels Suggest, removes loading and ig
   } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
 });
 
+test('Passenger receives the GPS fix before the address and ignores geocoder coordinate drift', async () => {
+  const address = deferred<Place | null>();
+  const gps = { ...fixturePlaces[0]!, id: 'current-location:here', address: '' };
+  const fixture = createPassengerFixtureGateway(clock, { locate: async () => gps });
+  const h = createHarness();
+  const tree: ReactTestRenderer = await h.render({ ...fixture.gateway, reversePlace: () => address.promise });
+  try {
+    await settle(h);
+    const map = () => nativeNode(tree, 'PassengerMapContent').props;
+    assert.deepEqual(map().currentLocation.coordinate, gps.coordinate);
+    assert.equal(map().origin.address, '');
+    await h.act(async () => address.resolve(fixturePlaces[1]!)); await settle(h);
+    assert.equal(map().origin.address, fixturePlaces[1]!.address);
+    assert.equal(map().origin.id, gps.id);
+    assert.deepEqual(map().origin.coordinate, gps.coordinate);
+  } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
+});
+
 test('destination is editable while locating; late automatic origin never overwrites manual choice', async () => {
   const location = deferred<Place | null>();
   const fixture = createPassengerFixtureGateway(clock, { locate: () => location.promise });
@@ -668,9 +686,9 @@ test('rendered passenger flow preserves the actual shell/map instance across mat
       assert.deepEqual(interaction.allowedOffsets, [interaction.targetOffset]);
       assert.equal(tree.root.findAll((node) => node.props.accessibilityRole === 'adjustable').length, 0);
     };
-    assertSingleSheetSnap();
+    assert.equal(nativeNode(tree, 'SheetBoundary').props.interaction.allowedOffsets.length, 2);
     assert.ok(text(tree).includes('¿A dónde vamos?'));
-    const lockup = tree.root.findAll((node) => String(node.type) === 'Image' &&
+    const lockup = tree.root.findByProps({ testID: 'passenger-top-chrome' }).findAll((node) => String(node.type) === 'Image' &&
       String(node.props.source).endsWith('vima_header_lockup_final.png'));
     assert.equal(lockup.length, 0);
     assert.ok(tree.root.findAllByType('Pressable' as never).some(node => node.props.accessibilityLabel === 'Cambiar a modo oscuro'));
@@ -801,7 +819,8 @@ test('header and Android back return drafts home without unmounting the shell or
       await settle(h);
       if (confirmed) await h.act(async () => press(tree, 'Confirmar ubicaciones'));
       await h.act(async () => confirmed ? assert.equal(h.back(), true) : press(tree, 'Volver'));
-      assert.ok(text(tree).includes('Destinos recientes'));
+      assert.ok(text(tree).includes('¿A dónde vamos?'));
+      assert.ok(tree.root.findByProps({ accessibilityLabel: 'Expandir destinos' }));
       assert.equal(nativeNode(tree, 'PassengerMapContent').props.destination, null);
       assert.equal(h.mounted.map, 1);
     }
@@ -1089,7 +1108,7 @@ test('Home previews a destination and keeps full details, saved slots and direct
     await settle(h);
     await h.act(async () => tree.root.findByProps({ testID: 'passenger-map-surface' }).props.onLayout({ nativeEvent: { layout: { height: 1000, width: 390 } } }));
     assert.ok(!text(tree).includes('Lugares guardados'));
-    assert.ok(text(tree).includes('Destinos recientes'));
+    assert.ok(!text(tree).includes('Destinos recientes'));
     assert.equal(text(tree).includes('Frecuentes'), false);
     assert.equal(text(tree).includes('Cuarto reciente'), false);
     assert.equal(tree.root.findAllByType('ExpoImage' as never).length, 0);

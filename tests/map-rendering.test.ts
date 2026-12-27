@@ -440,7 +440,8 @@ test('location animates only its outer ring, stops in background and remains opa
     const place = { id: 'p', coordinate: [0, 0] };
     const tree: ReactTestRenderer = await h.render(React.createElement(PassengerUserLocation, { place }));
     const core = tree.root.findAllByType('View' as never).find(node =>
-      Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)).backgroundColor === '#3B82F6');
+      Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)).backgroundColor ===
+        h.load('src/design/themes/light.ts').lightTheme.roles.positiveStrong);
     assert.ok(core); assert.equal(Object.assign({}, ...[core.props.style].flat(Infinity).filter(Boolean)).opacity, 1);
     assert.equal(h.calls.some((c: unknown[]) => c[0] === 'repeat'), !reduced);
     const repeats = h.calls.filter((c: unknown[]) => c[0] === 'repeat').length;
@@ -566,7 +567,8 @@ test('route labels respect scaled text footprints inside map occlusions', async 
   } finally { await h.act(async () => tree.unmount()); }
 });
 
-test('route labels project real paths and ignore a late projection during camera movement', async () => {
+test('route labels hold briefly, fall back during a long pan and ignore late projections', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const h = createMapHarness({ reduced: true });
   const { RouteMapOptions } = h.load('src/features/passenger/RouteMapOptions.tsx');
   const option = (id: string, latitude: number, minutes: number) => ({ id, distanceKm: 2, durationMinutes: minutes,
@@ -599,8 +601,9 @@ test('route labels project real paths and ignore a late projection during camera
     const late = Promise.withResolvers<void>(); pending = late.promise;
     await h.act(async () => tree.update(scene(1)));
     assert.equal(radios().length, 3);
-    assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
+    assert.ok(tree.root.findByProps({ testID: 'route-map-anchors' }));
     await h.act(async () => tree.update(scene()));
+    await h.act(async () => t.mock.timers.tick(401));
     await h.act(async () => late.resolve());
     assert.equal(radios().length, 3);
     assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));

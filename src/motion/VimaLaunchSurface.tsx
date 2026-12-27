@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
 import { fadeTo } from './helpers';
@@ -42,17 +42,18 @@ export function VimaLaunchSurface({ ready: contentReady, active = true }: { read
   return <Animated.View testID="vima-launch-surface" pointerEvents={ready ? 'none' : 'auto'} accessibilityElementsHidden={ready}
     style={[styles.surface, { backgroundColor: theme.roles.background }, surfaceStyle]}>
     <Animated.View style={[styles.brand, brandStyle]}>
-      <Image source={require('../../assets/brand/vima_splash_lockup_final.png')} style={styles.symbol}
+      <Image source={theme.name === 'dark' ? require('../../assets/brand/vima_app_icon_final_1024.png')
+        : require('../../assets/brand/vima_header_lockup_final.png')} style={theme.name === 'dark' ? styles.darkLogo : styles.symbol}
         resizeMode="contain" accessibilityLabel="Vima" />
     </Animated.View>
-    {!ready ? <>
-      <ActivityIndicator color={theme.roles.positiveStrong} />
+    <View style={styles.status}>
+      <ActivityIndicator animating={!ready} color={theme.roles.positiveStrong} />
       <VimaText variant="bodyRegular" accessibilityLiveRegion="polite">Preparando el mapa…</VimaText>
-      {stalled ? <Pressable accessibilityRole="button" accessibilityLabel="Continuar mientras carga"
+    </View>
+      {stalled && !ready ? <Pressable accessibilityRole="button" accessibilityLabel="Continuar mientras carga"
         onPress={() => setReleased(true)} style={styles.continue}>
         <VimaText variant="bodyMedium">Continuar mientras carga</VimaText>
       </Pressable> : null}
-    </> : null}
   </Animated.View>;
 }
 
@@ -60,6 +61,8 @@ const styles = StyleSheet.create({
   surface: { ...StyleSheet.absoluteFill,
     alignItems: 'center', justifyContent: 'center', gap: 16, zIndex: 20 },
   continue: { minHeight: 48, padding: 12, justifyContent: 'center' },
-  brand: { width: 280, height: 280 * 9 / 16 },
+  status: { minHeight: 56, alignItems: 'center', gap: 12 },
+  brand: { width: 174, height: 56, alignItems: 'center', justifyContent: 'center' },
+  darkLogo: { width: 64, height: 64, borderRadius: 16 },
   symbol: { width: '100%', height: '100%' },
 });

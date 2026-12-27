@@ -12,7 +12,7 @@ import { geospatialClientConfig } from '../../services/geospatial/config';
 import { createPassengerLiveGateway } from '../../services/geospatial/passengerGateway';
 import { mobilePersonalPlaces } from '../../services/geospatial/mobilePersonalPlaces';
 import { mobileInstallationId } from '../../services/geospatial/mobileInstallation';
-import { locateCurrentPlace } from '../../services/location/currentPlace';
+import { locateCoordinates } from '../../services/location/currentPlace';
 import { createMatchingClient } from '../../services/matching/client';
 import type { MatchingIdentity } from '../../services/matching/contracts';
 import { productAuthClient, ProductAuthClientError } from '../../services/auth/productSession';
@@ -116,7 +116,7 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
   useEffect(() => () => scope.close(), [scope]);
   const [gateway] = useState(() => {
     const client = createGeospatialClient(scope.api, geospatialClientConfig.timeoutMs);
-    return createPassengerLiveGateway(client, signal => locateCurrentPlace(signal, client.reverseGeocode),
+    return createPassengerLiveGateway(client, locateCoordinates,
       mobilePersonalPlaces, mobileInstallationId, process.env.EXPO_PUBLIC_VIMA_API_BASE_URL,
       { matching: createMatchingClient(scope.api, { context: 'passenger' }), accountId: session.identity.accountId, available: session.identity.matchingAvailable, compareRoutes: true });
   });

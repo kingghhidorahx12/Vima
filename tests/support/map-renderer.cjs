@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const React = require('react');
 const renderer = require('react-test-renderer');
-const { transformSync } = require('@babel/core');
+const compileUI = require('./compile-ui.cjs');
 
 function createMapHarness({ reduced = false, realMotion = false, realTheme = false, fontScale = 1, fileOverrides = {}, externalOverrides = {} } = {}) {
   const root = path.resolve(__dirname, '../..');
@@ -73,10 +73,7 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
     if (modules.has(absolute)) return modules.get(absolute).exports;
     if (absolute.endsWith('.json')) return JSON.parse(fs.readFileSync(absolute, 'utf8'));
     const module = { exports: {} }; modules.set(absolute, module);
-    const code = transformSync(fs.readFileSync(absolute, 'utf8'), { filename: absolute, configFile: false, babelrc: false,
-      presets: [['@babel/preset-typescript', { allExtensions: true, isTSX: absolute.endsWith('.tsx') }]],
-      plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'],
-    }).code;
+    const code = compileUI(absolute);
     const localRequire = id => {
       if (overrides[id]) return overrides[id];
       if (id.endsWith('.png')) return 1;

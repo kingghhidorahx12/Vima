@@ -71,6 +71,38 @@ test('product transport completes a real Gateway 25-second idle long-poll and re
   }
 });
 
+test('cold start retries a timed out me read once and ignores its late result', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls: string[] = [];
+  let late!: (response: Response) => void;
+  const auth = createProductAuthClient('https://gateway.test', store(), async url => {
+    calls.push(new URL(String(url)).pathname);
+    if (calls.length === 1) return new Promise(resolve => { late = resolve; });
+    return Response.json(account);
+  });
+  const read = auth.current(undefined, false, true);
+  await settle();
+  t.mock.timers.tick(6001); await settle();
+  assert.equal((await read)?.accountId, accountId);
+  late(Response.json({ ...account, displayName: 'obsolete' })); await settle();
+  assert.equal((await auth.current())?.displayName, account.displayName);
+  assert.deepEqual(calls, ['/v1/auth/me', '/v1/auth/me']);
+});
+
+test('cold start never repeats a refresh on timeout', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls: string[] = [];
+  const storage = store(JSON.stringify({ ...grant, accessExpiresAt: Date.now() - 1 }));
+  const auth = createProductAuthClient('https://gateway.test', storage, async url => {
+    calls.push(new URL(String(url)).pathname);
+    return new Promise<Response>(() => {});
+  });
+  const read = assert.rejects(auth.current(undefined, false, true), /timeout/);
+  await settle(); t.mock.timers.tick(12001); await read;
+  assert.deepEqual(calls, ['/v1/auth/refresh']);
+  assert.ok(storage.value());
+});
+
 test('matching propagates its 30-second budget and cancellation through product transport', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let started = 0; let aborted = 0; let errors = 0;

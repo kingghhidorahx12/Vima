@@ -176,7 +176,15 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const searchCycle = useSearchCycle(focused && (homeFloatingSearch ||
     !!flow.field && searchAction === 'results' || matching && pulseVisible));
   const searchBorder = useSearchFocusBorder(searchFocused);
-  const homeRecentLimit = 1;
+  const [homeExpanded, setHomeExpanded] = useState(false);
+  const homeRecentLimit = homeExpanded ? 4 : 1;
+  const homeRestHeight = Math.max(sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[0]! / 100,
+    Math.min(216, sheetFrameHeight * 0.58));
+  const homeOpenHeight = Math.max(homeRestHeight,
+    Math.min(sheetFrameHeight * 0.72, 252 + 60 * Math.min(4, flow.recents.length)));
+  const settleHome = useCallback((offset: number) => {
+    setHomeExpanded(offset < sheetFrameHeight - (homeRestHeight + homeOpenHeight) / 2);
+  }, [homeOpenHeight, homeRestHeight, sheetFrameHeight]);
   const pickingMap = searchAction === 'map' || searchAction === 'contribute-map';
   const snap: SheetSnap = pickingMap ? 0 : flow.field ? 2 : 1;
   // A measurement generation is not React identity: the visible header and viewport stay mounted.
@@ -220,11 +228,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const interaction = useMemo(() => {
     if (sheetFrameHeight <= 0) return undefined;
     if (homeFloatingSearch) {
-      // Reserve search, shortcuts and one recent destination without resizing on async data.
-      // Smaller screens keep a bounded native scroll and at least half of the map.
-      const panelHeight = Math.min(sheetFrameHeight * 0.50, 252);
-      const targetOffset = sheetFrameHeight - panelHeight;
-      return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
+      const closed = sheetFrameHeight - homeRestHeight;
+      const expanded = sheetFrameHeight - homeOpenHeight;
+      const positions = createRideSheetInteraction(sheetFrameHeight, homeExpanded ? expanded : closed, [closed, expanded]);
+      return { ...positions, minOffset: expanded, maxOffset: closed, activeOffsetY: [-8, 8] as [number, number] };
     }
     const base = rideSheetGeometry(sheetFrameHeight, snap);
     if (compactConfirmation) {
@@ -242,6 +249,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     const targetOffset = sheetFrameHeight - visibleHeight;
     return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
   }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch,
+    homeExpanded, homeRestHeight, homeOpenHeight,
     compactConfirmation, contentMeasure?.key, headerMeasure?.key, measureKey]);
   const measuredForCurrentGeneration = headerMeasure?.key === measureKey && contentMeasure?.key === measureKey &&
     viewportMeasure?.key === measureKey;
@@ -251,7 +259,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   // Layout can reach its final size before the sheet's translate finishes.
   // Route commands wait for the real visible footprint to reach that size. An
   // identical next-phase height needs no new native callback (or camera command).
-  // Home layout/scroll and sheet timing stay unchanged.
+  // Keep camera updates independent of the Home drag and of route-label placement.
   const routeSheetSettled = settledSheetHeight !== undefined && visibleSheetHeight !== undefined &&
     Math.abs(visibleSheetHeight - settledSheetHeight) < 1;
   const routeViewportActive = !flow.field && (reviewing || flow.phase === 'confirm' || flow.phase === 'requesting' || matching);
@@ -275,7 +283,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const bottomFootprint = Math.max(0, height - usefulHeight);
   const controlsBottomGap = homeFloatingSearch ? mapControlGap : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
-  const controlsVisible = mapReady && !mapFailed && controlsRoom >= mapControlsHeight(1);
+  const controlsVisible = mapReady && !mapFailed && (!flow.field || pickingMap) && controlsRoom >= mapControlsHeight(1);
   const recenterVisible = controlsVisible && (routeCanRecenter || !!flow.currentLocation) && controlsRoom >= mapControlsHeight(2);
   const basicControls = recenterVisible ? 2 : 1;
   const compassFits = controlsRoom >= mapControlsHeight(basicControls + 1);
@@ -382,9 +390,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   };
   const header = <View ref={headerNode} testID="passenger-sheet-header" onTouchStart={dismissKeyboard}
     onLayout={(event) => { if (currentMeasureKey.current === measureKey) setHeaderMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
-    <View testID="passenger-panel-header" style={[styles.sheetHeader, detachedPanel && styles.detachedPanelHeader]}>
-      {detachedPanel ? <View testID="passenger-panel-background" pointerEvents="none"
-        style={[styles.detachedPanelBackground, homeFloatingSearch && styles.homePanelBackground,
+    <View testID="passenger-panel-header" style={[styles.sheetHeader, detachedPanel && styles.detachedPanelHeader, homeFloatingSearch && styles.homeHeader]}>
+      {destinationSearchFloating ? <View testID="passenger-panel-background" pointerEvents="none"
+        style={[styles.detachedPanelBackground,
           { height: sheetFrameHeight, backgroundColor: theme.roles.surface }]} /> : null}
       {homeFloatingSearch ? <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
         <QuickPlace label="Casa" icon="home"
@@ -393,7 +401,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           onPress={() => flow.savedSlots.work ? choosePlace(flow.savedSlots.work, 'destination') : openSavedPicker('work')} />
         <QuickPlace label="Favoritos" icon="favorite" onPress={() => setHomePanel('favorites')} />
       </View> : null}
-      <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />
+      {homeFloatingSearch ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: homeExpanded }}
+        accessibilityLabel={homeExpanded ? 'Contraer destinos' : 'Expandir destinos'}
+        onPress={() => setHomeExpanded(open => !open)} hitSlop={{ top: 8, bottom: 8 }} style={styles.grab}>
+        <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />
+      </Pressable> : <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />}
       {homeFloatingSearch ? <Animated.View testID="passenger-home-search-frame"
         style={[styles.homeSearchFrame, homeSearchPress.style]}>
         <SearchInputGlow cycle={searchCycle} home /><Pressable testID="passenger-home-search"
@@ -415,7 +427,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     </View>
   </View>;
   const goHome = () => {
-    setRouteFitRequestId(undefined); dismissKeyboard(); setIncident(null); setLayersOpen(false);
+    setHomeExpanded(false); setRouteFitRequestId(undefined); dismissKeyboard(); setIncident(null); setLayersOpen(false);
     setSearchAction('results'); setSelectedCoordinate(null);
     if (!flow.returnHome()) return;
     setHomePanel('home'); setReviewedDraft(undefined);
@@ -428,6 +440,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     if (layersOpen) { setLayersOpen(false); return; }
     if (flow.field) { setSearchAction('results'); setSelectedCoordinate(null); flow.closeField(); return; }
     if (homePanel !== 'home') { setHomePanel('home'); return; }
+    if (homeFloatingSearch && homeExpanded) { setHomeExpanded(false); return; }
     if (!flow.returnHome()) return;
     setReviewedDraft(undefined); setMapUserControlled(false);
   };
@@ -452,7 +465,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     pointerEvents={detachedPanel ? 'box-none' : undefined}>
     <Animated.View ref={viewportNode} testID="passenger-sheet-viewport"
     pointerEvents={detachedPanel ? 'box-none' : undefined}
-    style={[styles.fill, detachedPanel && styles.detachedPanelContent]}
+    style={[styles.fill, detachedPanel && styles.detachedPanelContent, homeFloatingSearch && styles.homeViewport]}
     onLayout={(event) => { if (currentMeasureKey.current === measureKey) setViewportMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
     {flow.connection !== 'online' ? <ElementEntrance timing={motionTimings.state}>
       <StatusNotice>Sin conexión · Intentando reconectar</StatusNotice></ElementEntrance> : null}
@@ -571,13 +584,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.recents.map(place => <PlaceRow key={place.id} place={place} rich presentation="list" resolveMedia={gateway.resolvePlaceMedia}
           onPress={() => choosePlace(place, 'destination')} />)}
       </> : flow.phase === 'home' ? <>
-        <View style={[styles.recentHeader, styles.homeRecentHeader]}>
+        {homeExpanded ? <View style={[styles.recentHeader, styles.homeRecentHeader]}>
           <VimaText variant="bodyMedium" accessibilityRole="header" style={styles.homeRecentTitle}>Destinos recientes</VimaText>
           {flow.recents.length > homeRecentLimit ? <TextAction label="Ver todos" onPress={() => setHomePanel('recents')} /> : null}
-        </View>
+        </View> : null}
         {flow.recents.slice(0, homeRecentLimit).map((place) => <PlaceRow key={place.id} place={place} presentation="shortcut"
           disambiguate={flow.recents.some(other => other.id !== place.id && other.name === place.name)}
           onPress={() => choosePlace(place, 'destination')} />)}
+        {!homeExpanded && flow.recents.length > 1 ? <TextAction label="Ver todos" onPress={() => setHomePanel('recents')} /> : null}
         {!flow.recents.length ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
       </> : compactConfirmation ? <>
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
@@ -707,7 +721,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           mapControlsVisible={controlsVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
-        sheet={{ interaction, header, headerPanEnabled: !homeFloatingSearch, fixedViewport: homeFloatingSearch,
+        sheet={{ interaction, header,
+          backdrop: homeFloatingSearch ? <HomeBackdrop /> : undefined,
+          onSnap: homeFloatingSearch ? settleHome : undefined,
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
           style: [styles.sheet, detachedPanel && styles.detachedSheet,
           !detachedPanel && roundedPassengerSheet && styles.roundedPassengerSheet], onVisibleHeightChange: reportVisibleSheetHeight }}
@@ -715,7 +731,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       <View testID="passenger-top-chrome" pointerEvents="box-none" onTouchStart={dismissKeyboard}
         onLayout={event => setTopChromeHeight(event.nativeEvent.layout.height)}
         style={[styles.topChrome, homeNormal && styles.homeTopChrome, { top: homeNormal ? topInset + 8 : topFrameShift + 8 }]}>
-        {homeNormal ? <VimaThemeToggle touchSize={44} /> : <>
+        {homeNormal ? <VimaThemeToggle segmented touchSize={44} /> : <>
           {!matching && !assignment && flow.phase !== 'requesting' ? <Animated.View style={backPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Volver"
             onPressIn={backPress.onPressIn} onPressOut={backPress.onPressOut} onPress={goBack}
             style={({ pressed }) => [styles.headerSide, { backgroundColor: theme.roles.elevatedSurface },
@@ -756,6 +772,18 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       onTrips={boundaries.trips} onPayments={boundaries.payments} onProfile={boundaries.account} />
     <VimaLaunchSurface active={focused} ready={(mapReady || mapFailed) && settledSheetHeight !== undefined && mapWidth > 0} />
     {boundaries.renderRestoration?.({ ready: flow.activeReady, error: flow.activeError, retry: flow.retry })}
+  </View>;
+}
+
+function HomeBackdrop() {
+  const theme = useVimaTheme();
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
+    <View style={styles.waveClip}>
+      <View style={[styles.wave, { backgroundColor: theme.roles.waveBack }]} />
+      <View style={[styles.wave, styles.waveFront, { backgroundColor: theme.roles.waveFront }]} />
+    </View>
+    <View testID="passenger-panel-background" pointerEvents="none" style={[styles.homePanelBackground,
+      { backgroundColor: theme.roles.surface }]} />
   </View>;
 }
 
@@ -839,9 +867,10 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
       shortcut && styles.recentShortcut,
       rich && styles.richRecent, highlighted && { backgroundColor: theme.roles.positiveWash, borderBottomColor: 'transparent' }, pressed && presentationStyles.pressed,
       pressed && presentation === 'card' && styles.pressedElevation]}>
-    {shortcut ? <VimaGlyph name="place" color={theme.roles.positiveStrong} size={20} />
+    {shortcut ? <VimaGlyph name="clock" color={theme.roles.positiveStrong} size={20} />
       : <PlaceThumbnail place={place} resolveMedia={resolveMedia} size={rich ? 64 : 48} />}
-    <View style={styles.fill}><VimaText variant="bodyMedium">{place.name}</VimaText>
+    <View style={styles.fill}><VimaText variant="bodyMedium" numberOfLines={shortcut ? 1 : undefined}>{place.name}</VimaText>
+      {shortcut && !disambiguate ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Reciente</VimaText> : null}
       {!shortcut || disambiguate ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}
         numberOfLines={rich || disambiguate ? 2 : 1}>{place.address}</VimaText> : null}</View>
     <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
@@ -914,7 +943,18 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homePanelBackground: { top: 32 },
+  waveClip: { position: 'absolute', top: 2, height: 116, left: 0, right: 0, overflow: 'hidden',
+    borderBottomLeftRadius: 56, borderBottomRightRadius: 56 },
+  wave: { position: 'absolute', left: '19%', width: '62%', height: 180, borderRadius: 100,
+    top: 12, transform: [{ scaleX: 1.85 }, { rotate: '-4deg' }] },
+  waveFront: { top: 24, left: '16%', transform: [{ scaleX: 1.65 }, { rotate: '4deg' }] },
+  homePanelBackground: { position: 'absolute', top: 32, left: 10, right: 10, bottom: 14,
+    borderTopLeftRadius: 40, borderTopRightRadius: 40, borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
+    ...elevationStyle('level2', t.colors.carbon) },
+  // Keep the floating gap inside the measured viewport so the first map can release its launch cover.
+  homeViewport: { marginHorizontal: 10, paddingBottom: 14, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  homeHeader: { marginHorizontal: 10, gap: 0, paddingHorizontal: 14, paddingBottom: 4 },
+  grab: { width: 84, height: 28, justifyContent: 'center', alignItems: 'center' },
   detachedPanelContent: { backgroundColor: 'transparent', borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0, overflow: 'hidden' },
   sheetHeader: { paddingHorizontal: base, alignItems: 'center', paddingTop: sm, paddingBottom: md, gap: sm },
@@ -937,7 +977,7 @@ const styles = StyleSheet.create({
     ...elevationStyle('level1', t.colors.carbon) },
   homeRecentHeader: { minHeight: 44, marginTop: 0 },
   homeRecentTitle: { flex: 1, fontFamily: interFamilies[700] },
-  recentShortcut: { minHeight: 44, paddingHorizontal: 0, borderRadius: 0 },
+  recentShortcut: { minHeight: 54, paddingVertical: 4, paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 0 },
   savedEntry: { ...surfaces.card, gap: sm, padding: md, ...elevationStyle('level1', t.colors.carbon) },
   recentHeader: { flexDirection: 'row', alignItems: 'center', marginTop: xs },
   recent: { ...surfaces.card, minHeight: t.components.buttonPrimary.heightPx + sm, flexDirection: 'row', alignItems: 'center', gap: md,

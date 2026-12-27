@@ -46,7 +46,7 @@ export function driverPresentation(state?: DriverState): DriverPresentation {
 }
 
 export function driverConnectionLabel(connection: DriverConnection) {
-  if (connection === 'online') return { label: 'En línea', tone: 'positive' as const };
+  if (connection === 'online') return { label: 'Con internet', tone: 'positive' as const };
   if (connection === 'reconnecting') return { label: 'Conexión inestable', tone: 'warning' as const };
   return { label: 'Sin conexión', tone: 'critical' as const };
 }

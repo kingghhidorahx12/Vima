@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
@@ -9,7 +9,7 @@ import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { useVimaTheme, useVimaThemeControl } from '../../design/themes';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { productAuthClient, ProductAuthClientError, type ProductAccount } from '../../services/auth/productSession';
-import { AccessAction, AccessCard, AccessFrame, AccessNotice, RestorationSurface } from './AccessSurface';
+import { AccessAction, AccessCard, AccessFrame, AccessNotice } from './AccessSurface';
 import { accessErrorMessage } from './accessModel';
 import { AboutVima } from './AboutVima';
 
@@ -47,7 +47,15 @@ export function ProductAccountScreen() {
     client.clear(); router.dismissAll();
     router.replace(unconfirmed ? '/auth?notice=local_logout' as Href : '/auth' as Href);
   };
-  if (!account) return <RestorationSurface error={error} onRetry={() => setAttempt(value => value + 1)} onBack={back} />;
+  if (!account) return <AccessFrame title="Mi perfil" onBack={back} passengerTab="Perfil">
+    {error ? <><AccessNotice>{error}</AccessNotice><VimaButton label="Reintentar" onPress={() => {
+      setError(''); setAttempt(value => value + 1);
+    }} /></> : <AccessCard><View style={styles.identity} accessibilityState={{ busy: true }}>
+      <View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
+        <ActivityIndicator color={theme.roles.positiveStrong} />
+      </View><VimaText variant="bodySmall">Cargando perfil…</VimaText>
+    </View></AccessCard>}
+  </AccessFrame>;
   const initials = account.displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   const canDrive = account.capabilities.includes('driver');
   return <AccessFrame title="Mi perfil" onBack={busy ? undefined : back} passengerTab="Perfil">

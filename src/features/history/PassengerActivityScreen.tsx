@@ -81,10 +81,17 @@ function ActivitySession({ auth, view, onBack }: { auth: Auth; view: TripHistory
 
 function ActivityLoading({ label }: { label: string }) {
   const { roles } = useVimaTheme();
-  return <View style={styles.center} accessibilityLiveRegion="polite">
-    <ActivityIndicator color={roles.positiveStrong} />
-    <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{label}</VimaText>
-  </View>;
+  return <AccessCard>
+    <View style={styles.row} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+      <View style={[styles.icon, { backgroundColor: roles.positiveWash }]}>
+        <ActivityIndicator color={roles.positiveStrong} />
+      </View>
+      <View style={styles.fill}>
+        <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{label}</VimaText>
+        <View style={{ marginTop: 8, height: 8, borderRadius: 4, width: '55%', backgroundColor: roles.border }} />
+      </View>
+    </View>
+  </AccessCard>;
 }
 
 function ActivityContent({ auth, accountId, generation, view, onBack }: {

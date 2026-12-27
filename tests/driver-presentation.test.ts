@@ -70,7 +70,7 @@ test('Driver presentation maps real states to compact and operational critical a
 });
 
 test('human GPS and connectivity statuses expose no telemetry or identifiers', () => {
-  assert.deepEqual(driverConnectionLabel('online'), { label: 'En línea', tone: 'positive' });
+  assert.deepEqual(driverConnectionLabel('online'), { label: 'Con internet', tone: 'positive' });
   assert.equal(driverConnectionLabel('reconnecting').label, 'Conexión inestable');
   assert.equal(driverConnectionLabel('offline').label, 'Sin conexión');
   assert.equal(driverGpsLabel(state('AVAILABLE'), '').label, 'Ubicación disponible');

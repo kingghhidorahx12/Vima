@@ -22,7 +22,7 @@ export function ProductDriverScreen() {
     generation: number; id: string; scope: ReturnType<typeof productRoleApi>;
     matching: ReturnType<typeof createMatchingClient>; cache: QueryClient; exit: ReturnType<typeof driverExit>;
   }>();
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<'passenger' | 'profile'>();
   useEffect(() => {
     const controller = new AbortController(); let active = true; let cleanup = () => {};
     void (async () => {
@@ -61,7 +61,7 @@ export function ProductDriverScreen() {
     if (identity.status === 'signed-out' || identity.status === 'storage-blocked') router.replace('/auth' as Href);
   }, [session, valid, router, identity.status]);
   const leave = async (path = '/passenger') => {
-    if (leaving) return; setLeaving(true); setError('');
+    if (leaving) return; setLeaving(path === '/account' ? 'profile' : 'passenger'); setError('');
     try {
       if (!session && !denied) throw new Error('driver_offline_unconfirmed');
       if (session && !denied) await session.exit();
@@ -71,10 +71,10 @@ export function ProductDriverScreen() {
         session.scope.close(); session.cache.clear();
       }
       if (mounted.current) { router.dismissAll(); router.replace(path as Href); }
-    } catch (cause) { setError(cause instanceof Error && cause.message === 'driver_trip_active'
+    } catch (cause) { setLeaving(undefined); setError(cause instanceof Error && cause.message === 'driver_trip_active'
       ? 'Termina tu viaje y registra el pago en efectivo para cambiar a modo pasajero.'
       : 'Desconexión sin confirmar. Continúas en Driver; reintenta con conexión.'); }
-    finally { setLeaving(false); }
+
   };
   useEffect(() => { const back = BackHandler.addEventListener('hardwareBackPress', () => { void leave(); return true; });
     return () => back.remove(); });
@@ -94,8 +94,9 @@ export function ProductDriverScreen() {
     return () => { active = false; controller.abort(); clearInterval(timer); subscription.remove(); };
   }, [session, valid, denied, auth]);
   if (identity.status === 'closing' || identity.status === 'signed-out' || identity.status === 'storage-blocked') return <RestorationSurface closing />;
-  if (!valid || denied) return <AccessFrame title="Acceso Driver">
-    {error ? <AccessNotice>{error}</AccessNotice> : <RestorationSurface />}
+  if ((!valid || denied) && !error) return <RestorationSurface stage="driver" />;
+  if (!valid || denied) return <AccessFrame title="Modo conductor">
+    <AccessNotice>{error}</AccessNotice>
     <VimaButton label="Reintentar" onPress={() => retry(n => n + 1)} />
     {denied ? <VimaButton secondary label="Volver a modo pasajero" onPress={() => { void leave(); }} /> : null}
   </AccessFrame>;
@@ -103,7 +104,7 @@ export function ProductDriverScreen() {
     <DriverSurface product restricted={restricted} client={session.matching} accountId={session.id} available
       onLeave={() => { void leave(); }} onSession={() => { void leave('/account'); }} />
     {error ? <View style={styles.notice}><AccessNotice>{error}</AccessNotice><VimaButton secondary label="Entendido" onPress={() => setError('')} /></View> : null}
-    {leaving ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><RestorationSurface closing /></View> : null}
+    {leaving ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><RestorationSurface stage={leaving} /></View> : null}
   </View></QueryClientProvider>;
 }
 const styles = StyleSheet.create({ fill: { flex: 1 }, notice: { position: 'absolute', top: 60, left: 16, right: 16 } });

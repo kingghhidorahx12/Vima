@@ -1,5 +1,14 @@
 # Estado real del proyecto
 
+## Arranque y tarjeta desplegable Passenger · Android
+
+- Validación del 27 de diciembre de 2026: 489/489 pruebas, TypeScript, lint, worklets, splash y diff-check correctos. El arnés de pruebas reutiliza la compilación de archivos idénticos dentro del proceso y conserva una instancia aislada por montaje.
+- La restauración muestra marca, una línea de actividad y la etapa real. Sin espera decorativa. En arranque se divide el plazo de lectura de `GET /v1/auth/me` en dos intentos de 6 s, el segundo solo si vence la lectura del primero. No se repite el refresh ni se altera el almacenamiento. El video muestra el timeout, pero no permite atribuirlo a Railway o a una operación específica.
+- Driver conserva la comprobación de acceso y la salida OFFLINE. El cambio de rol muestra el destino sin anunciar un logout. Perfil y actividad mantienen la barra mientras cargan. Al pasar a la confirmación desaparece la barra inmediatamente.
+- Passenger productivo obtiene coordenadas actuales antes de resolver la dirección. La dirección es complementaria, se asocia a la posición observada y no cambia por sí sola la clave de cotización. Si el geocodificador tarda o falla, se conservan las coordenadas.
+- Inicio usa dos posiciones en VimaRideSheet, con arrastre por la cabecera, botón accesible de expansión, scroll independiente, tarjeta separada de la barra y dos curvas verdes. El espacio inferior forma parte de la medición de arranque. El mapa conserva sus capas y la animación de pines y rutas. La ubicación usa el verde de Vima. Las etiquetas conservan su última distribución durante un movimiento breve de cámara y vuelven al selector si la proyección se demora más de 400 ms.
+- Pendiente en Android físico medir arranque frío y caliente, primer GPS y cambio de rol. Revisar tarjeta, teclado, navegación, selección de alternativas, errores y recuperación en ambos temas y con movimiento reducido. El splash nativo del APK continúa intacto.
+
 ## Inicio Passenger · tarjeta flotante
 
 - Publicado para Android en `product-access-preview`, runtime `0.0.3`, OTA `01a2b54b-f402-75c3-b9e3-2b8fd1421119`, código `a1e828e`. El paquete servido coincide con el export. Pasaron TypeScript, lint, worklets, splash e aislamiento. La suite reportó 484/486 y las dos pruebas adaptadas al acceso de recientes pasaron después de forma focal.

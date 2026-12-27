@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import { useEffect, type PropsWithChildren } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
@@ -11,14 +11,17 @@ import { VimaNotice } from '../../design/components/VimaNotice';
 import { useVimaTheme } from '../../design/themes';
 import { elevationStyle } from '../../design/themes/light';
 import { visualTokens as t } from '../../design/tokens';
+import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { ElementEntrance } from '../../motion/ElementEntrance';
+import { fadeTo } from '../../motion/helpers';
 import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
-import Animated from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat } from 'react-native-reanimated';
 
 export function AccessFrame({ children, onBack, title, passengerTab }: PropsWithChildren<{ onBack?: () => void; title?: string; passengerTab?: 'Viajes' | 'Pagos' | 'Perfil' }>) {
   const theme = useVimaTheme(); const press = usePressFeedback();
   return <SafeAreaView testID="product-access-frame" edges={passengerTab ? ['top', 'left', 'right'] : undefined} style={[styles.fill, { backgroundColor: theme.roles.background }]}>
+    <ElementEntrance style={styles.fill} enter={!!passengerTab} timing={motionTimings.focus} distance={5}>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.scroll}>
@@ -34,6 +37,7 @@ export function AccessFrame({ children, onBack, title, passengerTab }: PropsWith
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
+    </ElementEntrance>
     {passengerTab ? <AccountNavigation selected={passengerTab} /> : null}
   </SafeAreaView>;
 }
@@ -68,37 +72,43 @@ export function AccessAction({ children, label, onPress, disabled = false, style
     onPressIn={disabled ? undefined : feedback.onPressIn} onPressOut={disabled ? undefined : feedback.onPressOut}
     style={[styles.action, style]}>{children}</Pressable></Animated.View>;
 }
+/** Stable across account, role and trip checks. No animation delays navigation. */
 export function RestorationSurface({ stage = 'account', error = '', onRetry, onBack, closing = false }: {
-  stage?: 'account' | 'identity' | 'trip'; error?: string; onRetry?: () => void; onBack?: () => void;
+  stage?: 'account' | 'identity' | 'trip' | 'driver' | 'passenger' | 'profile'; error?: string; onRetry?: () => void; onBack?: () => void;
   closing?: boolean;
 }) {
   const theme = useVimaTheme();
-  return <AccessFrame onBack={onBack}>
-    <ElementEntrance timing={motionTimings.state} style={styles.restoring}>
-      <View style={[styles.restorationIcon, { backgroundColor: theme.roles.positiveWash }]}>
-        <Image source={require('../../../assets/driver/vehicle-approved.png')} resizeMode="contain" style={styles.car} accessible={false} />
-      </View>
-      <VimaText variant="h2" style={styles.restorationText}>{closing ? 'Cerrando tu sesión' : 'Restaurando tu sesión'}</VimaText>
-      <VimaText variant="bodyRegular" style={[styles.restorationText, { color: theme.roles.textSecondary }]}>
-        {closing ? 'Estamos cerrando el acceso en este dispositivo.' : 'Recuperamos tu cuenta y comprobamos si tienes un viaje para continuar.'}
-      </VimaText>
-      {!closing ? <AccessCard>
-        <RestoreStep label="Verificando tu cuenta" complete={stage !== 'account'} active={stage === 'account' && !error} />
-        <RestoreStep label="Recuperando tu viaje" complete={false} active={stage === 'trip' && !error} />
-        <RestoreStep label="Preferencias listas" complete active={false} />
-      </AccessCard> : null}
-      {error ? <AccessNotice>{error}</AccessNotice> : <ActivityIndicator color={theme.roles.positiveStrong} />}
-      {error && onRetry ? <VimaButton label="Reintentar" onPress={onRetry} /> : null}
-    </ElementEntrance>
-  </AccessFrame>;
-}
-function RestoreStep({ label, complete, active }: { label: string; complete: boolean; active: boolean }) {
-  const theme = useVimaTheme();
-  return <View style={styles.step} accessibilityLiveRegion="polite">
-    {complete ? <VimaGlyph name="check" color={theme.roles.positiveStrong} />
-      : active ? <ActivityIndicator color={theme.roles.positiveStrong} /> : <VimaGlyph name="clock" color={theme.roles.controlMuted} />}
-    <VimaText variant="bodySmall" style={[styles.restorationText, styles.stepLabel]}>{label}</VimaText>
-  </View>;
+  const { reducedMotion } = useMotionPolicy();
+  const progress = useSharedValue(0);
+  const moving = !reducedMotion && !error;
+  useEffect(() => {
+    progress.set(0);
+    if (moving) progress.set(withRepeat(fadeTo(1, { ...motionTimings.state, duration: 920 }), -1, true));
+    return () => cancelAnimation(progress);
+  }, [moving, progress]);
+  const sweep = useAnimatedStyle(() => ({ transform: [{ translateX: (progress.get() - 0.5) * 88 }] }));
+  const message = closing ? 'Cerrando tu sesión' : {
+    account: 'Verificando tu cuenta', identity: 'Preparando tu viaje', trip: 'Recuperando tu viaje',
+    driver: 'Preparando el modo conductor', passenger: 'Cambiando a pasajero', profile: 'Abriendo tu perfil',
+  }[stage];
+  return <SafeAreaView style={[styles.fill, { backgroundColor: theme.roles.background }]}>
+    <ScrollView contentContainerStyle={[styles.scroll, styles.restoring]}>
+      {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack}
+        style={[styles.back, styles.restoreBack]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable> : null}
+      <Image source={theme.name === 'dark' ? require('../../../assets/brand/vima_app_icon_final_1024.png')
+        : require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain"
+        style={theme.name === 'dark' ? styles.darkLogo : styles.launchLogo} accessibilityLabel="Vima" />
+      {error ? <>
+        <AccessNotice>{error}</AccessNotice>
+        {onRetry ? <VimaButton label="Reintentar" onPress={onRetry} /> : null}
+      </> : <View style={styles.progress} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+        {moving ? <View style={[styles.track, { backgroundColor: theme.roles.positiveWash }]}>
+          <Animated.View style={[styles.sweep, { backgroundColor: theme.roles.positiveStrong }, sweep]} />
+        </View> : <ActivityIndicator color={theme.roles.positiveStrong} />}
+        <VimaText variant="bodySmall" style={[styles.restorationText, { color: theme.roles.textSecondary }]}>{message}</VimaText>
+      </View>}
+    </ScrollView>
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   action: { minHeight: 44 },
@@ -107,10 +117,13 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   brand: { alignSelf: 'center', padding: 8, borderRadius: t.radii.cardPx },
   logo: { width: 140, height: 44 }, card: { padding: 16, borderWidth: 1, borderRadius: t.radii.cardPx, gap: 16 },
-  restoring: { flex: 1, justifyContent: 'center', gap: 20 },
-  restorationIcon: { width: 112, height: 112, borderRadius: 56, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  restoring: { justifyContent: 'center', gap: 18 },
+  restoreBack: { position: 'absolute', top: 8, left: 16 },
+  launchLogo: { alignSelf: 'center', width: 174, height: 56 },
+  darkLogo: { alignSelf: 'center', width: 64, height: 64, borderRadius: 16 },
+  progress: { alignItems: 'center', gap: 16 },
+  track: { width: 132, height: 4, borderRadius: 2, alignItems: 'center', overflow: 'hidden' },
+  sweep: { width: 44, height: 4, borderRadius: 2 },
   restorationText: { textAlign: 'center' },
-  car: { width: 30, height: 50 },
-  step: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  stepLabel: { flexShrink: 1 },
+
 });

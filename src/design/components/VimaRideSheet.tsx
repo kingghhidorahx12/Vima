@@ -39,6 +39,9 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly open?: boolean;
   /** Optional dedicated drag area so scrollable content does not compete with the pan. */
   readonly header?: ReactNode;
+  /** Sized by the animated viewport so detached cards keep a real bottom edge. */
+  readonly backdrop?: ReactNode;
+  readonly onSnap?: (offset: number) => void;
   /** Disable the header pan when a compact surface delegates movement to its ScrollView. */
   readonly headerPanEnabled?: boolean;
   /** An adjustable header contains only a visual grab handle. */
@@ -52,7 +55,7 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly fixedViewport?: boolean;
 }
 
-export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
+export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, backdrop, onSnap, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
   hitTestPolicy = 'sheet', waitForGeometry = false, fixedViewport = false }: VimaRideSheetProps) {
   const theme = useVimaTheme();
   const policy = useMotionPolicy();
@@ -99,6 +102,7 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
       const requested = interaction.settle(offset.get(), success ? event.velocityY : 0);
       const target = Math.min(interaction.maxOffset, Math.max(interaction.minOffset, requested));
       offset.set(moveTo(target, policy.reducedMotion, interaction.timing ?? motionTimings.sheetSnap));
+      if (onSnap) scheduleOnRN(onSnap, target);
     });
   if (interaction?.activeOffsetY) pan.activeOffsetY(interaction.activeOffsetY);
   if (interaction?.failOffsetX) pan.failOffsetX(interaction.failOffsetX);
@@ -122,6 +126,7 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
           style, (!interaction?.height && (!open || waitForGeometry) || fixedViewport && !open) ? { display: 'none' } : null, animatedStyle]}>
         <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'}
           style={viewportStyle}>
+          {backdrop}
           {header ? <GestureDetector gesture={pan}><Animated.View testID="vima-ride-sheet-header-slot"
             pointerEvents={contentOnly ? 'box-none' : 'auto'} accessible={canAdjust || undefined}
             accessibilityRole={canAdjust ? 'adjustable' : undefined} accessibilityLabel={canAdjust ? adjustableHeaderLabel : undefined}

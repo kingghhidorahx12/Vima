@@ -26,11 +26,13 @@ export function ProductAuthScreen() {
     if (pending.current) return;
     const controller = new AbortController(); pending.current = controller;
     setLoading(true); setError(''); setRestoreFailed(false);
+    let navigating = false;
     try {
-      const account = await productAuthClient().current(controller.signal);
+      const account = await productAuthClient().current(controller.signal, false, true);
+      navigating = !!account && !controller.signal.aborted;
       if (!controller.signal.aborted && account) router.replace('/passenger' as Href);
     } catch (reason) { if (pending.current === controller) { setError(accessErrorMessage(reason)); setRestoreFailed(true); } }
-    finally { if (pending.current === controller) { setLoading(false); pending.current = null; } }
+    finally { if (pending.current === controller) { if (!navigating) setLoading(false); pending.current = null; } }
   }, [router]);
   useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) void restore(); });
     return () => { active = false; pending.current?.abort(); pending.current = null; }; }, [restore]);

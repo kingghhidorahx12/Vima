@@ -49,7 +49,7 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
         <DriverStatus icon={network.tone === 'critical' ? 'warning' : 'check'} label={network.label} tone={network.tone} />
       </View>
       {!assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
-        {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Viaje completado · Efectivo recibido'}
+        {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Último viaje · Efectivo recibido'}
       </VimaText> : null}
       {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.elevatedSurface,
         ...elevationStyle('level1', theme.roles.shadow) }]}>

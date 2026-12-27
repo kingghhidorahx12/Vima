@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, FadeIn, FadeInDown, FadeOut, FadeOutDown, ReduceMotion, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { VimaGlyph, type VimaGlyphName } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { textStyle, interFamilies } from '../../design/typography';
@@ -23,12 +23,8 @@ export const bottomNavigationHeight = (bottom: number) =>
   navigationTopPadding + navigationTabHeight + navigationBottomPadding(bottom);
 const travel = motionDistances.shortEnterY * 2;
 const fadeEnter = FadeIn.duration(motionTimings.navigation.duration).easing(motionTimings.navigation.easing).reduceMotion(ReduceMotion.Never);
-const fadeExit = FadeOut.duration(motionTimings.navigation.duration).easing(motionTimings.sheetClose.easing).reduceMotion(ReduceMotion.Never);
 const moveEnter = FadeInDown.duration(motionTimings.navigation.duration).easing(motionTimings.navigation.easing)
   .withInitialValues({ transform: [{ translateY: travel }] }).reduceMotion(ReduceMotion.Never);
-const moveExit = FadeOutDown.duration(motionTimings.navigation.duration).easing(motionTimings.sheetClose.easing)
-  .withTargetValues({ transform: [{ translateY: travel }] }).reduceMotion(ReduceMotion.Never);
-
 export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrips, onPayments, onProfile, selected = 'Inicio' }: {
   visible: boolean; bottomInset: number; onHome: () => void; onTrips?: () => void; onPayments?: () => void; onProfile?: () => void;
   selected?: typeof tabs[number]['label'];
@@ -37,7 +33,7 @@ export function PassengerBottomNavigation({ visible, bottomInset, onHome, onTrip
   const theme = useVimaTheme();
   const actions = { Inicio: onHome, Viajes: onTrips, Pagos: onPayments, Perfil: onProfile };
   return visible ? <Animated.View testID="passenger-bottom-navigation"
-    entering={reducedMotion ? fadeEnter : moveEnter} exiting={reducedMotion ? fadeExit : moveExit}
+    entering={selected === 'Inicio' ? reducedMotion ? fadeEnter : moveEnter : undefined}
     style={[styles.navigation, { backgroundColor: theme.roles.surface,
       height: bottomNavigationHeight(bottomInset), paddingBottom: navigationBottomPadding(bottomInset) }]}>
     {tabs.map(tab => <NavTab key={tab.label} tab={tab} selected={tab.label === selected} onPress={actions[tab.label]} />)}
@@ -67,7 +63,7 @@ function NavTab({ tab, onPress, selected }: { tab: typeof tabs[number]; onPress?
         </Animated.View>
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.tabColorLayer, styles.activeLayer, activeColor]}>
-          <View pointerEvents="none" style={[styles.activeIndicator, { backgroundColor: theme.roles.positiveWash }]} />
+          <View pointerEvents="none" style={[styles.activeIndicator, { backgroundColor: theme.roles.positiveStrong }]} />
           <VimaGlyph name={tab.icon} color={theme.roles.positiveStrong} />
           <VimaText variant="caption" style={[styles.label, { color: theme.roles.positiveStrong }]}>{tab.label}</VimaText>
         </Animated.View>
@@ -75,13 +71,13 @@ function NavTab({ tab, onPress, selected }: { tab: typeof tabs[number]; onPress?
     </Pressable></Animated.View>;
 }
 const styles = StyleSheet.create({
-  navigation: { flexDirection: 'row', paddingTop: navigationTopPadding },
+  navigation: { flexDirection: 'row', paddingTop: navigationTopPadding, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   tabFrame: { flex: 1 },
   tab: { height: navigationTabHeight, minHeight: 44, justifyContent: 'center', alignItems: 'center', gap: 2,
     borderRadius: t.radii.fieldPx },
   tabVisual: { position: 'relative' },
   tabColorLayer: { alignItems: 'center', gap: 2 },
   activeLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
-  activeIndicator: { position: 'absolute', top: -1, alignSelf: 'center', width: 36, height: 26, borderRadius: t.radii.pillPx },
+  activeIndicator: { position: 'absolute', bottom: -5, alignSelf: 'center', width: 38, height: 3, borderRadius: t.radii.pillPx },
   label: { ...textStyle({ variant: 'caption' }), fontFamily: interFamilies[500] },
 });

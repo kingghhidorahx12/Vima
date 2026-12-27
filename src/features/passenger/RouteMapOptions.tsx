@@ -68,9 +68,18 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
     return () => { active = false; };
   }, [map, samples, cameraRevision, origin, destination]);
 
+  useEffect(() => {
+    if (!projection || projection.revision === cameraRevision) return;
+    // One short camera adjustment should not send all prices to the top and back.
+    // A prolonged pan or a stalled native projection needs the independent selector.
+    const timer = setTimeout(() => setProjection(last => last === projection ? undefined : last), 400);
+    return () => clearTimeout(timer);
+  }, [cameraRevision, projection]);
+
   // Only use map anchors when the current projection has room for every option.
   const positions = useMemo(() => {
-    if (!projection || projection.samples !== samples || projection.revision !== cameraRevision) return [];
+    // Keep the last complete layout during camera transitions. Never reuse it across quote sets.
+    if (!projection || projection.samples !== samples) return [];
     const used: Coordinate[] = [];
     return projection.paths.map(path => {
       const point = path.find(candidate => {
@@ -87,7 +96,7 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
       if (point) used.push(point);
       return point;
     });
-  }, [projection, samples, cameraRevision, top, bottom, right, labelWidth, labelHeight]);
+  }, [projection, samples, top, bottom, right, labelWidth, labelHeight]);
   const anchored = positions.length === options.length && positions.every(point => point !== undefined);
   const selectorWidth = Math.max(0, width - labelGap * 2);
   const rowWidth = (selectorWidth - labelGap * (options.length - 1)) / options.length;
@@ -108,17 +117,17 @@ export function RouteMapOptions({ options, selected, disabled, choose, map, came
       <Pressable testID={'route-map-choice-' + quote.id} accessibilityRole="radio" accessibilityState={{ checked: picked, disabled }}
         accessibilityLabel={[name, road && 'Por ' + road, data.duration, data.distance, data.price, notices].filter(Boolean).join(', ')}
         disabled={disabled} onPress={() => { if (!disabled) choose(quote.id); }} style={({ pressed }) => [styles.marker,
-          { minHeight: labelHeight, backgroundColor: pressed ? roles.pressedSurface : roles.elevatedSurface,
-            borderColor: picked ? roles.positiveStrong : roles.border }, picked && styles.selected]}>
+          { minHeight: labelHeight, backgroundColor: picked ? roles.searchSurface : pressed ? roles.pressedSurface : roles.elevatedSurface,
+            borderColor: picked ? roles.searchSurface : roles.border }, picked && styles.selected]}>
         <View style={styles.row}>
-          <VimaText variant="bodyMedium" numberOfLines={1} style={styles.numeric}>{data.duration}</VimaText>
-          {picked ? <VimaGlyph name="check" size={14} color={roles.positiveStrong} /> : null}
+          <VimaText variant="bodyMedium" numberOfLines={1} style={[styles.numeric, picked && { color: roles.searchInk }]}>{data.duration}</VimaText>
+          {picked ? <VimaGlyph name="check" size={14} color={roles.searchInk} /> : null}
         </View>
         <View style={styles.row}>
-          {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={styles.numeric}>{data.price}</VimaText> : null}
-          {notices ? <VimaGlyph name="info" size={14} color={roles.control} /> : null}
+          {data.price ? <VimaText variant="bodySmall" numberOfLines={1} style={[styles.numeric, picked && { color: roles.searchInk }]}>{data.price}</VimaText> : null}
+          {notices ? <VimaGlyph name="info" size={14} color={picked ? roles.searchInk : roles.control} /> : null}
         </View>
-        {!point ? <VimaText variant="caption" style={{ color: roles.textSecondary }}>{i === 0 ? 'Principal' : `Ruta ${i + 1}`}</VimaText> : null}
+        {!point ? <VimaText variant="caption" style={{ color: picked ? roles.searchInk : roles.textSecondary }}>{i === 0 ? 'Principal' : `Ruta ${i + 1}`}</VimaText> : null}
       </Pressable>
     </View>;
     })}

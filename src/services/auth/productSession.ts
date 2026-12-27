@@ -171,6 +171,7 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
     if (!current) throw new ProductAuthClientError(401, 'unauthorized');
     return (current.accessExpiresAt > now() + 60_000 ? current : await refresh()).accessToken;
   };
+  class AccountReadTimeout extends ProductAuthClientError {}
   const requestWithTimeout = async <T>(request: ApiRequest<T>, generation: number) => {
     // Storage and a shared token refresh already have their own bounded budgets.
     // The operation's network deadline starts only once its credential is ready.
@@ -184,7 +185,10 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
     try {
       return await withDeadline(rawApi.request({ ...request, signal: controller.signal }), request.timeoutMs ?? 12_000, request.signal, abort);
     } catch (error) {
-      if (!request.signal?.aborted && controller.signal.aborted) throw new ProductAuthClientError(0, 'timeout');
+      if (!request.signal?.aborted && controller.signal.aborted) {
+        if (request.path === '/v1/auth/me' && request.method === 'GET') throw new AccountReadTimeout(0, 'timeout');
+        throw new ProductAuthClientError(0, 'timeout');
+      }
       if (error instanceof ApiError || error instanceof ProductAuthClientError || !(error instanceof TypeError)) throw error;
       if (request.signal?.aborted) throw error;
       throw new ProductAuthClientError(0, 'network_recoverable');
@@ -280,19 +284,26 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
       if (value.status !== 'authenticated') throw new ProductAuthClientError(502, 'invalid_auth_response');
       return await accept(value.session, signal, generation, true);
     },
-    async current(signal?: AbortSignal, revalidate = false): Promise<ProductAccount | null> {
+    async current(signal?: AbortSignal, revalidate = false, coldStart = false): Promise<ProductAccount | null> {
       const generation = identityGeneration;
       if (signal?.aborted) throw new Error('auth_cancelled');
       await requireStorage();
       if (currentAccount !== undefined && !revalidate) return currentAccount;
       if (!await load()) return null;
       try {
-        const account = await api.request({ path: '/v1/auth/me', method: 'GET', signal, decode: raw => {
+        // Retry only the read itself. Token rotation, storage and writes never enter this retry.
+        const readAccount = (timeoutMs?: number) => api.request({ path: '/v1/auth/me', method: 'GET', signal,
+          ...(timeoutMs ? { timeoutMs } : {}), decode: raw => {
           if (!object(raw) || typeof raw.accountId !== 'string' || typeof raw.displayName !== 'string' ||
             !validProductCapabilities(raw.capabilities))
             throw new ProductAuthClientError(502, 'invalid_auth_response');
           return { accountId: raw.accountId, displayName: raw.displayName, capabilities: [...raw.capabilities] };
         } });
+        // Split the existing 12 s cold-start read budget. A response can arrive on the second connection.
+        const account = coldStart ? await readAccount(6000).catch(error => {
+          if (signal?.aborted || generation !== identityGeneration || !(error instanceof AccountReadTimeout)) throw error;
+          return readAccount(6000);
+        }) : await readAccount();
         if (signal?.aborted) throw new Error('auth_cancelled');
         if (!session) return null; // A logout during /me cannot restore a cached identity.
         if (generation !== identityGeneration) throw new Error('auth_cancelled');

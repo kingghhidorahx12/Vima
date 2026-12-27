@@ -23,6 +23,7 @@ export const lightThemeRoles: VimaThemeRoles = {
   positive: visualTokens.colors.green,
   positiveStrong: visualTokens.colors.greenDark,
   positiveWash: wash(visualTokens.colors.greenDark, 0.06),
+  waveBack: '#A5DDD2', waveFront: '#50A98E',
   searchSurface: '#003D2A',
   searchInk: visualTokens.colors.white,
   searchAccent: visualTokens.colors.greenBright,

@@ -28,9 +28,9 @@ export function PassengerUserLocation({ place, active = true }: { place: Place; 
   const halo = useAnimatedStyle(() => locationRingFrame(pulse.get(), running && allowDecorativeLoops));
   return <Marker id="passenger-user-location" coordinate={place.coordinate}>
     <View accessible={false} style={styles.locationArea}>
-      <Animated.View style={[styles.locationHalo, { borderColor: theme.roles.location, backgroundColor: theme.roles.locationWash }, halo]} />
-      <View style={[styles.locationRing, { backgroundColor: theme.roles.locationWash }]}><View style={[styles.locationDot,
-        { backgroundColor: theme.roles.location, borderColor: theme.roles.onAction }]} /></View>
+      <Animated.View style={[styles.locationHalo, { borderColor: theme.roles.positiveStrong, backgroundColor: theme.roles.positiveWash }, halo]} />
+      <View style={[styles.locationRing, { backgroundColor: theme.roles.positiveWash }]}><View style={[styles.locationDot,
+        { backgroundColor: theme.roles.positiveStrong, borderColor: theme.roles.onAction }]} /></View>
     </View>
   </Marker>;
 }

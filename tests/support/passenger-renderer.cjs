@@ -1,7 +1,7 @@
 /* global __dirname */
 const fs = require('node:fs');
 const path = require('node:path');
-const { transformSync } = require('@babel/core');
+const compileUI = require('./compile-ui.cjs');
 const React = require('react');
 const renderer = require('react-test-renderer');
 const query = require('@tanstack/react-query');
@@ -80,7 +80,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
     if (resolved.endsWith('VimaRideSheet.tsx') && !realRideSheet) return {
       createRideSheetInteraction: (height, targetOffset, allowedOffsets) => ({ height, targetOffset, allowedOffsets }),
       VimaRideSheet: function Sheet(props) { React.useEffect(() => { mounted.sheet++; }, []);
-        return React.createElement('SheetBoundary', props, props.header, props.children); },
+        return React.createElement('SheetBoundary', props, props.backdrop, props.header, props.children); },
     };
     if (resolved.endsWith('haptics.ts')) return { semanticHaptics: async (event) => { mounted.haptics.push(event); } };
     if (resolved.endsWith('ReducedMotion.tsx')) return { useMotionPolicy: () => ({ reducedMotion: reduced, allowDecorativeLoops: !reduced }) };
@@ -92,11 +92,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
     if (resolved.endsWith('.png') || resolved.endsWith('.webp')) return resolved;
     const module = { exports: {} };
     modules.set(resolved, module);
-    const transformed = transformSync(fs.readFileSync(resolved, 'utf8'), {
-      filename: resolved, configFile: false, babelrc: false,
-      presets: [['@babel/preset-typescript', { allExtensions: true, isTSX: resolved.endsWith('.tsx') }]],
-      plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'],
-    }).code;
+    const transformed = compileUI(resolved);
     const localRequire = (id) => {
       if (overrides[id]) return overrides[id];
       if (!id.startsWith('.')) return require(id);

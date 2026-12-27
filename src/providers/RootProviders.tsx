@@ -56,9 +56,9 @@ export function RootProviders({ children }: PropsWithChildren) {
             <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
             <ReducedMotionProvider preference={preference.reducedMotion}>{ready ? children :
               <View testID="app-startup-progress" style={styles.startup} accessibilityLiveRegion="polite">
-                <View style={[styles.brand, theme.name === 'dark' && { backgroundColor: '#FFFFFF' }]}>
-                  <Image source={require('../../assets/brand/vima_splash_lockup_final.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Vima" />
-                </View>
+                <Image source={theme.name === 'dark' ? require('../../assets/brand/vima_app_icon_final_1024.png')
+                  : require('../../assets/brand/vima_header_lockup_final.png')}
+                  style={theme.name === 'dark' ? styles.darkLogo : styles.logo} resizeMode="contain" accessibilityLabel="Vima" />
                 <ActivityIndicator color={theme.roles.positiveStrong} />
                 {/* Bootstrap cannot depend on the fonts whose loading it reports. */}
                 <Text style={[styles.message, { color: theme.roles.textPrimary }]}>Preparando Vima…</Text>
@@ -79,7 +79,7 @@ export function RootProviders({ children }: PropsWithChildren) {
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1 },
-  brand: { padding: 12, borderRadius: 24 }, logo: { width: 220, height: 124 },
+  darkLogo: { width: 64, height: 64, borderRadius: 16 }, logo: { width: 174, height: 56 },
   startup: { flex: 1, padding: 32, gap: 16, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
   retry: { minHeight: 48, borderRadius: 16, padding: 12, justifyContent: 'center' },
