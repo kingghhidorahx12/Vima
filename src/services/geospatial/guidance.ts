@@ -83,3 +83,23 @@ export function nextTurn(path: number[][], steps: Step[], before: Coordinate, no
     street: step.street,
     message: 'En ' + meters + ' metros, ' + (step.exit ? 'en la glorieta toma la salida ' + step.exit : action.toLowerCase()) + (step.street ? ' hacia ' + step.street : '') };
 }
+
+// A bend describes the displayed line only. Never infer intersections, lane changes or exits.
+export function routeBends(path: number[][]): Step[] {
+  const points: Coordinate[] = path.map(p => [p[0]!, p[1]!]);
+  const offsets = [0];
+  for (let i = 1; i < points.length; i++)
+    offsets.push(offsets[i-1]! + distanceMeters(points[i-1]!,points[i]!));
+  const candidates: Step[] = [];
+  for (let i = 1; i < points.length-1; i++) {
+    const a = points[i-1]!, b = points[i]!, c = points[i+1]!;
+    if (offsets[i]! - offsets[i-1]! < 18 || offsets[i+1]! - offsets[i]! < 18) continue;
+    const scale = Math.cos(b[1]*Math.PI/180);
+    const x = (b[0]-a[0])*scale, y = b[1]-a[1], u = (c[0]-b[0])*scale, v = c[1]-b[1];
+    const angle = Math.atan2(x*v-y*u, x*u+y*v)*180/Math.PI;
+    if (Math.abs(angle) >= 55 && Math.abs(angle) <= 115)
+      candidates.push({point:b,offset:offsets[i]!,turn:angle > 0 ? 'turnLeft' : 'turnRight'});
+  }
+  return candidates.filter((step,i) => step.offset-(candidates[i-1]?.offset ?? -Infinity)>65 &&
+    (candidates[i+1]?.offset ?? Infinity)-step.offset>65);
+}

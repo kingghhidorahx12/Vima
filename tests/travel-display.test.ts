@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guidanceProperties, nextTurn, readTurns } from '../src/services/geospatial/guidance.ts';
+import { guidanceProperties, nextTurn, readTurns, routeBends } from '../src/services/geospatial/guidance.ts';
 import { guidancePath, motionReading, remainingEstimate } from '../src/features/driver/travelDisplay.ts';
 import { tripSummary } from '../src/features/passenger/tripShare.ts';
 
@@ -31,4 +31,19 @@ test('guidance joins only contiguous legs without bridging gaps', () => {
   const path = (x:number) => guidancePath({type:'MultiLineString', coordinates:[[[0,0],[1,0]],[[x,0],[2,0]]]});
   assert.deepEqual(path(1),[[0,0],[1,0],[2,0]]);
   assert.equal(path(1.01), undefined);
+});
+
+test('route bends describe isolated changes only and require forward travel', () => {
+  const path = [[0,0],[0.002,0],[0.002,0.002]];
+  const bends = routeBends(path);
+  assert.equal(bends.length,1);
+  assert.equal(nextTurn(path,bends,[0.001,0],[0.0012,0])?.left,true);
+  assert.equal(nextTurn(path,bends,[0.0012,0],[0.001,0]),undefined);
+  assert.equal(nextTurn(path,bends,[0.001,0],[0.001,0]),undefined);
+  assert.equal(routeBends([[0,0],[0.001,0],[0.001,0.0003],[0.002,0.0003]]).length,0);
+  assert.deepEqual(routeBends([[0,0],[0.001,0],[0.002,0]]),[]);
+  assert.equal(nextTurn([...path,[0.0011,-0.002]],bends,[0.0009,0],[0.00155,0]),undefined);
+});
+test('end of route has no phantom minute', () => {
+  assert.equal(remainingEstimate({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[0,0],[0.01,0]]}},[0.01,0],600)?.minutes,0);
 });

@@ -2,7 +2,7 @@ import { guidancePath } from './travelDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { DriverState } from '../../services/matching/contracts';
-import { nextTurn, readTurns } from '../../services/geospatial/guidance';
+import { nextTurn, readTurns, routeBends } from '../../services/geospatial/guidance';
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -11,14 +11,16 @@ import type { RouteFeature } from '../../map/routeGeometry';
 type Fix = NonNullable<DriverState['location']>;
 
 
-export function VoiceGuide({ state, active, route, status }: { route?: RouteFeature; status?: string; state: DriverState; active: boolean }) {
+export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?: boolean; route?: RouteFeature; status?: string; state: DriverState; active: boolean }) {
   const theme = useVimaTheme();
 
   const path = useMemo(() => route && guidancePath(route.geometry), [route]);
   const raw = route?.properties?.vimaTurns;
   const circles = route?.properties?.vimaCircles;
   const steps = useMemo(() => [...readTurns(raw), ...readTurns(circles)].sort((a,b) => a.offset-b.offset), [raw, circles]);
-  const [enabled, setEnabled] = useState(false);
+  const bends = useMemo(() => !steps.length && path ? routeBends(path) : [], [steps, path]);
+  const [enabled, setEnabled] = useState(true);
+  const arrived = useRef(false);
   const [failed, setFailed] = useState(false);
   const [voice, setVoice] = useState<typeof import('expo-speech')>();
   useEffect(() => {
@@ -43,33 +45,43 @@ export function VoiceGuide({ state, active, route, status }: { route?: RouteFeat
     if (enabled && active && voice) return () => { void voice.stop().catch(() => {}); };
   }, [enabled, active, raw, circles, voice]);
   useEffect(() => {
-    if (status || !active || !fix || !steps.length || !route || Date.now() - fix.receivedAt > 10000) return;
+    if (status || !active || !fix || !route || Date.now() - fix.receivedAt > 10000) return;
+    if (nearEnd) {
+      if (!arrived.current && enabled && voice) {
+        arrived.current = true;
+        voice.speak(state.assignment?.state === 'ASSIGNED' ? 'Punto de recogida cercano' : 'Destino cercano', {language:'es-MX'});
+      }
+      return;
+    }
     const before = previous.current;
     if (before && fix.receivedAt <= before.receivedAt) return;
     previous.current = fix;
     if (!before || fix.receivedAt - before.receivedAt > 12000) return;
     if (!path) return;
-    const turn = nextTurn(path, steps, before.coordinate, fix.coordinate);
+    const hint = nextTurn(path, steps.length ? steps : bends, before.coordinate, fix.coordinate);
+    const direction = hint?.left ? 'izquierda' : 'derecha';
+    const turn = hint && !steps.length ? {...hint, then: undefined, action: 'El trazo gira a la ' + direction,
+      message: 'En ' + hint.meters + ' metros, el trazo gira a la ' + direction} : hint;
     if (!turn) return;
     showCue({time: fix.receivedAt, turn});
     if (!voice || !enabled || announced.current.has(turn.id)) return;
     announced.current.add(turn.id);
     voice.speak(turn.message, { language: 'es-MX', onError: () => { setFailed(true); setEnabled(false); } });
-  }, [enabled, active, fix, route, path, steps, voice, status]);
+  }, [enabled, active, fix, route, path, steps, voice, status, bends, nearEnd, state.assignment?.state]);
   if (!active || !route) return null;
   const turn = cue && cue.time === fix?.receivedAt ? cue.turn : undefined;
   return <ElementEntrance style={{ position: 'absolute', left: 16, top: 10, right: 120, alignItems: 'flex-start', gap: 4 }}>
-    {status || !steps.length ? <VimaText variant="bodySmall" style={{backgroundColor: theme.roles.elevatedSurface, borderRadius: 14, padding: 10}}>{status ?? 'Ruta sin indicaciones'}</VimaText> :
+    {status || nearEnd || (!steps.length && !turn) ? <VimaText variant="bodySmall" style={{backgroundColor: theme.roles.elevatedSurface, borderRadius: 14, padding: 10}}>{status ?? (nearEnd ? 'Punto cercano' : 'Guía por trazado')}</VimaText> :
       turn ? <View accessibilityLiveRegion="polite" style={{backgroundColor:'#005546', borderRadius:18, padding:12, alignSelf:'stretch'}}>
         <VimaText variant="h3" style={{color:'#FFFFFF'}}>{turn.circle ? '⟳' : turn.left ? '↰' : '↱'} {turn.meters} m</VimaText>
         <VimaText variant="bodyMedium" style={{color:'#FFFFFF'}}>{turn.action}</VimaText>
         {turn.street && <VimaText variant="bodySmall" numberOfLines={2} style={{color:'#CCFFEA'}}>{turn.street}</VimaText>}
         {turn.then && <VimaText variant="caption" style={{color:'#CCFFEA'}}>Luego · {turn.then}</VimaText>}
       </View> : null}
-    {steps.length > 0 && <Pressable accessibilityRole="switch" accessibilityState={{ checked: enabled }} accessibilityLabel="Avisos de giro"
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: enabled }} accessibilityLabel="Avisos de navegación"
       onPress={() => { setFailed(false); setEnabled(value => !value); }}
       style={{ borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: theme.roles.elevatedSurface }}>
-      <VimaText variant="bodySmall">{failed ? 'Voz no disponible' : enabled ? 'Silenciar giros' : 'Activar voz'}</VimaText>
-    </Pressable>}
+      <VimaText variant="bodySmall">{failed ? 'Voz no disponible' : enabled ? 'Silenciar voz' : 'Activar voz'}</VimaText>
+    </Pressable>
   </ElementEntrance>;
 }

@@ -33,7 +33,7 @@ export function driverPresentation(state?: DriverState): DriverPresentation {
       if (state?.assignment && state.assignment.state !== 'ASSIGNED') return { availability, variant: 'operational', tone: 'positive',
         title: state.assignment.state === 'ARRIVED_PICKUP' ? 'Esperando al pasajero' : state.assignment.state === 'IN_PROGRESS' ? 'Viaje en curso' : 'Pago pendiente',
         copy: state.assignment.state === 'ARRIVED_PICKUP' ? 'Solicita el PIN al pasajero para iniciar.' : state.assignment.state === 'IN_PROGRESS'
-          ? 'Las operaciones se confirman con el servidor.' : 'Confirma el resultado del pago en efectivo.',
+          ? 'Sigue la ruta hacia el destino.' : 'Confirma el resultado del pago en efectivo.',
         ...(state.assignment.state === 'ARRIVED_PICKUP' ? { action: 'assignment_cancel', actionLabel: 'Cancelar asignación' } : {}) };
       return { availability, variant: 'operational', title: 'Dirígete al pasajero',
       copy: 'Revisa el punto de recogida antes de continuar.', tone: 'positive',

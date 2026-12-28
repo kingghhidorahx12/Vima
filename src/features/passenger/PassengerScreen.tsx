@@ -443,6 +443,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   };
   const confirmMapSelection = () => {
     if (!selectedCoordinate) return;
+    dismissKeyboard();
     setSearchAction('results'); setMapUserControlled(false);
     void flow.chooseMapCoordinate(selectedCoordinate, flow.field ?? 'destination', adjusting);
   };
@@ -701,7 +702,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.trip && ['completed', 'cancelled', 'expired'].includes(flow.phase) ? <JourneyClosure trip={flow.trip} onHome={goHome} /> : assignment ? <>
         <JourneyStatus trip={flow.trip!} />
-        <View style={[styles.driverCard, presentation.card]}>
+        {['IN_PROGRESS','PAYMENT_PENDING'].includes(flow.trip?.requestState ?? '') ?
+          <View style={[styles.driverCard, presentation.card]}>
+            <VimaText variant="bodyMedium">{assignment.driver.name} · {assignment.vehicle.plate}</VimaText>
+            <VimaText variant="bodySmall">{assignment.vehicle.name} · {assignment.vehicle.color}</VimaText>
+          </View> : <View style={[styles.driverCard, presentation.card]}>
           <View style={styles.row}>
             <View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="profile" color={theme.roles.positiveStrong} /></View>
             <View style={styles.fill}><VimaText variant="bodyMedium">{assignment.driver.name}</VimaText>
@@ -721,7 +726,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               {!boundaries.vehicleImage && modelImage ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ilustración del modelo</VimaText> : null}
             </View>
           </View>
-        </View>
+        </View>}
         {boundaries.tripSafety && flow.trip && ['ASSIGNED','ARRIVED_PICKUP','IN_PROGRESS'].includes(flow.trip.requestState ?? '') ?
           <VimaButton secondary compact icon="shield" label="Seguridad y compartir viaje" onPress={() => boundaries.tripSafety?.(flow.trip!)} /> : null}
         {boundaries.communicationAvailable ? <View style={styles.row}>
@@ -736,7 +741,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           : flow.trip?.requestState === 'IN_PROGRESS'
             ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
             : null}
-        {flow.trip?.lifecycle?.settlement ? <VimaText variant="bodyMedium">Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
+        {flow.trip?.lifecycle?.settlement ? <VimaText variant="h3" style={styles.center}>Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
         {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
       </> : matching ? <>
         <View onLayout={(event) => { pulseHeight.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;

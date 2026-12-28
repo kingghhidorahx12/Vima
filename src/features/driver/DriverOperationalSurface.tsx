@@ -161,8 +161,9 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     : interaction ? frameHeight - interaction.targetOffset : 0;
   const localMode = availability === 'OFFLINE' || availability === 'PAUSED' || availability === 'LOCATING';
   const local = visible && preview?.owner === accountId ? preview.fix : undefined;
-  const mapState = useMemo(() => data && localMode ? {...data, location:local} : data,[data,localMode,local]);
-  const driverMap = useDriverMap(mapState, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion);
+  const mapState = useMemo(() => data && (localMode || (assigned && local && local.receivedAt >= (data.location?.receivedAt ?? 0)))
+    ? {...data, location:local} : data,[data,localMode,local,assigned]);
+  const driverMap = useDriverMap(mapState, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion, visible && !!local);
   const reportVisibleHeight = useCallback((height: number) => setVisibleHeight({ phase, height }), [phase]);
   const renderLifecycle = (section: 'primary' | 'secondary') => data?.assignment ? <DriverLifecycleControls key={data.assignment.value.id + data.assignment.state + section} section={section}
     assignment={data.assignment} busy={tripLifecycle.busy || busy} queued={tripLifecycle.queued} pendingCommands={tripLifecycle.pendingCommands}

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { remainingEstimate } from '../driver/travelDisplay';
 import { StyleSheet, View } from 'react-native';
 import { VimaText } from '../../design/primitives';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
@@ -21,10 +23,25 @@ export function DestinationSummary({ place, resolveMedia }: { place: Place; reso
 export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
   const theme = useVimaTheme(); const state = trip.requestState;
   const eta = trip.assignment?.etaMinutes;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (state !== 'IN_PROGRESS') return;
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [state]);
+  const sample = trip.assignment?.sample;
+  const age = sample?.capturedAt ? Math.max(0, Math.floor((now-sample.capturedAt)/1000)) : undefined;
+  const estimate = state === 'IN_PROGRESS' && sample && age !== undefined && age < 20
+    ? remainingEstimate(trip.quote.route,sample.coordinate,trip.quote.durationMinutes*60) : undefined;
   const title = state === 'IN_PROGRESS' ? 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
     : state === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : 'Tu conductor va en camino';
   return <View testID="passenger-journey-status" style={styles.heading} accessibilityLiveRegion="polite">
     <VimaText variant="h3">{title}</VimaText>
+    {state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
+      <VimaText variant="bodySmall">Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
+      : estimate && <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong}}>
+        {estimate.minutes === 0 ? 'Destino cerca' : [estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
+      </VimaText>}
     <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
       {state === 'IN_PROGRESS' ? `Hacia ${trip.quote.destination.name}` : state === 'PAYMENT_PENDING'
         ? 'El conductor confirmará el pago en efectivo.' : state === 'ARRIVED_PICKUP'
@@ -49,7 +66,8 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
       {completed ? 'Gracias por viajar con Vima.' : 'Puedes regresar al inicio para preparar otro viaje.'}
     </VimaText>
     {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: theme.roles.subtleSurface, borderColor: theme.roles.border }]}>
-      <VimaText variant="bodyMedium">{total} · Total en efectivo</VimaText>
+      <VimaText variant="h3" style={styles.center}>{total} · Total en efectivo</VimaText>
+      {settlement.kind === 'early' && <VimaText variant="bodySmall">Cierre anticipado · Tarifa recalculada por tiempo y distancia</VimaText>}
       <VimaText variant="bodySmall">{duration} · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
       {paymentProblem ? <VimaText variant="bodySmall" style={{ color: theme.roles.danger }}>Pago con incidencia</VimaText> : null}
       {trip.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {trip.lifecycle.disputeId}</VimaText> : null}

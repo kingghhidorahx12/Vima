@@ -35,3 +35,22 @@ La ronda de navegación anterior está publicada en 01a2bb73. Ver VIMA_RELEASES.
 - Compatibilidad de recuperación. La primera valoración añade passengerRating al registro terminado de matching-v1.json. Una versión anterior con lista estricta de campos no leerá ese registro. Para revertir funcionalidad conservar el lector actualizado, el campo y su validación. Mantener el volumen y respaldar ambos JSON antes de cualquier restauración. No restaurar una copia antigua sobre operaciones posteriores.
 - Administración privada. Desde el contenedor activo ejecutar node scripts/driver-admin.cjs status. Solo consulta el estado, bloqueo, vehículo y últimas diez decisiones con fecha de la cuenta piloto configurada. Conserva el acceso por loopback autenticado. No crea administradores públicos ni cambia permisos.
 - Prueba física por hacer con dos cuentas. Probar 199 y 201 m, cancelar la edición, elegir otro origen, verificar punto de llegada y precio, completar efectivo y revisar ambos historiales tras reabrir. Probar estrellas en ambos temas con tamaño de fuente grande.
+## Dos recorridos de Atlacomulco · 28 de diciembre
+
+- Driver usa la muestra local reciente de la sesión para el mapa durante la asignación. El servidor conserva la autoridad de llegada, estado y cobro. El teléfono puede perder internet y seguir recibiendo GPS en primer plano.
+- La voz inicia activa por tramo. La guía usa primero maniobras de Orbis. Si faltan, describe únicamente cambios aislados de dirección de la línea de navegación. No deduce calles, carriles ni permisos de giro. En los últimos 15 m muestra proximidad sin finalizar automáticamente.
+- El PIN capturado se puede revisar y el pago distingue importe pendiente de un monto real. Passenger muestra una ficha compacta durante viaje y pago, distancia y tiempo proporcionales cuando el GPS es reciente y ubicación antigua desde 20 s. El recibo distingue cierre anticipado.
+- Pendiente en Android con ambos teléfonos: comprobar audio es-MX, conversación con música, rumbo, tráfico al cambiar capas, teclado, cobro sin red y recuperación. No se ha confirmado la causa de la ausencia de instrucciones en las respuestas reales.
+- Revisar el cierre de $81 a $103 con el registro de liquidación antes de decidir reglas. El segundo viaje mantuvo $76. No tratar tiempos de desconexión como espera facturable sin evidencia. Gasolina reportada $23.99 MXN/L, rendimiento por medir.
+
+### Gasolineras por verificar antes de publicar pines
+
+| Viaje y archivo | Minuto | Referencia |
+|---|---|---|
+| 1 · 1.38.11 | 05:20–06:20 | Circuito y Oyamel |
+| 1 · 1.38.11 | 09:20–09:40 | MEX 55 y Álamo |
+| 2 · 1.45.40 | 08:15–08:32 | Hacia Tecoac, cerca de 2 de Abril |
+| 2 · 1.45.40 (4) | 00:48–01:02 | Circuito y 28 de Febrero |
+| 2 · 1.45.40 (4) | 01:55–02:15 | Circuito y Sierra Blanca |
+
+Cotejar acceso y posibles duplicados en Oyamel. Las dos primeras se infieren de paradas y las tres últimas están narradas.

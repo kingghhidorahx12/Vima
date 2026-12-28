@@ -25,7 +25,7 @@ import type { VimaMapProps } from '../../map/VimaMap';
 
 const followMotion = { duration: 520, easing: 'ease' } as const;
 
-export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }, navigate?: import('../../services/geospatial/client').GeospatialClient['route'], motion?: MotionReading) {
+export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }, navigate?: import('../../services/geospatial/client').GeospatialClient['route'], motion?: MotionReading, localGPS = false) {
   const theme = useVimaTheme();
   const [controlledTarget, setControlledTarget] = useState<CameraTarget>();
   const [recenter, setRecenter] = useState<RecenterIntent>();
@@ -64,11 +64,12 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const y = tracking ? content.location?.coordinate[1] : undefined;
   const leg = state?.assignment?.value.id + ':' + state?.assignment?.state;
   const [northLock, lock] = useState<string>();
-  const live = tracking && online && motion?.leg === leg ? motion : undefined;
+  const usable = online || localGPS;
+  const live = tracking && usable && motion?.leg === leg ? motion : undefined;
   const course = northLock === leg ? 0 : live?.bearing;
-  const estimate = useMemo(() => guidance.route && online && !guidance.status && x !== undefined && y !== undefined
+  const estimate = useMemo(() => guidance.route && usable && !guidance.status && x !== undefined && y !== undefined
     ? remainingEstimate(guidance.route,[x,y],guidance.seconds) : undefined,
-    [guidance.route, guidance.seconds, guidance.status, online, x, y]);
+    [guidance.route, guidance.seconds, guidance.status, usable, x, y]);
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
     center: [x, y], bearing: course, zoom: locationRecenterZoom, padding: target.padding,
   }, [x, y, target.padding, course]);
@@ -77,21 +78,21 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
       recenter={ready ? recenter : undefined} recenterPadding={target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks center={content.location?.coordinate} /> : null}
-    {capabilities.traffic ? <TrafficFlowLayer enabled={layers.traffic} /> : null}
-    {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+    {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
+    {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
       appearance={{ width: 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
     {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" id="driver-pickup" /> : null}
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
 
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    {tracking && state?.assignment ? <VoiceGuide key={state.assignment.value.id} state={state} route={guidance.route} status={guidance.status} active={online} /> : null}
+    {tracking && state?.assignment ? <VoiceGuide key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} nearEnd={estimate?.minutes === 0} /> : null}
     {live && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
       (estimate || live.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
         bottom:(viewport?.sheetHeight ?? 0)+14, alignItems:'flex-start'}}>
         <VimaText variant="bodyMedium" style={{backgroundColor:theme.roles.elevatedSurface, padding:10, borderRadius:16, overflow:'hidden'}}>
-          {[live.speed !== undefined ? live.speed + ' km/h' : '', estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
+          {[live.speed !== undefined ? live.speed + ' km/h' : '', estimate?.minutes === 0 ? (content.destination ? "Destino cerca" : "Recogida cerca") : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
             (estimate.meters/1000).toFixed(1) + ' km' : '', estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
         </VimaText>
       </View> : null}

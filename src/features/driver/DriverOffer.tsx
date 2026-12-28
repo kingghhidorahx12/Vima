@@ -52,7 +52,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
           {offer.preview && <>
             <View style={[styles.leg, {paddingTop: 6, borderTopWidth: 1, borderColor: theme.roles.border}]}>
               <PinArt small origin={false} />
-              <VimaText variant="bodyMedium" numberOfLines={1} style={{flex:1}}>Destino · {offer.preview.destinationName}</VimaText>
+              <VimaText variant="bodyMedium" numberOfLines={2} style={{flex:1}}>Destino · {offer.preview.destinationName}</VimaText>
             </View>
             <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign:'center'}}>{metrics(offer.preview)}</VimaText>
           </>}
