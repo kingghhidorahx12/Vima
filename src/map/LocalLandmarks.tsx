@@ -1,0 +1,30 @@
+import { GeoJSONSource, Images, Layer } from '@maplibre/maplibre-react-native';
+import type { Coordinate } from './models';
+import { distanceMeters } from '../services/geospatial/placeIdentity';
+import { approvedLocalPlaces } from '../services/geospatial/localPlaces';
+
+const artwork = {
+  'vima-sanctuary': require('../../assets/vima-mobility/sanctuary.png'),
+  'vima-school': require('../../assets/vima-mobility/school.png'),
+  'vima-mall': require('../../assets/vima-mobility/mall.png'),
+};
+
+export function LocalLandmarks({ center }: { center?: Coordinate }) {
+  if (!center) return null;
+  const features = approvedLocalPlaces.flatMap(place => {
+    const icon = place.category === 'place_of_worship' ? 'vima-sanctuary' :
+      place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' : null;
+    const meters = distanceMeters(center, place.coordinate);
+    if (!icon || meters <= 100 || meters >= 5000) return [];
+    return [{ type: 'Feature', properties: { icon }, geometry: { type: 'Point', coordinates: place.coordinate } }];
+  });
+  if (!features.length) return null;
+  return <><Images images={artwork} />
+    <GeoJSONSource id="vima-landmarks" data={JSON.stringify({ type: 'FeatureCollection', features })}>
+      <Layer id="vima-landmark-symbols" type="symbol" layout={{
+        'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-anchor': 'bottom',
+        'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
+        'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      }} />
+    </GeoJSONSource></>;
+}

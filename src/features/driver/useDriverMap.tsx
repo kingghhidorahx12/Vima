@@ -1,5 +1,10 @@
+import { remainingEstimate, type MotionReading } from './travelDisplay';
+import { useNavigationRoute } from './useNavigationRoute';
+import { useRemainingRoute } from '../../map/useRemainingRoute';
+import { LocalLandmarks } from '../../map/LocalLandmarks';
+import { VoiceGuide } from './VoiceGuide';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Camera, type RecenterIntent } from '../../map/Camera';
 import { locationRecenterZoom, type CameraTarget } from '../../map/models';
 import { DriverVehicleMarker } from '../../map/DriverVehicleMarker';
@@ -8,10 +13,8 @@ import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
 import { IncidentLayer } from '../../map/IncidentLayer';
 import { MapPlacePin } from '../../map/MapPlacePin';
 import { MapControls } from '../passenger/MapControls';
-import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
-import { elevationStyle } from '../../design/themes/light';
 import { MapCompass } from '../passenger/MapCompass';
 import { VimaThemeToggle } from '../../design/components/VimaThemeToggle';
 import { mapLayerStorage } from '../../services/storage/mapLayers';
@@ -20,7 +23,9 @@ import { advanceDriverCamera, initialDriverCameraIntent, driverMapContent } from
 import type { DriverState } from '../../services/matching/contracts';
 import type { VimaMapProps } from '../../map/VimaMap';
 
-export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }) {
+const followMotion = { duration: 520, easing: 'ease' } as const;
+
+export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }, navigate?: import('../../services/geospatial/client').GeospatialClient['route'], motion?: MotionReading) {
   const theme = useVimaTheme();
   const [controlledTarget, setControlledTarget] = useState<CameraTarget>();
   const [recenter, setRecenter] = useState<RecenterIntent>();
@@ -41,35 +46,64 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const capabilities = mapLayerCapabilities(process.env.EXPO_PUBLIC_TOMTOM_DISPLAY_KEY);
   useEffect(() => { let active = true; void mapLayerStorage.read().then(value => { if (active) setLayers(value); }); return () => { active = false; }; }, []);
   const map = useMemo<VimaMapProps>(() => ({ compass: false, onDidFinishLoadingMap: () => { setReady(true); setFailed(false); },
-    onDidFailLoadingMap: () => setFailed(true), onTouchStart: () => setControlledTarget(intent.target),
-    onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
+    onDidFailLoadingMap: () => setFailed(true),
+    onRegionIsChanging: event => { if (event.nativeEvent.userInteraction) setControlledTarget(intent.target); if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
     onRegionDidChange: event => { if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
   }), [intent.target]);
   const content = driverMapContent(state);
+  const tracking = state?.assignment?.state === 'IN_PROGRESS' || state?.assignment?.state === 'ASSIGNED';
+  useEffect(() => {
+    if (!tracking || !controlledTarget) return;
+    const resume = setTimeout(() => setControlledTarget(undefined), 12000);
+    return () => clearTimeout(resume);
+  }, [tracking, controlledTarget]);
+  const guidance = useNavigationRoute(state, content.route, online, navigate);
+  const remaining = useRemainingRoute(guidance.route, content.location?.coordinate,
+    tracking ? state?.assignment?.value.id + ':' + state?.assignment?.state : undefined);
+  const x = tracking ? content.location?.coordinate[0] : undefined;
+  const y = tracking ? content.location?.coordinate[1] : undefined;
+  const leg = state?.assignment?.value.id + ':' + state?.assignment?.state;
+  const [northLock, lock] = useState<string>();
+  const live = tracking && online && motion?.leg === leg ? motion : undefined;
+  const course = northLock === leg ? 0 : live?.bearing;
+  const estimate = useMemo(() => guidance.route && online && !guidance.status && x !== undefined && y !== undefined
+    ? remainingEstimate(guidance.route,[x,y],guidance.seconds) : undefined,
+    [guidance.route, guidance.seconds, guidance.status, online, x, y]);
+  const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
+    center: [x, y], bearing: course, zoom: locationRecenterZoom, padding: target.padding,
+  }, [x, y, target.padding, course]);
   return { map, mapContent: <>
-    <Camera target={target} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
+    <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
       recenter={ready ? recenter : undefined} recenterPadding={target.padding} northRequest={ready ? north : undefined} />
+    {ready && !state?.offer && !state?.assignment ? <LocalLandmarks center={content.location?.coordinate} /> : null}
     {capabilities.traffic ? <TrafficFlowLayer enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
-    {content.route ? <RouteLayer id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={content.route} state="active" activeTone="accentBlue"
+    <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+    {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
       appearance={{ width: 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
     {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" id="driver-pickup" /> : null}
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
-    <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    <View testID="driver-top-left-chrome" pointerEvents="box-none" style={styles.brand}>
-      <Image source={require('../../../assets/brand/vima_header_lockup_final.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Vima" />
-      <VimaThemeToggle touchSize={44} />
+    {tracking && state?.assignment ? <VoiceGuide key={state.assignment.value.id} state={state} route={guidance.route} status={guidance.status} active={online} /> : null}
+    {live && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
+      (estimate || live.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
+        bottom:(viewport?.sheetHeight ?? 0)+14, alignItems:'flex-start'}}>
+        <VimaText variant="bodyMedium" style={{backgroundColor:theme.roles.elevatedSurface, padding:10, borderRadius:16, overflow:'hidden'}}>
+          {[live.speed !== undefined ? live.speed + ' km/h' : '', estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
+            (estimate.meters/1000).toFixed(1) + ' km' : '', estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
+        </VimaText>
+      </View> : null}
+    <View pointerEvents="box-none" style={styles.theme}>
+      <VimaThemeToggle segmented touchSize={44} />
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Notificaciones" disabled accessibilityState={{ disabled: true }}
-      style={[styles.notifications, { backgroundColor: theme.roles.elevatedSurface, ...elevationStyle('level2', theme.roles.shadow) }]}>
-      <VimaGlyph name="notifications" color={theme.roles.control} />
-    </Pressable>
     <View testID="driver-map-controls" pointerEvents="box-none" style={[styles.chrome, { bottom: (viewport?.sheetHeight ?? 0) + 12 }]}>
-    <MapControls available={capabilities.traffic || capabilities.incidents} capabilities={capabilities} layers={layers} open={open}
-      compass={<MapCompass bearing={bearing} ready={ready && !failed} onPress={() => setNorth(value => (value ?? 0) + 1)} />}
-      recenter={{ label: 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
+    <MapControls roundedSquare available={capabilities.traffic || capabilities.incidents} capabilities={capabilities} layers={layers} open={open}
+      compass={<MapCompass roundedSquare bearing={bearing} ready={ready && !failed} onPress={() => { if (tracking) lock(leg); setNorth(value => (value ?? 0) + 1); }} />}
+      recenter={{ label: follow ? 'Seguir vehículo' : 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
+        lock(undefined);
+        if (follow && controlledTarget === intent.target) { setControlledTarget(undefined); return; }
         const coordinate = content.location?.coordinate;
         if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: locationRecenterZoom }));
       } }}
@@ -85,8 +119,6 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
 }
 const styles = StyleSheet.create({
   chrome: { position: 'absolute', right: 16 },
-  brand: { position: 'absolute', left: 16, top: 14, alignItems: 'flex-start', gap: 8 },
-  logo: { width: 112, height: 32 },
-  notifications: { position: 'absolute', right: 16, top: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  theme: { position: 'absolute', right: 16, top: 10 },
   notice: { position: 'absolute', top: 112, left: 16, right: 76, padding: 8, borderRadius: 12 },
 });

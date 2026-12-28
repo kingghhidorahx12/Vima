@@ -45,10 +45,12 @@ export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44,
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }]}>
       {touchSize !== size ? <View pointerEvents="none" style={[styles.button, roundedSquare && styles.roundedSquare,
         { position: 'absolute', width: size, height: size, backgroundColor: theme.roles.elevatedSurface }]} /> : null}
+      <View pointerEvents="none" style={{position: 'absolute', width: 28, height: 28, borderRadius: 14, borderColor: theme.roles.border, borderWidth: 1.5}} />
       <View testID="passenger-compass-needle" style={[styles.needle, { transform: [{ rotate: `${-angle}deg` }] }]}>
         <View testID="passenger-compass-north-outline" style={[styles.northOutline, { borderBottomColor: theme.roles.control }]} />
-        <View testID="passenger-compass-north" style={[styles.north, { borderBottomColor: theme.roles.onAction }]} />
+        <View testID="passenger-compass-north" style={[styles.north, { borderBottomColor: theme.roles.danger }]} />
         <View testID="passenger-compass-south" style={[styles.south, { borderTopColor: theme.roles.control }]} />
+        <View style={{ position: 'absolute', top: 10, left: 10, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.roles.surface }} />
       </View>
     </Pressable>
     </Animated.View>

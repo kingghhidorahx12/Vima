@@ -4,7 +4,7 @@ import { isMatchingLocationFresh, matchingLocationPolicy } from '../../services/
 
 export interface DriverLocationSample {
   timestamp: number;
-  coords: { longitude: number; latitude: number; heading?: number | null };
+  coords: { speed?: number | null; accuracy?: number | null; longitude: number; latitude: number; heading?: number | null };
 }
 export interface DriverLocationSubscription { remove(): void }
 export interface DriverLocationProviderStatus {
@@ -23,7 +23,7 @@ export interface DriverLocationSessionOptions {
   location: DriverLocationAdapter; now?: () => number; operationId: () => string;
   locationSessionId?: string; trace?: MatchingTrace; foreground?: boolean;
   onPermissionPromptChange?: (active: boolean) => void;
-  send: (coordinate: Coordinate, heading: number | undefined, operationId: string, signal: AbortSignal, capturedAt?: number) =>
+  send: (coordinate: Coordinate, heading: number | undefined, operationId: string, signal: AbortSignal, capturedAt?: number, speed?: number) =>
     Promise<{ availability: string; revision: number }>;
   onError: (message: string) => void; setTimer?: typeof setTimeout; clearTimer?: typeof clearTimeout;
 }
@@ -33,6 +33,8 @@ export type DriverLocationStopReason = 'unmount' | 'unfocused' | 'availability_c
 let sessionSequence = 0;
 
 const normalizeSample = (sample: DriverLocationSample): { coordinate: Coordinate; heading?: number } | undefined => {
+  const accuracy = sample.coords.accuracy;
+  if (accuracy != null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50)) return undefined;
   const { longitude, latitude, heading } = sample.coords;
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180 || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) return undefined;
   return { coordinate: [longitude, latitude], ...(heading !== null && heading !== undefined && Number.isFinite(heading) && heading >= 0 && heading < 360 ? { heading } : {}) };
@@ -68,7 +70,8 @@ export function createDriverLocationSession(options: DriverLocationSessionOption
       if (stopped || controller.signal.aborted) return;
       event('location_post_start');
       try {
-        const receipt = await options.send(value.coordinate, value.heading, operationId, controller.signal, sample.timestamp);
+        const receipt = await options.send(value.coordinate, value.heading, operationId, controller.signal, sample.timestamp,
+          sample.coords.accuracy != null && sample.coords.accuracy <= 25 ? sample.coords.speed ?? undefined : undefined);
         if (!stopped && !controller.signal.aborted) event('location_post_receipt', { availability: receipt.availability, revision: receipt.revision });
       } catch (error) {
         if (!stopped && !controller.signal.aborted) {

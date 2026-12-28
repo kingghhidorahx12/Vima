@@ -1,3 +1,4 @@
+import { freshFix } from './freshFix';
 import * as Location from 'expo-location';
 import type { Place } from '../../features/passenger/model';
 import type { GeospatialClient } from '../geospatial/client';
@@ -13,7 +14,13 @@ export async function locateCoordinates(signal?: AbortSignal): Promise<Place | n
   const permission = await Location.requestForegroundPermissionsAsync();
   ensureActive(signal);
   if (!permission.granted) return null;
-  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const result = await Promise.race([
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+    new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), 12000); }),
+  ]).finally(() => clearTimeout(timeout));
+  if (!result || !freshFix(result.timestamp, result.coords.accuracy)) return null;
+  const { coords } = result;
   ensureActive(signal);
   const { longitude, latitude } = coords;
   if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return null;

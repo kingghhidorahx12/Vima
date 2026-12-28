@@ -296,7 +296,7 @@ test('a destination becomes recent only after explicit location confirmation', a
   } finally { await harness.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
-test('no-result map choice keeps tapped coordinate when Reverse has no address', async () => {
+test('no-result map choice uses only settled center when Reverse has no address', async () => {
   const fixture = createPassengerFixtureGateway(clock);
   const gateway: PassengerGateway = { ...fixture.gateway, findPlaces: async () => [],
     reversePlace: async () => null };
@@ -307,8 +307,15 @@ test('no-result map choice keeps tapped coordinate when Reverse has no address',
     await harness.act(async () => nativeNode(tree, 'TextInput').props.onChangeText('sin resultado'));
     await settle(harness);
     assert.ok(text(tree).includes('No encontramos resultados'));
-    await harness.act(async () => press(tree, 'Elegir en el mapa'));
-    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onPress({ nativeEvent: { lngLat: [-99.81, 19.81] } }));
+    const layout = tree.root.findAllByType('View' as never).find(node => node.props.onLayout && node.props.style?.flex === 1)!;
+    await harness.act(async () => layout.props.onLayout({ nativeEvent: { layout: { width:390, height:800 } } }));
+    harness.projection.unproject = ([x,y]: number[]) => { assert.ok(x! > 150 && y! > 0 && y! < 400); return [-99.81,19.81]; };
+    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
+    await harness.act(async () => press(tree, 'En el mapa'));
+    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onPress({ nativeEvent: { lngLat: [-99.8, 19.8] } }));
+    const event = { nativeEvent: { userInteraction: true, center: [-99.8,19.8], bearing:0 } };
+    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionWillChange(event));
+    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange(event));
     await harness.act(async () => press(tree, 'Confirmar ubicación'));
     assert.deepEqual(nativeNode(tree, 'PassengerMapContent').props.destination.coordinate, [-99.81, 19.81]);
   } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
@@ -328,6 +335,7 @@ test('a contributed place can be used immediately without making it a public cat
     await harness.act(async () => press(tree, '¿A dónde vamos?'));
     await harness.act(async () => nativeNode(tree, 'TextInput').props.onChangeText('Lugar nuevo'));
     await settle(harness);
+    await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onDidFinishLoadingMap());
     await harness.act(async () => press(tree, 'Agregar lugar'));
     await harness.act(async () => nativeNode(tree, 'NativeMapBoundary').props.onPress({ nativeEvent: { lngLat: [-99.82, 19.82] } }));
     await harness.act(async () => press(tree, 'Continuar'));

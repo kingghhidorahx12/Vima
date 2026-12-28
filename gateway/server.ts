@@ -273,6 +273,11 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   });
   server.on('close', () => { clearInterval(cleanup); matching?.close(); });
   return Object.assign(server, {
+    async pilotStatus() {
+      await matchingReady;
+      if (!productAuth || !matching?.ready) throw new MatchingError(503, 'product_administration_unavailable');
+      return productAuth.pilotStatus();
+    },
     async administerDriver(input: unknown) {
       await matchingReady;
       if (!productAuth || !matching) throw new MatchingError(503, 'product_administration_unavailable');

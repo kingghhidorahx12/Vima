@@ -232,12 +232,14 @@ test('product thumbnails use product headers only on their own Gateway, never a 
     { place: { id: 'test', name: 'Test', image: {} }, resolveMedia: () => ({ uri, cacheKey: 'test-media' }) }));
   try {
     assert.equal(qaReads, 0);
-    const image = tree.root.findByType('Image');
+    const media = () => tree.root.findAllByType('Image').filter((node: { props: { source?: { uri?: string } } }) => node.props.source?.uri === uri);
+    assert.equal(media().length,1);
+    const image = media()[0]!;
     assert.equal(image.props.source.headers.Authorization, 'Bearer ' + grant.accessToken);
     assert.equal(image.props.cachePolicy, 'none');
     await assert.rejects(auth.mediaHeaders('https://other.test/v1/media/place-images/test/thumbnail'), /product_media_origin_mismatch/);
     await assert.rejects(auth.mediaHeaders('https://gateway.test/v1/driver/state'), /product_media_origin_mismatch/);
-    await h.act(async () => auth.logout()); assert.equal(tree.root.findAllByType('Image').length, 0);
+    await h.act(async () => auth.logout()); assert.equal(media().length, 0);
     assert.equal(qaReads, 0);
   } finally {
     await h.act(async () => tree.unmount());

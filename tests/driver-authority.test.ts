@@ -144,7 +144,7 @@ for (const acceptFirst of [true, false]) test(`D1 serializes accept versus revoc
     await command({ name: 'arrive' }, 'arrive');
     await assert.rejects(command({ name: 'start', pin: a.pin === '1111' ? '2222' : '1111' }, 'bad-pin'), /incorrect_pin/);
     await command({ name: 'start', pin: a.pin }, 'start');
-    await f.c.telemetry(f.d, trip.id, a.id, { sequence: 1, coordinate: [0.2, 0.2], capturedAt: 1_800_000_000_000 });
+    await f.c.telemetry(f.d, trip.id, a.id, { sequence: 1, coordinate: [0.8, 0.8], capturedAt: 1_800_000_000_000 });
     const paid = await command({ name: 'finish', kind: 'normal', finalTelemetrySequence: 1 }, 'finish');
     assert.deepEqual(paid.assignment!.lifecycle.settlement!.price, f.quote.price);
     const receipt = await command({ name: 'cash_received' }, 'cash');

@@ -76,7 +76,16 @@ export function createDriverJournal(storage: Storage, accountId: string, client:
       } else {
         if (entry.command.name === 'finish' && confirmed.assignment?.state === 'IN_PROGRESS' &&
           confirmed.assignment.lifecycle.meter?.lastSequence !== entry.command.finalTelemetrySequence) throw new Error('journal_telemetry_pending');
-        confirmed = await client.lifecycleCommand(journal.requestId, journal.assignmentId, entry.commandId, entry.command);
+        try {
+          confirmed = await client.lifecycleCommand(journal.requestId, journal.assignmentId, entry.commandId, entry.command);
+        } catch (error) {
+          const failure = error as { status?: number; code?: string } | null;
+          if (entry.command.name === 'finish' && entry.command.kind === 'normal' &&
+            failure?.status === 409 && failure.code === 'destination_not_confirmed') {
+            journal.entries.shift(); await write(journal);
+          }
+          throw error;
+        }
       }
       confirmed = observe(confirmed);
       // Persist acknowledgements one at a time; crash before write retries the same stable identity.

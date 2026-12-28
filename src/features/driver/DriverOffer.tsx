@@ -1,8 +1,8 @@
+import { PinArt } from '../../map/PinArt';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaNotice } from '../../design/components/VimaNotice';
-import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
 import { elevationStyle } from '../../design/themes/light';
@@ -26,11 +26,11 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
   const timerTone = expired ? theme.roles.danger : seconds <= 10 ? theme.roles.warning : theme.roles.positiveStrong;
   useEffect(() => { trace('offer_render', { offerId: id, requestId, revision, expiresAt }); }, [id, requestId, revision, expiresAt, trace]);
   return <ElementEntrance testID="driver-critical-offer" timing={motionTimings.state}
-    style={[styles.surface, { backgroundColor: theme.roles.surface }]}>
+    style={[styles.surface, { backgroundColor: theme.roles.passengerPanel }]}>
     <View testID="driver-offer-context" style={styles.context}>
       <View style={styles.header}>
         <View style={styles.titleGroup}>
-          <View style={[styles.stateMark, { backgroundColor: theme.roles.positive }]} />
+          <View style={[styles.stateMark, { backgroundColor: theme.roles.positiveStrong }]} />
           <VimaText variant="h3" accessibilityRole="header" style={styles.title}>Nueva solicitud</VimaText>
         </View>
         <View style={[styles.countdown, { backgroundColor: theme.roles.elevatedSurface, borderColor: timerTone }]} accessible accessibilityLabel={`${seconds} segundos restantes`}>
@@ -38,16 +38,24 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
         </View>
       </View>
       <View accessible accessibilityLabel={`Recogida: ${offer.pickup.name}. ${offer.pickup.address}. A ${offer.etaMinutes} minutos.`}
-        style={[styles.pickup, { backgroundColor: theme.roles.elevatedSurface,
+        accessibilityHint={offer.preview ? summary(offer.preview) : undefined} style={[styles.pickup, { backgroundColor: theme.roles.locationWash,
           ...elevationStyle('level1', theme.roles.shadow) }]}>
-        <View style={[styles.pickupIcon, { backgroundColor: theme.roles.locationWash }]}>
-          <VimaGlyph name="recenter" color={theme.roles.locationStrong} size={20} />
-        </View>
         <View style={styles.pickupCopy}>
-          <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Recogida</VimaText>
-          <VimaText variant="bodyMedium" numberOfLines={1}>{offer.pickup.name}</VimaText>
-          <VimaText variant="bodySmall" numberOfLines={2} style={{ color: theme.roles.textSecondary }}>{offer.pickup.address}</VimaText>
-          <VimaText variant="bodyMedium" style={{ color: theme.roles.positiveStrong }}>A {offer.etaMinutes} min</VimaText>
+          <View style={styles.leg}>
+            <PinArt small origin />
+            <View style={{flex:1}}>
+              <VimaText variant="caption" style={{color:theme.roles.positiveStrong}}>Recogida · A {offer.etaMinutes} min</VimaText>
+              <VimaText variant="bodyMedium" numberOfLines={1}>{offer.pickup.name}</VimaText>
+              <VimaText variant="bodySmall" numberOfLines={offer.preview ? 1 : 2} style={{color:theme.roles.textSecondary}}>{offer.pickup.address}</VimaText>
+            </View>
+          </View>
+          {offer.preview && <>
+            <View style={[styles.leg, {paddingTop: 6, borderTopWidth: 1, borderColor: theme.roles.border}]}>
+              <PinArt small origin={false} />
+              <VimaText variant="bodyMedium" numberOfLines={1} style={{flex:1}}>Destino · {offer.preview.destinationName}</VimaText>
+            </View>
+            <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign:'center'}}>{metrics(offer.preview)}</VimaText>
+          </>}
         </View>
       </View>
     </View>
@@ -64,7 +72,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
 
 const styles = StyleSheet.create({
   decisions: { flexDirection: 'row', gap: t.spacing.scalePx[1] }, decision: { flex: 1 },
-  surface: { paddingHorizontal: t.spacing.mobileHorizontalMarginPx, paddingTop: t.spacing.scalePx[3],
+  surface: { paddingHorizontal: 14, paddingTop: 2,
     paddingBottom: t.spacing.scalePx[3], gap: t.spacing.scalePx[2] },
   context: { gap: t.spacing.scalePx[2], flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.scalePx[2] },
@@ -75,9 +83,16 @@ const styles = StyleSheet.create({
   countdown: { minWidth: 56, minHeight: 56, borderWidth: 2, paddingHorizontal: t.spacing.scalePx[2], borderRadius: t.radii.pillPx,
     alignItems: 'center', justifyContent: 'center' },
   pickup: { flexDirection: 'row', gap: t.spacing.scalePx[2], padding: t.spacing.scalePx[2], borderRadius: t.radii.cardPx },
-  pickupIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.fieldPx },
+  leg: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   pickupCopy: { flex: 1, minWidth: 0, gap: t.spacing.scalePx[0] },
   actionZone: { gap: t.spacing.scalePx[1], paddingTop: t.spacing.scalePx[2], borderTopWidth: t.borders.standardWidthPx,
     flexShrink: 0 },
   error: { minHeight: 44 },
 });
+
+function summary(p: import('../../services/matching/contracts').TripPreview) {
+  return 'Destino · ' + p.destinationName + ' ' + metrics(p);
+}
+function metrics(p: import('../../services/matching/contracts').TripPreview) {
+  return p.minutes + ' min · ' + (p.meters / 1000).toFixed(1) + ' km · $' + (p.totalMinor / 100).toFixed(2) + ' MXN';
+}

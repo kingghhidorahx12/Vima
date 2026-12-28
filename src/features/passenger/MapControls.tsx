@@ -160,26 +160,13 @@ function MapControl({ label, icon, onPress, disabled = false, active = false, ex
 }
 /** A centered point and four map edges form the Vima locator at small sizes. */
 function MapLocator({ color, monochrome }: { color: string; monochrome: boolean }) {
-  const { roles } = useVimaTheme();
-  const stroke = { backgroundColor: monochrome ? color : roles.control };
-  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    testID="map-locator-glyph" style={styles.locator}>
-    <View style={[styles.ring, { borderColor: color }]} />
-    <View style={[styles.dot, { backgroundColor: color }]} />
-    <View style={[styles.verticalTick, styles.topTick, stroke]} />
-    <View style={[styles.verticalTick, styles.bottomTick, stroke]} />
-    <View style={[styles.horizontalTick, styles.leftTick, stroke]} />
-    <View style={[styles.horizontalTick, styles.rightTick, stroke]} />
+  return <View testID="map-locator-glyph" pointerEvents="none">
+    <VimaGlyph name="recenter" color={color} size={monochrome ? 25 : 23} />
   </View>;
 }
 
 const styles = StyleSheet.create({
-  locator: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 15, height: 15, borderWidth: 1.5, borderRadius: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  verticalTick: { position: 'absolute', width: 1.5, height: 4, borderRadius: 1 },
-  horizontalTick: { position: 'absolute', width: 4, height: 1.5, borderRadius: 1 },
-  topTick: { top: 0 }, bottomTick: { bottom: 0 }, leftTick: { left: 0 }, rightTick: { right: 0 },
+
   controlSpacing: { marginBottom: mapControlGap },
   buttonDisabled: { opacity: 0.5 },
   stack: { alignItems: 'flex-end' },

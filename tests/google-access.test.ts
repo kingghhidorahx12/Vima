@@ -175,7 +175,12 @@ test('Google v2 preserves both sessions and allows Driver approval for exactly t
   const decision = { action: 'approve', operationId: 'test-pilot-approve', reason: 'Prueba de piloto',
     vehicle: { name: 'Vehículo de pruebas', plate: 'PLACA-SIMULADA', color: 'Azul' } };
   await assert.rejects(pilot.administer({ ...decision, accountId: guest.accountId }), { status: 403, code: 'driver_pilot_account_only' });
+  assert.equal(pilot.pilotStatus().status, 'passenger');
   const approved = await pilot.administer({ ...decision, accountId: owner.accountId });
+  const status = pilot.pilotStatus();
+  assert.equal(status.status,'approved');
+  assert.deepEqual(status.recent.map(a => a.action),['approve']);
+  assert.equal(JSON.stringify(status).includes(owner.accountId),false);
   assert.equal(approved.status, 'approved');
   await assert.rejects(pilot.administer({ ...decision, accountId: owner.accountId, operationId: 'test-new-plate',
     vehicle: { ...decision.vehicle, plate: 'OTRA-PLACA' } }), { status: 409, code: 'driver_profile_immutable' });

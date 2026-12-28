@@ -1,3 +1,4 @@
+import { readTurns } from './guidance.ts';
 import { normalizeBounds, normalizeCoordinate } from '../../map/models.ts';
 import { GeospatialError, routeNoticeKinds, type PlaceSuggestion, type ResolvedPlace, type RouteConditions, type RouteNoticeKind, type RouteResult } from './contracts.ts';
 import { parsePlaceImageRef } from './placeMedia.ts';
@@ -87,9 +88,11 @@ export function decodeRoute(value: unknown): RouteResult {
     for (const line of normalized) for (const [lng, lat] of line) {
       if (lat! < south || lat! > north || (west <= east ? lng! < west || lng! > east : lng! < west && lng! > east)) throw new Error();
     }
+    const circles = readTurns((feature.properties as { vimaCircles?: unknown } | null)?.vimaCircles).filter(s => s.turn === 'circle');
+    const turns = readTurns((feature.properties as { vimaTurns?: unknown } | null)?.vimaTurns);
     // Reconstruct an allowlist; raw provider metadata/properties never pass into Vima.
     return {
-      geometry: { type: 'Feature', properties: {}, geometry: geometry.type === 'LineString'
+      geometry: { type: 'Feature', properties: { ...(turns.length ? {vimaTurns: JSON.stringify(turns)} : {}), ...(circles.length ? {vimaCircles: JSON.stringify(circles)} : {}) }, geometry: geometry.type === 'LineString'
         ? { type: 'LineString', coordinates: normalized[0]! } : { type: 'MultiLineString', coordinates: normalized } },
       bounds, distanceMeters: number(v.distanceMeters), durationSeconds: number(v.durationSeconds),
       ...(v.conditions === undefined ? {} : { conditions: routeConditions(v.conditions) }),

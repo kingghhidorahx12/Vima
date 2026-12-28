@@ -1,3 +1,4 @@
+import { samePickup, withinPickupArea } from '../../src/services/geospatial/pickup.ts';
 import { randomUUID } from 'node:crypto';
 import { allowFields, coordinate, query } from '../validation.ts';
 import { GeospatialError, type ResolvedPlace, type RouteResult } from '../../src/services/geospatial/contracts.ts';
@@ -19,13 +20,18 @@ export function createQuoteService(adapter: TomTomAdapter, gateway: GatewayConfi
       address: p.address === '' ? '' : query(p.address, gateway), coordinate: coordinate(p.coordinate) };
   }
   return { store, pricingBasis: pricing.status === 'ready' ? pricing.config : undefined, async quote(input: unknown, context: UpstreamContext, owner?: string, includeOptions = false): Promise<QuoteResponse> {
-    const b = allowFields(input, ['operationId', 'origin', 'destination', 'stops']);
+    const b = allowFields(input, ['operationId', 'origin', 'referenceOrigin', 'destination', 'stops']);
     if (typeof b.operationId !== 'string' || !/^[A-Za-z0-9._:-]{16,128}$/.test(b.operationId) ||
       !Array.isArray(b.stops) || b.stops.length > gateway.maxStops) throw new GeospatialError('invalid_result');
     const draft: QuoteDraft = { origin: place(b.origin), destination: place(b.destination), stops: b.stops.map(place) };
+    if (b.referenceOrigin !== undefined) {
+      const ref = place(b.referenceOrigin);
+      if (!withinPickupArea(ref.coordinate, draft.origin.coordinate)) throw new GeospatialError('invalid_result');
+      if (!samePickup(ref.coordinate, draft.origin.coordinate)) draft.referenceOrigin = ref;
+    }
     const points = [draft.origin.coordinate, ...draft.stops.map(p => p.coordinate), draft.destination.coordinate];
     let selection: ReturnType<typeof selectPricing> | undefined;
-    if (pricing.status === 'ready') { try { selection = selectPricing(pricing.config, points); } catch { /* Route preview still available. */ } }
+    if (pricing.status === 'ready') { try { if (draft.referenceOrigin) selectPricing(pricing.config, [draft.referenceOrigin.coordinate, draft.referenceOrigin.coordinate]); selection = selectPricing(pricing.config, points); } catch { /* Route preview still available. */ } }
     const fingerprint = JSON.stringify(includeOptions ? [draft, 'route-options'] : draft);
     return store.getOrCreate(b.operationId, fingerprint, async () => {
       let routes: RouteResult[];

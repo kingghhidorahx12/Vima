@@ -98,7 +98,8 @@ test('Passenger representative states keep geometry while the global theme chang
       const recentLabel = `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`;
       await press(recentLabel);
       assert.equal(tree.root.findAll(node => node.props.testID === 'passenger-address-frame').length, 1);
-      assert.equal(flatten(tree.root.findByType('SheetBoundary' as never).props.style).backgroundColor, panelColor);
+      assert.equal(flatten(tree.root.findByType('SheetBoundary' as never).props.style).backgroundColor, 'transparent');
+      assert.equal(flatten(tree.root.findByProps({testID:'ride-card'}).props.style).backgroundColor, panelColor);
       signature('reviewing');
       await press('Confirmar ubicaciones'); signature('confirm');
       await press('Solicitar viaje'); signature('matching');

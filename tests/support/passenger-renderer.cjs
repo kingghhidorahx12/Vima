@@ -72,7 +72,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
     const resolved = path.resolve(filename);
     if (modules.has(resolved)) return modules.get(resolved).exports;
     if (resolved.endsWith('VimaMap.tsx')) return { VimaMap: function Map(props) {
-      React.useImperativeHandle(props.ref, () => ({ project: (...args) => projection.project ? projection.project(...args) : Promise.resolve(projection.point) }), []);
+      React.useImperativeHandle(props.ref, () => ({ unproject: async point => projection.unproject(point), project: (...args) => projection.project ? projection.project(...args) : Promise.resolve(projection.point) }), []);
       React.useEffect(() => { mounted.map++; return () => { mounted.unmountedMap++; }; }, []);
       return React.createElement('NativeMapBoundary', props, props.children);
     } };

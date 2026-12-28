@@ -21,13 +21,17 @@ export async function matchingHttp(request: IncomingMessage, path: string, auth:
   }
   if (!matching) throw new MatchingError(503, 'matching_unavailable');
   const url = new URL(path, 'http://localhost'); const method = request.method;
-  if (method === 'GET' && url.pathname === '/v1/passenger/history') {
+  if (method === 'GET' && (url.pathname === '/v1/passenger/history' || url.pathname === '/v1/driver/history')) {
     const views = url.searchParams.getAll('view');
     const cursors = url.searchParams.getAll('cursor');
     const view = views[0] ?? 'trips';
     const cursor = cursors.length ? parseTripHistoryCursor(cursors[0]!) : undefined;
     if (views.length + cursors.length !== url.searchParams.size || views.length > 1 || cursors.length > 1 ||
       (view !== 'trips' && view !== 'cash') || (cursors.length && !cursor)) throw new MatchingError(400, 'invalid_matching_input');
+    if (url.pathname === '/v1/driver/history') {
+      if (view !== 'cash') throw new MatchingError(400, 'invalid_matching_input');
+      reply(200, await matching.driverCash(principal, cursor)); return true;
+    }
     reply(200, await matching.passengerHistory(principal, view, cursor)); return true;
   }
   const poll = () => {
@@ -38,10 +42,14 @@ export async function matchingHttp(request: IncomingMessage, path: string, auth:
     if (url.search) throw new MatchingError(400, 'invalid_matching_input');
     reply(200, await matching.activeRequest(principal)); return true;
   }
-  const trip = /^\/v1\/passenger\/requests\/([A-Za-z0-9-]+)(?:\/(commands|changes))?$/.exec(url.pathname);
+  const trip = /^\/v1\/passenger\/requests\/([A-Za-z0-9-]+)(?:\/(commands|changes|rating))?$/.exec(url.pathname);
   if (method === 'GET' && trip?.[2] === 'changes') { reply(200, await matching.wait(principal, trip[1]!, poll(), signal)); return true; }
   if (method === 'GET' && url.pathname === '/v1/driver/changes') { reply(200, await matching.wait(principal, undefined, poll(), signal)); return true; }
   if (url.search) throw new MatchingError(400, 'invalid_matching_input');
+  if (method === 'POST' && trip?.[2] === 'rating') {
+    const body = allowFields(await read(), ['rating']);
+    reply(200, await matching.rateTrip(principal, trip[1]!, body.rating)); return true;
+  }
   if (method === 'POST' && path === '/v1/passenger/requests') {
     const body = allowFields(await read(), ['quoteId', 'requestId']);
     reply(200, await matching.create(principal, body.quoteId as string, body.requestId as string)); return true;

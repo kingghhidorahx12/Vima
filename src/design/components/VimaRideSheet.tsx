@@ -40,6 +40,7 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   /** Optional dedicated drag area so scrollable content does not compete with the pan. */
   readonly header?: ReactNode;
   /** Sized by the animated viewport so detached cards keep a real bottom edge. */
+  readonly floating?: boolean | 'passenger';
   readonly backdrop?: ReactNode;
   readonly onSnap?: (offset: number) => void;
   /** Disable the header pan when a compact surface delegates movement to its ScrollView. */
@@ -55,7 +56,7 @@ export interface VimaRideSheetProps extends PropsWithChildren {
   readonly fixedViewport?: boolean;
 }
 
-export function VimaRideSheet({ children, style, interaction, enabled = true, open = true, header, backdrop, onSnap, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
+export function VimaRideSheet({ children, style, floating = false, interaction, enabled = true, open = true, header, backdrop, onSnap, headerPanEnabled = true, adjustableHeaderLabel, onVisibleHeightChange,
   hitTestPolicy = 'sheet', waitForGeometry = false, fixedViewport = false }: VimaRideSheetProps) {
   const theme = useVimaTheme();
   const policy = useMotionPolicy();
@@ -108,7 +109,7 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   if (interaction?.failOffsetX) pan.failOffsetX(interaction.failOffsetX);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: fixedViewport ? 0 : offset.get() }] }));
   const viewportStyle = useAnimatedStyle(() => interaction?.height
-    ? { height: fixedViewport ? restHeight : Math.max(0, interaction.height - offset.get()) } : {});
+    ? { height: Math.max(0, (fixedViewport ? restHeight : interaction.height - offset.get()) - (floating === true ? 10 : 0)) } : {});
   const contentOnly = hitTestPolicy === 'content-only';
   const canAdjust = !!adjustableHeaderLabel && enabled && open && headerPanEnabled && !fixedViewport && (interaction?.allowedOffsets.length ?? 0) > 1;
   const adjust = ({ nativeEvent }: AccessibilityActionEvent) => {
@@ -123,9 +124,9 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   const surface = <Animated.View testID="vima-ride-sheet-surface" pointerEvents={open ? contentOnly ? 'box-none' : 'auto' : 'none'} accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         style={[theme.surfaces.sheet, interaction?.height ? [styles.overlay, { height: fixedViewport ? restHeight : interaction.height }] : null,
-          style, (!interaction?.height && (!open || waitForGeometry) || fixedViewport && !open) ? { display: 'none' } : null, animatedStyle]}>
+          style, floating && styles.frame, (!interaction?.height && (!open || waitForGeometry) || fixedViewport && !open) ? { display: 'none' } : null, animatedStyle]}>
         <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'}
-          style={viewportStyle}>
+          style={floating === 'passenger' ? [styles.passenger, viewportStyle] : floating ? [styles.card, { backgroundColor: theme.roles.passengerPanel }, viewportStyle] : viewportStyle}>
           {backdrop}
           {header ? <GestureDetector gesture={pan}><Animated.View testID="vima-ride-sheet-header-slot"
             pointerEvents={contentOnly ? 'box-none' : 'auto'} accessible={canAdjust || undefined}
@@ -138,4 +139,9 @@ export function VimaRideSheet({ children, style, interaction, enabled = true, op
   return header ? surface : <GestureDetector gesture={pan}>{surface}</GestureDetector>;
 }
 
-const styles = StyleSheet.create({ overlay: { position: 'absolute', bottom: 0, left: 0, right: 0 } });
+const styles = StyleSheet.create({
+  passenger: { marginHorizontal: 10 },
+  frame: { overflow: 'visible', backgroundColor: 'transparent', borderWidth: 0, boxShadow: [], elevation: 0 },
+  card: { marginHorizontal: 10, borderRadius: 26, overflow: 'hidden',
+    boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 14, color: 'rgba(7,50,50,0.24)' }] },
+  overlay: { position: 'absolute', bottom: 0, left: 0, right: 0 } });

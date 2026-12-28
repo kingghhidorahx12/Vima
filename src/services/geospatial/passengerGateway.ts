@@ -60,7 +60,7 @@ export function createPassengerLiveGateway(client: GeospatialClient, locate: Pas
     async quote(draft, signal, operationId) {
       if (!operationId) throw new Error('quote_operation_required');
       const response = await client.quote({ ...draft, operationId }, signal, live?.compareRoutes);
-      const locations = (value: typeof draft) => JSON.stringify([value.origin, ...value.stops, value.destination].map(place => [place.id, place.coordinate]));
+      const locations = (value: typeof draft) => JSON.stringify([...(value.referenceOrigin ? [value.referenceOrigin] : []), value.origin, ...value.stops, value.destination].map(place => [place.id, place.coordinate]));
       const expected = locations(draft);
       const toQuote = (pricing: QuoteResponse): RideQuote => {
         const snapshot = pricing.status === 'priced' ? pricing.quote : pricing.routePreview;

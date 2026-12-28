@@ -144,3 +144,18 @@ test('regional override changes only explicit rates/additions and static duratio
   assert.equal(result.price.totalMinor, 73); assert.equal(result.durationSource, 'static');
   assert.equal(result.price.baseMinor, 1); assert.equal(result.price.distanceChargeMinor, 53); assert.equal(result.price.durationChargeMinor, 17);
 });
+
+test('pickup reference and effective pickup are independently validated', async () => {
+  const adapter = {route: async () => syntheticRoute} as unknown as TomTomAdapter;
+  const service = createQuoteService(adapter, gatewayConfig({}), {status:'ready',config:syntheticPricing()});
+  for (const meters of [0,199,200,201]) {
+    const [x,y] = syntheticDraft.origin.coordinate;
+    const referenceOrigin = {...syntheticDraft.origin, coordinate:[x,y+meters/6371000*180/Math.PI]};
+    const quote = service.quote({...syntheticDraft, referenceOrigin, operationId:'pickup-operation-'+meters}, {signal:new AbortController().signal});
+    if (meters>200) { await assert.rejects(quote,/invalid_result/); continue; }
+    const result = decodeQuoteResponse(await quote);
+    assert.ok(result.status === 'priced');
+    assert.deepEqual(result.quote.referenceOrigin,meters ? referenceOrigin : undefined);
+    assert.deepEqual(result.quote.origin.coordinate,syntheticDraft.origin.coordinate);
+  }
+});

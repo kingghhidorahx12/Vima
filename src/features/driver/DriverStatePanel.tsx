@@ -33,16 +33,16 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
     else if (presentation.action === 'assignment_cancel' && assignment) onCancelAssignment(assignment.requestId);
   };
   return <ElementEntrance key={presentation.availability} timing={motionTimings.state}
-    testID={`driver-surface-${presentation.variant}`} style={[styles.surface, { backgroundColor: theme.roles.surface }]}>
+    testID={`driver-surface-${presentation.variant}`} style={[styles.surface, { backgroundColor: theme.roles.passengerPanel }]}>
     <View testID="driver-state-context" style={styles.context}>
-      <View style={styles.headingRow}>
+      <View style={[styles.headingRow, { backgroundColor: theme.roles.elevatedSurface }]}>
         <View style={styles.headingCopy}>
           <VimaText variant="h3">{presentation.title}</VimaText>
-          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>{presentation.copy}</VimaText>
+          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'left' }}>{presentation.copy}</VimaText>
         </View>
         {onAccount && state && !assignment ? <Animated.View style={accountPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Mi cuenta y ajustes"
           onPress={onAccount} onPressIn={accountPress.onPressIn} onPressOut={accountPress.onPressOut}
-          style={styles.account}><VimaGlyph name="profile" color={theme.roles.control} /></Pressable></Animated.View> : null}
+          style={[styles.account, { borderRadius: 16, backgroundColor: theme.roles.locationWash }]}><VimaGlyph name="profile" color={theme.roles.control} /></Pressable></Animated.View> : null}
       </View>
       <View style={styles.statusRow}>
         <DriverStatus icon="recenter" label={gps.label} tone={gps.tone} />
@@ -51,7 +51,7 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
       {!assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
         {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Último viaje · Efectivo recibido'}
       </VimaText> : null}
-      {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.elevatedSurface,
+      {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.locationWash,
         ...elevationStyle('level1', theme.roles.shadow) }]}>
         <VimaGlyph name="route" color={theme.roles.positive} />
         <View style={styles.pickupCopy}>
@@ -95,15 +95,15 @@ function DriverStatus({ icon, label, tone }: { icon: VimaGlyphName; label: strin
 
 const styles = StyleSheet.create({
   account: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  surface: { paddingHorizontal: t.spacing.mobileHorizontalMarginPx, paddingTop: t.spacing.scalePx[3],
+  surface: { paddingHorizontal: 14, paddingTop: 2,
     paddingBottom: t.spacing.scalePx[3], gap: t.spacing.scalePx[2] },
   context: { gap: t.spacing.scalePx[2], flexShrink: 1 },
   actionZone: { gap: t.spacing.scalePx[1], paddingTop: t.spacing.scalePx[2], borderTopWidth: t.borders.standardWidthPx,
     flexShrink: 0 },
-  headingRow: { flexDirection: 'row', gap: t.spacing.scalePx[2], alignItems: 'flex-start' },
-  headingCopy: { flex: 1, alignItems: 'center', gap: t.spacing.scalePx[1] },
+  headingRow: { padding: 10, borderRadius: 20, flexDirection: 'row', gap: t.spacing.scalePx[2], alignItems: 'flex-start' },
+  headingCopy: { flex: 1, alignItems: 'flex-start', gap: t.spacing.scalePx[1] },
   stateMark: { width: 6, minHeight: 52, borderRadius: t.radii.pillPx },
-  statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.scalePx[1] },
+  statusRow: { justifyContent: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.scalePx[1] },
   status: { minHeight: 36, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[1],
     paddingHorizontal: t.spacing.scalePx[2], borderRadius: t.radii.pillPx },
   pickup: { flexDirection: 'row', gap: t.spacing.scalePx[2], padding: t.spacing.scalePx[2], borderRadius: t.radii.cardPx },

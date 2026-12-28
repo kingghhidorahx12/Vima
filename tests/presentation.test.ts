@@ -130,9 +130,10 @@ test('map controls use approved size, elevation, pressed surface and semantic ac
       assert.deepEqual(flat(false).boxShadow, [{ offsetX: 0, offsetY: 8, blurRadius: 24,
         spreadDistance: 0, color: 'rgba(11, 15, 14, 0.1)' }]);
       assert.equal(flat(true).backgroundColor, '#F7F8F7');
-      const glyph = control.findByType('Text' as never);
-      assert.equal(glyph.props.style[0].fontSize, 24);
-      assert.equal(glyph.props.style[1].color, '#00D68F');
+      const glyph = control.findByType('Image' as never);
+      assert.equal(glyph.props.style.width, 24);
+      assert.equal(glyph.props.style.height, 24);
+      assert.equal(glyph.props.style.tintColor, '#00D68F');
       const wrapper = control.parent!;
       assert.equal(wrapper.props.style.transform[0].scale, 1);
       const before = h.animations.filter((a: { value: number }) => a.value === 0.97).length;

@@ -225,6 +225,18 @@ export function createProductAuth(options: ProductAuthOptions) {
   return {
     ready, authConfig: config,
     // Invoked only through the active coordinator's exclusive administration section.
+    pilotStatus() {
+      healthy();
+      if (!pilotAccountId) throw new ProductAuthError(503, 'pilot_not_configured');
+      const user = state.users.find(u => u.accountId === pilotAccountId);
+      if (!user) throw new ProductAuthError(404, 'account_not_found');
+      return {
+        status: user.driver?.status ?? 'passenger', blocked: user.driver?.blocked ?? false,
+        vehicle: user.driver ? structuredClone(user.driver.profile.vehicle) : null,
+        recent: (state.admin ?? []).filter(a => a.accountId === pilotAccountId).slice(-10).reverse()
+          .map(({action,at}) => ({action,at})),
+      };
+    },
     async administer(input: unknown) {
       await ready; let command: ReturnType<typeof parseDriverAdmin>;
       try { command = parseDriverAdmin(input); } catch { throw new ProductAuthError(400, 'invalid_driver_admin_input'); }

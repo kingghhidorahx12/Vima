@@ -127,8 +127,9 @@ test('real RootProviders gates bootstrap; runtime theme/OFFER→ASSIGNED reuse m
     const map = tree.root.findByType('MapLibreMap' as never); const darkStyle = map.props.mapStyle;
     const controls = () => tree.root.findAllByType('Pressable' as never);
     const toggle = controls().find(n => n.props.accessibilityLabel === 'Cambiar a modo claro')!;
-    assert.equal(toggle.props.style({ pressed: false })[0].width, 44); // touch target; visible circle remains 40
-    assert.ok(toggle.findAllByType('View' as never).some(n => [n.props.style].flat(Infinity).some(s => s?.width === 40)));
+    const dimensions = toggle.props.style({ pressed: false })[0];
+    assert.equal(dimensions.height, 44); assert.equal(dimensions.width, 78);
+    assert.ok(toggle.findByProps({ testID: 'vima-theme-track' }));
     await h.act(async () => toggle.props.onPress());
     assert.equal(tree.root.findByType('StatusBar' as never).props.style, 'dark');
     assert.notDeepEqual(tree.root.findByType('MapLibreMap' as never).props.mapStyle, darkStyle);
@@ -175,8 +176,10 @@ test('fonts gate productive UI independently; native Driver layers follow phases
           ...(n.props.filter ? { filter: n.props.filter } : {}) })) }), []);
       assert.equal(tree.root.findAllByType('MapLibreMarker' as never).some(n => n.props.id === 'driver-pickup'), ['OFFER', 'ASSIGNED', 'ARRIVED_PICKUP'].includes(phase));
       assert.equal(tree.root.findAllByType('MapLibreLayer' as never).some(n => n.props.id === 'driver-pickup-route'), phase === 'ASSIGNED');
-      const layerIds = tree.root.findAllByType('MapLibreLayer' as never).map(n => n.props.id);
-      if (phase === 'ASSIGNED') assert.ok(layerIds.indexOf('driver-vehicle') > layerIds.indexOf('driver-pickup-route'));
+      if (phase === 'ASSIGNED') {
+        const lines = tree.root.findAllByType('MapLibreLayer' as never).filter(n => n.props.id.startsWith('driver-pickup-route'));
+        assert.ok(lines.length > 0 && lines.every(n => n.props.beforeId === 'driver-vehicle-acquisition'));
+      }
     }
     assert.equal(h.counters.sheets, 1); assert.equal(h.counters.sheetUnmounts, 0);
   } finally { await h.act(async () => tree.unmount()); }
@@ -202,7 +205,7 @@ test('capabilities disable individual switches and the whole menu only when neit
   assert.deepEqual(mapLayerCapabilities(undefined), { traffic: false, incidents: false });
 });
 
-test('Reduced Motion toggle crossfades without rotation; vehicle halo contains no loop', async () => {
+test('Reduced Motion segmented toggle switches without rotation; vehicle halo contains no loop', async () => {
   const h = integratedHarness(true); const tree: ReactTestRenderer = await h.render(h.element(snapshot('AVAILABLE')));
   try {
     await h.flush();
@@ -210,10 +213,10 @@ test('Reduced Motion toggle crossfades without rotation; vehicle halo contains n
     const source = tree.root.findAllByType('MapLibreSource' as never).find(n => n.props.id === 'driver-vehicle-source')!;
     assert.equal(JSON.parse(source.props.data).properties.acquisition, 1);
     const toggle = tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Cambiar a modo oscuro')!;
-    const iconStyles = () => toggle.findAllByType('View' as never).map(n => Object.assign({}, ...[n.props.style].flat().filter(Boolean))).filter(s => s.transform?.[0]?.rotate !== undefined);
-    assert.ok(iconStyles().length >= 2); assert.ok(iconStyles().every(s => s.transform[0].rotate === '0deg'));
+    const position = () => Object.assign({}, ...[toggle.findByProps({ testID: 'vima-theme-indicator' }).props.style].flat()).transform[0];
+    assert.deepEqual(position(), { translateX: 36 });
     await h.act(async () => toggle.props.onPress());
-    assert.ok(h.calls.some((c: unknown[]) => c[0] === 'timing')); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'repeat'), false);
+    assert.deepEqual(position(), { translateX: 0 }); assert.equal(h.calls.some((c: unknown[]) => c[0] === 'repeat'), false);
   } finally { await h.act(async () => tree.unmount()); }
   const marker = readFileSync('src/map/DriverVehicleMarker.tsx', 'utf8');
   assert.doesNotMatch(marker, /withRepeat|setInterval|PassengerUserLocation|AnimatedLayer|createAnimatedComponent\(Layer\)/);

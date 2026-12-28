@@ -1,5 +1,6 @@
+import { motionReading, type MotionReading } from './travelDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ import { useDriverMap } from '../../features/driver/useDriverMap';
 import { createDriverLocationSession, type DriverLocationStopReason } from '../../dev/driver/locationSession';
 import { driverOperationId } from '../../services/matching/operationId';
 
-export function DriverSurface({ client, accountId, available, product, restricted, onLeave, onSession }: { client: MatchingClient; accountId: string;
+export function DriverSurface({ navigate, client, accountId, available, product, restricted, onLeave, onSession }: { navigate?: import('../../services/geospatial/client').GeospatialClient['route']; client: MatchingClient; accountId: string;
   available: boolean; product?: boolean; restricted?: boolean; onLeave?: () => void; onSession?: () => void }) {
   const theme = useVimaTheme();
   const queryClient = useQueryClient(); const key = ['driver', accountId];
@@ -71,6 +72,13 @@ export function DriverSurface({ client, accountId, available, product, restricte
     };
   }, [client, accountId, queryClient, realtimeAllowed]);
   const availability = state.data?.availability;
+  const [motion, setMotion] = useState<MotionReading>();
+  useEffect(() => {
+    if (!motion) return;
+    const timer = setTimeout(() => setMotion(undefined), Math.max(0, motion.captured + 10000 - Date.now()));
+    return () => clearTimeout(timer);
+  }, [motion]);
+  const assigned = availability === 'ASSIGNED';
   const tracksLocation = availability === 'LOCATING' || availability === 'AVAILABLE' || availability === 'ASSIGNED';
   useEffect(() => { if (realtimeAllowed && connection === 'online') void syncTrip(); }, [realtimeAllowed, connection, syncTrip]);
   useLayoutEffect(() => {
@@ -84,8 +92,13 @@ export function DriverSurface({ client, accountId, available, product, restricte
         requestForegroundPermissionsAsync: Location.requestForegroundPermissionsAsync,
         getProviderStatusAsync: Location.getProviderStatusAsync, getLastKnownPositionAsync: () => Location.getLastKnownPositionAsync(),
         watchPositionAsync: Location.watchPositionAsync,
-        balancedAccuracy: Location.Accuracy.Balanced }, operationId: () => driverOperationId('location'),
-      send: async (coordinate, heading, id, signal, capturedAt) => {
+        balancedAccuracy: assigned ? Location.Accuracy.High : Location.Accuracy.Balanced }, operationId: () => driverOperationId('location'),
+      send: async (coordinate, heading, id, signal, capturedAt, speed) => {
+        const a = latest.current?.assignment;
+        if (a && !signal.aborted && capturedAt && Math.abs(Date.now() - capturedAt) <= 10000) {
+          const reading = motionReading(a.value.id + ':' + a.state, capturedAt, speed, heading);
+          setMotion(old => old && old.captured >= capturedAt ? old : reading);
+        }
         if (latest.current?.assignment?.state === 'IN_PROGRESS') {
           await tripOps.current.telemetry(latest.current, coordinate, capturedAt ?? Date.now(), heading);
           return { availability: latest.current.availability, revision: latest.current.revision };
@@ -103,7 +116,7 @@ export function DriverSurface({ client, accountId, available, product, restricte
         : !current.focused ? 'unfocused' : !current.tracksLocation ? 'availability_changed' : 'unmount';
       session.stop(reason);
     };
-  }, [client, accountId, queryClient, tracksLocation, focused, reportPermissionPrompt]);
+  }, [client, accountId, queryClient, assigned, tracksLocation, focused, reportPermissionPrompt]);
   const expiresAt = state.data?.offer?.expiresAt;
   useEffect(() => {
     if (!expiresAt) return;
@@ -121,21 +134,22 @@ export function DriverSurface({ client, accountId, available, product, restricte
   // An incoming offer or an operational transition must never remain behind account settings.
   const accountOpen = accountFrame.phase === phase && accountFrame.open;
   if (accountFrame.phase !== phase) setAccountFrame({ phase, open: false });
-  const reportMinimum = useCallback((height: number) => setMinimum({ phase, height: height + 24 }), [phase]);
+  const reportMinimum = useCallback((height: number) => setMinimum({ phase, height: height + 34 }), [phase]);
   const interaction = useMemo(() => driverSheetInteraction(frameHeight, phase,
     minimum.phase === phase ? minimum.height : 0), [frameHeight, phase, minimum]);
   const sheetHeight = visibleHeight?.phase === phase ? visibleHeight.height
     : interaction ? frameHeight - interaction.targetOffset : 0;
-  const driverMap = useDriverMap(data, connection === 'online', { height: frameHeight, sheetHeight });
+  const driverMap = useDriverMap(data, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion);
   const reportVisibleHeight = useCallback((height: number) => setVisibleHeight({ phase, height }), [phase]);
-  const renderLifecycle = (section: 'primary' | 'secondary') => data?.assignment ? <DriverLifecycleControls section={section}
+  const renderLifecycle = (section: 'primary' | 'secondary') => data?.assignment ? <DriverLifecycleControls key={data.assignment.value.id + data.assignment.state + section} section={section}
     assignment={data.assignment} busy={tripLifecycle.busy || busy} queued={tripLifecycle.queued} pendingCommands={tripLifecycle.pendingCommands}
     onSync={() => { void tripLifecycle.sync(); }} onCommand={command => { void tripLifecycle.command(data, command); }} /> : null;
   return <SafeAreaView style={[styles.fill, { backgroundColor: theme.roles.background }]}>
+    <KeyboardAvoidingView style={styles.fill} behavior="height" enabled={data?.assignment?.state === 'ARRIVED_PICKUP'}>
     <View testID="driver-useful-frame" style={styles.fill} onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}>
-    <DriverRideShell {...driverMap} sheet={{ interaction, waitForGeometry: true, adjustableHeaderLabel: 'Panel del viaje',
+    <DriverRideShell {...driverMap} sheet={{ interaction, floating: true, waitForGeometry: true, adjustableHeaderLabel: 'Panel del viaje',
       onVisibleHeightChange: reportVisibleHeight,
-      header: <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.border }]} /></View> }}
+      header: <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.positiveStrong }]} /></View> }}
       renderPhase={() => offer ? <View onLayout={event => reportMinimum(event.nativeEvent.layout.height)}>
     <DriverOffer offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current}
       error={error} retryAvailable={!!pending.current} retryDisabled={busy}
@@ -151,8 +165,8 @@ export function DriverSurface({ client, accountId, available, product, restricte
     onCancelAssignment={(requestId) => { void actions.startDriverAction({ kind: 'assignment_cancel', requestId, assignmentId: data!.assignment!.value.id }); }}
     onRetry={() => { void actions.retryPendingDriverAction(); }} />} />
     {accountOpen && data ? <View testID="driver-account-overlay" style={styles.account} accessibilityViewIsModal>
-      <DriverAccountPanel state={data} onClose={closeAccount} onLeave={onLeave} onSession={onSession} /></View> : null}
-    </View></SafeAreaView>;
+      <DriverAccountPanel key={accountId} accountId={accountId} cashClient={product && !restricted ? client : undefined} state={data} onClose={closeAccount} onLeave={onLeave} onSession={onSession} /></View> : null}
+    </View></KeyboardAvoidingView></SafeAreaView>;
 }
 const styles = StyleSheet.create({ account: { ...StyleSheet.absoluteFill, zIndex: 30 }, fill: { flex: 1 }, dragArea: { height: 24, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 32, height: 4, borderRadius: 2 } });

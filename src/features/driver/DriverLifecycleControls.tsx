@@ -15,6 +15,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
 }) {
   const theme = useVimaTheme(); const [pin, setPin] = useState(''); const [pinFocused, setPinFocused] = useState(false);
   const { state, lifecycle: life } = assignment;
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const pendingStops = pendingCommands.filter(c => c.name === 'complete_stop' && c.stopIndex >= life.completedStops);
   const nextStop = life.completedStops + pendingStops.length;
   const finishing = pendingCommands.some(c => c.name === 'finish');
@@ -22,13 +23,13 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
   return <View testID="driver-lifecycle-controls" style={{ gap: t.spacing.scalePx[1] }}>
     {primary && state === 'ASSIGNED' ? <VimaButton label="Llegué" disabled={busy} onPress={() => onCommand({ name: 'arrive' })} /> : null}
     {state === 'ARRIVED_PICKUP' ? <>
-      {primary ? <TextInput accessibilityLabel="PIN del pasajero" value={pin} onChangeText={setPin} keyboardType="number-pad" maxLength={4}
+      {primary ? <TextInput accessibilityLabel="PIN del pasajero" value={pin} editable={!busy} onChangeText={value => setPin(value.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4}
         placeholder="PIN de 4 dígitos" placeholderTextColor={theme.roles.textSecondary}
         onFocus={() => setPinFocused(true)} onBlur={() => setPinFocused(false)} secureTextEntry
         style={{ color: theme.roles.textPrimary, backgroundColor: theme.roles.subtleSurface, minHeight: 48,
           borderWidth: t.borders.standardWidthPx, borderColor: pinFocused ? theme.roles.locationStrong : theme.roles.border,
           borderRadius: t.radii.fieldPx, paddingHorizontal: t.spacing.mobileHorizontalMarginPx }} /> : null}
-      {primary ? <VimaButton label="Iniciar viaje" disabled={busy || pin.length !== 4} onPress={() => { onCommand({ name: 'start', pin }); setPin(''); }} /> : null}
+      {primary ? <VimaButton label="Iniciar viaje" disabled={busy || pin.length !== 4} onPress={() => onCommand({ name: 'start', pin })} /> : null}
       {secondary ? <VimaButton secondary label="Pasajero no se presentó" disabled={busy} onPress={() => onCommand({ name: 'no_show' })} /> : null}
       {secondary ? <VimaText variant="caption">Disponible a los 5 minutos de confirmar la llegada.</VimaText> : null}
     </> : null}
@@ -39,10 +40,17 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         disabled={busy || finishing} onPress={() => onCommand({ name: 'complete_stop', stopIndex: nextStop })} /> : null}
       {secondary ? assignment.additionCodes.filter(code => !life.incurredAdditionCodes.includes(code)).map(code => <VimaButton key={code} secondary
         label={`Registrar extra: ${code}`} disabled={busy || finishing || pendingCommands.some(c => c.name === 'incur_addition' && c.code === code)} onPress={() => onCommand({ name: 'incur_addition', code })} />) : null}
-      {primary ? <VimaButton label="Finalizar viaje" disabled={busy || finishing || nextStop !== assignment.stops.length}
-        onPress={() => onCommand({ name: 'finish', kind: 'normal', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} /> : null}
-      {secondary ? <VimaButton secondary label="Finalizar anticipadamente" disabled={busy || finishing}
-        onPress={() => onCommand({ name: 'finish', kind: 'early', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} /> : null}
+      {primary && !confirmFinish ? <VimaButton label="Finalizar viaje" disabled={busy || finishing}
+        onPress={() => setConfirmFinish(true)} /> : null}
+      {primary && confirmFinish ? <>
+        <VimaText variant="bodyMedium">¿Llegaste al destino acordado?</VimaText>
+        <VimaText variant="bodySmall">Si terminas antes, se recalcula el importe según el recorrido y la tarifa mínima.</VimaText>
+        <VimaButton label="Sí, llegué al destino" disabled={busy || finishing || nextStop !== assignment.stops.length}
+          onPress={() => onCommand({ name: 'finish', kind: 'normal', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} />
+        <VimaButton secondary label="Finalizar anticipadamente" disabled={busy || finishing}
+          onPress={() => onCommand({ name: 'finish', kind: 'early', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} />
+        <VimaButton secondary label="Continuar viaje" disabled={busy || finishing} onPress={() => setConfirmFinish(false)} />
+      </> : null}
     </> : null}
     {state === 'PAYMENT_PENDING' ? <>
       {primary ? <VimaText variant="bodyMedium">Efectivo: ${((life.settlement?.price.totalMinor ?? 0) / 100).toFixed(2)} MXN</VimaText> : null}

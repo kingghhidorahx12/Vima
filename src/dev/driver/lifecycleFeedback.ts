@@ -2,6 +2,7 @@ import { ApiError } from '../../services/api/client.ts';
 
 /** Presentation only: never infer completion or discard a queued operation. */
 export function lifecycleCommandMessage(error: unknown) {
+  if (error instanceof ApiError && error.code === 'pickup_location_required') return 'Necesitas GPS reciente a 150 m o menos de la recogida.';
   if (error instanceof ApiError && error.code === 'incorrect_pin') return 'PIN incorrecto.';
   if (error instanceof Error && error.message === 'journal_telemetry_pending')
     return 'Falta confirmar una muestra GPS del viaje. Sincroniza y vuelve a finalizar; no es necesario desplazarte.';

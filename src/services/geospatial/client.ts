@@ -41,7 +41,7 @@ export function createGeospatialClient(api: ApiClient, timeoutMs: number) {
   return {
     quote(input: QuoteRequest, signal?: AbortSignal, compareRoutes = false) {
       const place = ({ id, name, address, coordinate }: QuoteRequest['origin']) => ({ id, name, address, coordinate });
-      const body = { operationId: input.operationId, origin: place(input.origin), destination: place(input.destination), stops: input.stops.map(place) };
+      const body = { operationId: input.operationId, origin: place(input.origin), ...(input.referenceOrigin ? {referenceOrigin: place(input.referenceOrigin)} : {}), destination: place(input.destination), stops: input.stops.map(place) };
       const send = (path: string) => request({ path, method: 'POST', body, decode: decodeQuoteResponse, signal }, 'route_unavailable');
       if (!compareRoutes) return send('/v1/passenger/quotes');
       return send('/v1/passenger/quote-options').catch(error => {

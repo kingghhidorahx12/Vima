@@ -1,3 +1,5 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { MatchingClient } from '../../services/matching/client';
 import { useCallback } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -12,7 +14,7 @@ import { motionTimings } from '../../motion/timing';
 import type { DriverState } from '../../services/matching/contracts';
 
 /** Presentation of an already-authorized Driver snapshot. Never grants a role or edits its profile. */
-export function DriverAccountPanel({ state, onClose, onLeave, onSession }: { state: DriverState; onClose: () => void; onLeave?: () => void; onSession?: () => void }) {
+export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLeave, onSession }: { accountId?: string; cashClient?: MatchingClient; state: DriverState; onClose: () => void; onLeave?: () => void; onSession?: () => void }) {
   const theme = useVimaTheme(); const control = useVimaThemeControl(); const policy = useMotionPolicy();
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
@@ -35,6 +37,7 @@ export function DriverAccountPanel({ state, onClose, onLeave, onSession }: { sta
         <VimaText variant="bodyMedium">Mi vehículo</VimaText></View>
         <VimaText variant="bodySmall">{profile.vehicle.name} · {profile.vehicle.color}</VimaText>
         <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText></View>
+      {cashClient && accountId ? <View style={[styles.card, card]}><CashHistory accountId={accountId} client={cashClient} /></View> : null}
       <View style={[styles.card, card]}><VimaText variant="bodyMedium">Ajustes</VimaText>
         <VimaButton secondary icon={control.name === 'dark' ? 'sun' : 'moon'} label={control.name === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'} onPress={control.toggleTheme} />
         <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
@@ -50,3 +53,30 @@ const styles = StyleSheet.create({ page: { flex: 1, padding: 16, gap: 12 }, cont
   fill: { flex: 1 }, card: { ...passengerSurfaces.card, padding: 16, gap: 12 }, identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });
+
+function CashHistory({client, accountId}: {client: MatchingClient; accountId: string}) {
+  const { roles } = useVimaTheme();
+  const history = useInfiniteQuery({
+    queryKey: ['driver-cash', accountId],
+    queryFn: ({pageParam, signal}) => client.driverCash(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: page => page.nextCursor ?? undefined,
+    retry: false, gcTime: 0,
+  });
+  const rows = history.data?.pages.flatMap(p => p.items) ?? [];
+  const amount = (n:number) => '$' + (n / 100).toFixed(2) + ' MXN';
+  const received = rows.reduce((sum,r) => sum + (r.cash?.outcome === 'cash_received' ? r.cash.totalMinor : 0), 0);
+  return <>
+    <VimaText variant="h3">Cobros en efectivo</VimaText>
+    {history.isPending ? <VimaText variant="bodySmall">Cargando cobros…</VimaText> : null}
+    {history.isSuccess && !rows.length ? <VimaText variant="bodySmall">Aún no hay cobros.</VimaText> : null}
+    {rows.length ? <VimaText variant="bodyMedium" style={{color:roles.positiveStrong}}>Recibido en los viajes visibles · {amount(received)}</VimaText> : null}
+    {rows.map(r => r.cash ? <View key={r.id} style={{gap:4, borderTopWidth:1, borderColor:roles.border, paddingTop:10}}>
+      <VimaText variant="caption">{new Date(r.createdAt).toLocaleString('es-MX')}</VimaText>
+      <VimaText variant="bodySmall">{r.origin} → {r.destination}</VimaText>
+      <VimaText variant="bodyMedium">{r.cash.outcome === 'pending' ? 'Pendiente' : r.cash.outcome === 'cash_problem' ? 'Con incidencia' : 'Recibido'} · {amount(r.cash.totalMinor)}</VimaText>
+    </View> : null)}
+    {history.isError ? <VimaButton secondary label="Reintentar cobros" onPress={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())} /> :
+      history.hasNextPage ? <VimaButton secondary disabled={history.isFetching} label="Ver más cobros" onPress={() => void history.fetchNextPage()} /> : null}
+  </>;
+}

@@ -52,6 +52,8 @@ test('existing permission skips the prompt and completes provider to watcher to 
   assert.deepEqual(traces.filter(value => ['location_session_start', 'permission_check', 'permission_result',
     'provider_result', 'watch_attached', 'watch_callback', 'location_post_receipt'].includes(value.event)).map(value => value.event),
   ['location_session_start', 'permission_check', 'permission_result', 'provider_result', 'watch_attached', 'watch_callback', 'location_post_receipt']);
+  callback!({ timestamp: 2, coords: { longitude: -99.8, latitude: 19.8, accuracy: 120 } }); await flush();
+  assert.equal(traces.filter(t => t.event === 'location_post_receipt').length, 1);
   session.stop('unmount');
 });
 
@@ -269,8 +271,8 @@ test('stop aborts an in-flight location POST signal', async () => {
 test('Driver screen owns one logical session across LOCATING to AVAILABLE and suppresses prompt-only poll teardown', () => {
   const source = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
   assert.match(source, /availability === 'LOCATING' \|\| availability === 'AVAILABLE'/); assert.match(source, /createDriverLocationSession/);
-  assert.match(source, /queryClient, tracksLocation, focused, reportPermissionPrompt\]/);
-  assert.doesNotMatch(source, /queryClient, tracksLocation, focused, foreground/);
+  assert.match(source, /queryClient, assigned, tracksLocation, focused, reportPermissionPrompt\]/);
+  assert.doesNotMatch(source, /queryClient, assigned, tracksLocation, focused, foreground/);
   assert.match(source, /foreground \|\| permissionPromptActive/); assert.match(source, /\[client, accountId, queryClient, realtimeAllowed\]/);
   assert.equal(source.match(/client\.subscribeDriver\(/g)?.length, 1); assert.equal(source.match(/createDriverLocationSession\(/g)?.length, 1);
   assert.match(source, /getForegroundPermissionsAsync: Location\.getForegroundPermissionsAsync/);

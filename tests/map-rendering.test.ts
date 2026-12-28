@@ -86,8 +86,11 @@ test('MapLibre owns one persistent map, camera fit, Vima pins and route layers',
   assert.equal(pins.length, 3);
   assert.equal(pins[0]!.props.anchor, 'bottom');
   assert.deepEqual(pins[0]!.props.lngLat, [-99, 19]);
-  assert.equal(pins[0]!.findAllByType('View' as never)[1]!.props.style[1].backgroundColor, '#00D68F');
-  assert.equal(pins[1]!.findAllByType('View' as never)[1]!.props.style[1].backgroundColor, '#FF3830');
+  for (const [index, pin] of pins.slice(0,2).entries()) {
+    const art = pin.findByType('Image' as never);
+    assert.equal(art.props.style.height, 36);
+    assert.equal(pin.find(n => typeof n.type === 'function' && n.type.name === 'PinArt').props.origin, index === 0);
+  }
   const line = tree.root.findAllByType('MapLibreLayer' as never).find(layer => layer.props.id === 'r')!.props;
   assert.equal(line.type, 'line');
   assert.equal(line.paint['line-width'], 4);
@@ -679,5 +682,20 @@ test('route cards stay at the top during pans and late projections', async () =>
     assert.ok(tree.root.findByProps({ testID: 'route-map-selector' }));
     await h.act(async () => radios()[2]!.props.onPress());
     assert.equal(chosen, 'c');
+  } finally { await h.act(async () => tree.unmount()); }
+});
+
+test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coordinates', async () => {
+  const h = createMapHarness();
+  const { LocalLandmarks } = h.load('src/map/LocalLandmarks.tsx');
+  const tree = await h.render(React.createElement(LocalLandmarks, {center: [-99.88, 19.79]}));
+  try {
+    const layout = tree.root.findByType('MapLibreLayer' as never).props.layout;
+    assert.equal(layout['icon-size'], 1);
+    assert.equal(layout['icon-pitch-alignment'], 'viewport');
+    assert.equal(layout['icon-anchor'], 'bottom');
+    const data = JSON.parse(tree.root.findByType('MapLibreSource' as never).props.data);
+    assert.ok(data.features.some((p: {geometry: {coordinates:number[]}}) =>
+      p.geometry.coordinates[0] === -99.87296 && p.geometry.coordinates[1] === 19.79821));
   } finally { await h.act(async () => tree.unmount()); }
 });

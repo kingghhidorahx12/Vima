@@ -66,7 +66,7 @@ const assertDetachedSurface = (tree: ReactTestRenderer) => {
   assert.deepEqual([style(background).borderTopLeftRadius, style(background).borderTopRightRadius,
     style(background).borderBottomLeftRadius, style(background).borderBottomRightRadius], [40, 40, 0, 0]);
   const interaction = host(tree, 'SheetBoundary').props.interaction;
-  if (interaction) assert.equal(style(background).height, interaction.height);
+  if (interaction) { assert.equal(host(tree, 'SheetBoundary').props.floating, 'passenger'); assert.ok(style(background).height < interaction.height); }
   assert.equal(style(panelHeader).backgroundColor, undefined);
   assert.equal(style(panelHeader).borderTopLeftRadius, undefined);
   assert.equal(style(panelHeader).borderTopRightRadius, undefined);
@@ -535,8 +535,8 @@ test('review and confirmation put one green address panel first in the sheet con
       assert.notEqual(row.props.disabled, true);
       assert.equal(typeof row.props.onPress, 'function');
     }
-    assert.equal(origin.findAll(n => style(n).backgroundColor === '#00D68F').length >= 1, true);
-    assert.equal(destination.findAll(n => style(n).backgroundColor === '#FF3830').length >= 1, true);
+    assert.match(origin.findByType('Image' as never).props.source, /pickup.png$/);
+    assert.match(destination.findByType('Image' as never).props.source, /arrival.png$/);
     assert.match(origin.props.accessibilityLabel, /^Origen/);
     assert.match(destination.props.accessibilityLabel, /^Destino /);
   };
@@ -544,8 +544,8 @@ test('review and confirmation put one green address panel first in the sheet con
     await settle(); await press(tree, '¿A dónde vamos?');
     await press(tree, `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`);
     checkAddresses();
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopRightRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
+    assert.equal(style(id(tree, 'ride-card')).bottom, 10);
     assert.equal(style(host(tree, 'SheetBoundary')).borderBottomLeftRadius ?? 0, 0);
     assert.equal(style(host(tree, 'SheetBoundary')).borderBottomRightRadius ?? 0, 0);
     const reviewOrder = id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-address-frame' ||
@@ -557,11 +557,11 @@ test('review and confirmation put one green address panel first in the sheet con
     const confirmOrder = id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-address-frame' ||
       n.props.label === 'Duración' || n.props.label === 'Solicitar viaje').map(n => n.props.testID ?? n.props.label);
     assert.deepEqual(confirmOrder, ['passenger-address-frame', 'Duración', 'Solicitar viaje']);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     assert.equal(h.repeats.length, 1);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
     await press(tree, 'Solicitar viaje'); await settle();
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     assert.equal(h.repeats.length, 2); // Home stops before matching starts its use of the shared cycle.
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-active-search-glow').length, 0);
   } finally { await act(async () => tree.unmount()); fixture.controls.dispose(); }
@@ -642,14 +642,14 @@ test('review, confirmation and requesting measure addresses inside content; late
     assert.match(stop.props.accessibilityLabel, new RegExp(fixturePlaces[3]!.name));
     assert.equal(panel.findAll(n => n.props.testID === 'passenger-address-divider').length, 2);
     assert.deepEqual(restingStyle(stop).boxShadow, []);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     const confirmHeight = await measure(tree, 264, 28);
     assert.equal(confirmHeight, 292);
     await press(tree, 'Solicitar viaje');
     assert.equal(id(tree, 'passenger-sheet-header').findAll(n => n.props.testID === 'passenger-address-panel').length, 0);
     assert.equal(id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-address-panel').length, 1);
     assert.equal(id(tree, 'passenger-stop-row').props.disabled, true);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     const requestingOrder = id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-address-frame' ||
       n.props.label === 'Duración' || n.props.label === 'Solicitar viaje').map(n => n.props.testID ?? n.props.label);
     assert.deepEqual(requestingOrder, ['passenger-address-frame', 'Duración', 'Solicitar viaje']);
@@ -658,10 +658,10 @@ test('review, confirmation and requesting measure addresses inside content; late
     assert.ok(finishRequest);
     await act(async () => finishRequest!()); await settle();
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-address-frame').length, 0);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     await act(async () => fixture.controls.advance('assigned')); await settle();
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-address-frame').length, 0);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
   } finally { finishRequest?.(); await act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
@@ -934,7 +934,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(style(chrome).left, 16); assert.equal(style(chrome).backgroundColor, undefined);
       assert.equal(host(tree, 'PassengerMapContent').props.topOcclusion, top! + 72);
       assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-confirmation-pill').length, 0);
-      assert.equal(chrome.findAllByType('Image' as never).length, 0);
+      assert.equal(chrome.findAllByType('Image' as never).length, 2);
       assert.equal(chrome.findAll(node => node.props.testID === 'vima-theme-track').length, 1);
       assert.equal(chrome.props.pointerEvents, 'box-none');
       const savedButtons = id(tree, 'passenger-saved-place-buttons');
@@ -1039,7 +1039,7 @@ test('Layers closes as one measured surface without flex reflow, stale close or 
     const slot = () => id(tree!, 'passenger-layers-slot');
     const menu = () => id(tree!, 'passenger-layers-menu');
     const button = () => tree!.root.find(n => n.props.accessibilityLabel === 'Capas del mapa');
-    const glyph = (codepoint: number) => button().findAll(n => n.type === ('Text' as never) &&
+    const glyph = (codepoint: number) => codepoint === glyphCodepoints.layers ? button().findAllByType('Image' as never).length : button().findAll(n => n.type === ('Text' as never) &&
       n.props.children === String.fromCodePoint(codepoint)).length;
     // The host mock evaluates animated styles on render; native Reanimated updates them on the UI thread.
     const press = async () => {
@@ -1179,7 +1179,7 @@ test('rotating reveals the compass above Layers with a 160 ms fade and no empty 
       const compass = id(tree, 'passenger-compass');
       const needle = id(tree, 'passenger-compass-needle');
       assert.equal(style(needle).width, 24); assert.equal(style(needle).height, 24);
-      assert.equal(style(id(tree, 'passenger-compass-north')).borderBottomColor, '#FFFFFF');
+      assert.equal(style(id(tree, 'passenger-compass-north')).borderBottomColor, '#FF3830');
       assert.equal(style(id(tree, 'passenger-compass-south')).borderTopColor, '#2A2E2D');
       assert.equal(style(id(tree, 'passenger-compass-north-outline')).borderBottomColor, '#2A2E2D');
       assert.deepEqual(style(needle).transform, [{ rotate: '-90deg' }]);
@@ -1218,8 +1218,8 @@ test('only normal Home caps the sheet to leave map space and keeps the persisten
     assert.equal(style(host(tree, 'SheetBoundary')).overflow, 'visible');
     await press(tree, 'Favoritos');
     assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-panel-background').length, 0);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopLeftRadius, 40);
-    assert.equal(style(host(tree, 'SheetBoundary')).borderTopRightRadius, 40);
+    assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
+    assert.equal(style(id(tree, 'ride-card')).bottom, 10);
     const back = tree.root.findAllByType('Pressable' as never).find(n =>
       n.findAll(child => child.props.children === 'Volver').length > 0);
     assert.ok(back);
@@ -1313,7 +1313,7 @@ test('confirmation title floats over the persistent map with approved geometry a
       assert.equal(style(surface).height, homeSurface.height);
       assert.equal(surface.findAll(n => typeof n.type === 'string' && n.props.testID === 'passenger-confirmation-pill').length, 1);
       assert.equal(hasNav(tree), false);
-      assert.equal(style(id(tree, 'passenger-sheet-content')).paddingBottom, 54);
+      assert.equal(style(id(tree, 'passenger-sheet-content')).paddingBottom + style(id(tree, 'passenger-sheet-viewport')).paddingBottom, 54);
       assert.equal(host(tree, 'PassengerMapContent').props.topOcclusion, top + 72);
       assert.equal(tree.root.findAll(n => n.props.testID === 'passenger-map-top-gap').length, 0);
       await press(tree, 'Volver');

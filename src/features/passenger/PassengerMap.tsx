@@ -1,3 +1,6 @@
+import { PickupAreaLayer } from '../../map/PickupAreaLayer';
+import { useRemainingRoute } from '../../map/useRemainingRoute';
+import { LocalLandmarks } from '../../map/LocalLandmarks';
 import type { CircleAppearance } from '../../map/models';
 import { useMemo, useState } from 'react';
 import { advanceAssignmentView, initialAssignmentView } from './assignmentMapView';
@@ -24,8 +27,10 @@ export interface PassengerMapConfig {
   readonly viewport: (quote: RideQuote | undefined, assignment: Assignment | undefined, origin: Place | null) => CameraTarget;
   readonly vehicleMotion: VehicleMotionConfig;
 }
+const followMotion = { duration: 520, easing: 'ease' } as const;
+
 export function PassengerMap({ quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
-  cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, config, onIncidentSelect,
+  cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, adjustment, config, onIncidentSelect,
   locationsOnly = false, controlsRail, bearing = 0 }: {
   quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
   ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean;
@@ -34,6 +39,7 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
   recenter?: RecenterIntent; fitRoute?: Omit<PassengerRouteFitIntent, 'sheetHeight'> & { sheetHeight?: number }; northRequest?: number;
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
   onIncidentSelect?: (details: IncidentDetails) => void;
+  adjustment?: { reference: Place['coordinate']; meters: number; outside: boolean };
   manualSelection?: { coordinate: Place['coordinate']; kind: 'origin' | 'destination' } | null; config: PassengerMapConfig;
 }) {
   const vehicle = assignment?.sample;
@@ -42,6 +48,8 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
     ? { coordinate: vehicle.coordinate, receivedAt: vehicle.capturedAt,
       ...(vehicle.headingKnown !== false ? { heading: vehicle.heading } : {}) } : undefined;
   const pickupPhase = ['ASSIGNED', 'ARRIVED_PICKUP'].includes(requestState ?? '');
+  const remaining = useRemainingRoute(pickupPhase ? assignment?.routeToOrigin ?? quote?.route : quote?.route,
+    location?.coordinate, assignment && (pickupPhase || requestState === 'IN_PROGRESS') ? assignment.id + ':' + requestState : undefined);
   const freshLocation = useFreshVehicleLocation(location);
   const view = config.viewport(quote, pickupPhase ? assignment : undefined, origin);
   const [assignmentView, setAssignmentView] = useState(initialAssignmentView);
@@ -68,6 +76,11 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
   const centeredPadding = useMemo(() => home && homeBottomOcclusion !== undefined
     ? { ...target.padding, bottom: (target.padding.bottom ?? 0) - sheetHeight + homeBottomOcclusion }
     : previousRecenterPadding, [home, homeBottomOcclusion, target, sheetHeight, previousRecenterPadding]);
+  const followX = requestState === 'IN_PROGRESS' ? location?.coordinate[0] : undefined;
+  const followY = requestState === 'IN_PROGRESS' ? location?.coordinate[1] : undefined;
+  const follow = useMemo<CameraTarget | undefined>(() => followX === undefined || followY === undefined ? undefined : {
+    center: [followX, followY], zoom: 15, padding: target.padding,
+  }, [followX, followY, target.padding]);
   const homeTarget = useMemo(() => home ? { ...target, padding: centeredPadding } : target,
     [home, target, centeredPadding]);
   const safetyMargin = fitRoute?.safetyMargin ?? 0;
@@ -124,17 +137,20 @@ export function PassengerMap({ quote, alternateRoutes, assignment, requestState,
   const showCurrentLocation = !!currentLocation && !(visibleOrigin && samePosition(visibleOrigin.coordinate))
     && !(manualOrigin && samePosition(manualOrigin));
   return <>
-    <Camera target={ready ? homeTarget : undefined} recenterPadding={ready ? centeredPadding : undefined} northRequest={ready ? northRequest : undefined}
+    <Camera target={ready ? follow ?? homeTarget : undefined} motion={follow ? followMotion : undefined} recenterPadding={ready ? centeredPadding : undefined} northRequest={ready ? northRequest : undefined}
       mode={searchPresentationActive ? 'search-locked' : cameraMode}
       recenter={ready ? recenter : undefined} fitRoute={ready && fitRoute && fitHasRoom ? { ...fitRoute, padding: fitPadding } : undefined} />
+    {ready && adjustment ? <PickupAreaLayer {...adjustment} /> : null}
+    {ready && home && !searchPresentationActive ? <LocalLandmarks center={currentLocation?.coordinate} /> : null}
     {displayKeyAvailable ? <TrafficFlowLayer enabled={!!layers?.traffic} /> : null}
     {displayKeyAvailable ? <IncidentLayer enabled={!!layers?.incidents} onSelect={onIncidentSelect} /> : null}
     {!searchPresentationActive ? alternateRoutes?.map(option => <AlternateRouteLayer key={option.id}
       id={'passenger-alternative-' + option.id} data={option.route} width={config.route.width} />) : null}
-    {!searchPresentationActive && (pickupPhase ? assignment?.routeToOrigin ?? quote?.route : quote?.route) ? <RouteLayer id="passenger-route" data={(pickupPhase ? assignment?.routeToOrigin ?? quote?.route : quote?.route)!}
-      activeTone="accentBlue" state="active" appearance={config.route} active={active} /> : null}
     {!searchPresentationActive ? <VehicleMarker key={assignment?.id} id="passenger-assigned-vehicle"
       location={location} sequence={vehicle?.sequence ?? 0} /> : null}
+    {!searchPresentationActive && remaining ? <RouteLayer beforeId="passenger-assigned-vehicle-acquisition" id="passenger-route" data={remaining}
+      activeTone="accentBlue" state="active" appearance={config.route} active={active} /> : null}
+
     {showCurrentLocation ? <PassengerUserLocation place={currentLocation!} active={active} /> : null}
     {visibleOrigin ? <PassengerMapPin place={visibleOrigin} kind="origin" /> : null}
     {!searchPresentationActive && (quote?.destination ?? destination) ? <PassengerMapPin place={(quote?.destination ?? destination)!} kind="destination" /> : null}

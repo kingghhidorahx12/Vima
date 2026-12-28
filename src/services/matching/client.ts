@@ -89,6 +89,17 @@ export function createMatchingClient(api: ApiClient, options: MatchingClientOpti
   };
   return {
     identity: (signal?: AbortSignal) => request({ path: '/v1/matching/session', method: 'GET', decode: decodeIdentity, signal }),
+    driverCash: (cursor: string | null, signal?: AbortSignal) => request({
+      path: '/v1/driver/history?view=cash' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
+      method: 'GET', decode: raw => decodeTripHistoryPage(raw,'cash'), signal,
+    }),
+    rateTrip: (id:string, rating:number, signal?:AbortSignal) => request({
+      path: '/v1/passenger/requests/' + encodeURIComponent(id) + '/rating', method:'POST', body:{rating}, signal,
+      decode: raw => {
+        if (!raw || typeof raw !== 'object' || !('rating' in raw) || raw.rating !== rating) throw new Error('invalid_rating_receipt');
+        return rating;
+      },
+    }),
     history: (view: TripHistoryView, cursor: string | null, signal?: AbortSignal) => request({
       path: `/v1/passenger/history?view=${view}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
       method: 'GET', decode: raw => decodeTripHistoryPage(raw, view), signal,

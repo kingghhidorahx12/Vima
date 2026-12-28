@@ -1,0 +1,24 @@
+# Vima · Publicaciones
+- Base Android 0.0.4, canal product-access-preview. Gateway anterior 2da82bcb-a8e6-4dca-bcb4-fb8d891a949d.
+- Las referencias de publicación se registran después de verificar el destino. Validación física de navegación pendiente.
+
+## 28 diciembre 2026 · Navegación, primer avance
+- Gateway 7a444ae8-6882-4d79-bc99-4adfa85b4379 SUCCESS, /ready HTTP 200. Solo cambia la vista de oferta y asignación.
+- OTA Android 0.0.4 product-access-preview 01a2bb73-dc21-762e-a291-d449bd5cd392, grupo ace39651-966d-436b-a557-f81f368f35c7.
+- SHA-256 servido coincide con Hermes local fd1f88ef1d34833556ed0fe0fdf6bb91b9b1407c54676ff7f5dd28e5470f2e81.
+- Suite inicial 497/500. GPS 2/2 tras actualizar los dobles de ubicación. Mapas 43/44 tras fijar beforeId y conservar el marcador. El test de orden JSX de Driver se sustituyó por la comprobación del orden nativo y su archivo pasó 9/9. Sin corrida completa posterior. TypeScript, lint, splash, worklets y aislamiento Android aprobados.
+- Pendiente validación en dos Android. No se generó APK.
+
+## Interfaz · Android 0.0.4
+OTA product-access-preview 01a2bc97-248d-72f5-9fa0-91525bbb0654. Grupo 3be57528-839a-43b3-901b-af9492d93c4c. 25 recursos nuevos. SHA-256 verificado 0f52064ac420e4ae693df075fc223f035e75f2c5b0032cfd86fcec34d40aae00. Sin cambio de Gateway o APK. Pendiente prueba física.
+
+## Guía Driver · 0.0.4
+Gateway 7525d158-0098-4516-a629-bccc0fc66e68 SUCCESS, ready 200. Android product-access-preview 01a2bca4-155e-7bc9-8cab-778fd837ec15, grupo e5548afe-8878-481b-95d8-9fe7dadcbdef. SHA-256 servido 3ac65ffc0b9f19b57b0872d43e181781ff803dfe7c3de57127b34175825dd569. 108/108 focales y 3/3 desvíos en repetición ampliada. Pendiente recorrido físico.
+
+## Asistencia y seguridad · 0.0.4
+Gateway 4d67fb05-b9f7-409a-aaf5-4975e342784d SUCCESS, ready 200. Android product-access-preview 01a2bd0f-b4a5-75b4-ab58-1929b2c12acf, grupo 959dc706-c1df-41ec-8ddf-554a7bdd92f6. SHA-256 servido f8f4b70a0b79ec3078b7a99bf3ce63402c0657121b50f04227e3956f42425a52. 216/216 focales, TypeScript, lint, worklets y aislamiento correctos. Pendiente recorrido físico. El contrato de pricing distribuido permite origin, destination y stops sin referenceOrigin independiente.
+
+## Recogida y actividad · Android 0.0.4 · 28 diciembre
+- Railway product-preview 734d9cd8-c507-4e66-84ac-6b8557c682f9 SUCCESS y /ready 200.
+- Canal product-access-preview. Actualización 01a2bdaa-eaed-756c-9cb3-23f9acd9c467, grupo 29deac61-e935-441f-b053-3a8db585aa35. SHA-256 del paquete servido f19c3f97e57ac751507844293e0122f7611412d76fe4bd34fb6e21e4555c5996 verificado.
+- 510/510 automatizadas. TypeScript, lint, worklets, splash, aislamiento y destino HTTPS en Hermes correctos. Sin APK nuevo. Pendiente recorrido real. Ver VIMA_PROGRESS.md para alcance y compatibilidad de las valoraciones.

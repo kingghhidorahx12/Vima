@@ -1,3 +1,4 @@
+import { guidanceProperties } from '../src/services/geospatial/guidance.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { fitBounds, normalizeCoordinate, type Coordinate } from '../src/map/models.ts';
 import { GeospatialError, type GeospatialErrorCode, type PlaceSuggestion, type ResolvedPlace, type RouteConditions, type RouteNoticeKind, type RouteRequest, type RouteResult } from '../src/services/geospatial/contracts.ts';
@@ -182,7 +183,7 @@ export function normalizeProviderRoute(value: unknown, includeConditions = false
   const live = summary.travelDurationInSeconds; const delay = summary.trafficDelayDurationInSeconds;
   if (typeof live !== 'number' || typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0 || delay > live)
     throw new GeospatialError('invalid_result');
-  return decodeRoute({ geometry: { type: 'Feature', properties: {}, geometry: lines.length === 1
+  return decodeRoute({ geometry: { type: 'Feature', properties: guidanceProperties(route.instructions), geometry: lines.length === 1
     ? { type: 'LineString', coordinates: lines[0] } : { type: 'MultiLineString', coordinates: lines } },
     bounds: { southwest: bounds.slice(0, 2), northeast: bounds.slice(2) },
     distanceMeters: summary.lengthInMeters, durationSeconds: live - delay, trafficDurationSeconds: live,
@@ -254,10 +255,11 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       throw new GeospatialError(error instanceof TypeError ? 'network_recoverable' : unavailable);
     } finally { clearTimeout(timer); }
   }
-  function calculateRoute(input: RouteRequest, context: UpstreamContext, count = 0, entryPoints?: readonly Coordinate[]) {
-    const fields = 'summary(lengthInMeters,travelDurationInSeconds,trafficDelayDurationInSeconds),legs.path';
+  function calculateRoute(input: RouteRequest, context: UpstreamContext, count = 0, entryPoints?: readonly Coordinate[], guide = true) {
+    const fields = 'summary(lengthInMeters,travelDurationInSeconds,trafficDelayDurationInSeconds),legs.path' + (guide ? ',instructions' : '');
     return request('/maps/orbis/routing/routes/calculate', 3, 'routes(' + fields + (count ? ',sections)' : ')'),
-      context, 'route_unavailable', routeBody(input, count, entryPoints));
+      context, 'route_unavailable', { ...routeBody(input, count, entryPoints),
+        ...(guide ? { guidance: 'instructions', instructionPhonetics: 'ipa' } : {}) });
   }
   return {
     async search(input: string, bias: Coordinate | undefined, autocomplete: boolean, context: UpstreamContext) {
@@ -315,8 +317,8 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       try {
         return normalizeProviderRoute(await calculateRoute(input, context, 0, entryPoints));
       } catch (error) {
-        if (!entryPoints || context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
-        return normalizeProviderRoute(await calculateRoute(input, context));
+        if (context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
+        return normalizeProviderRoute(await calculateRoute(input, context, 0, undefined, false));
       }
     },
     async routeOptions(input: GatewayRouteRequest, context: UpstreamContext) {
@@ -325,7 +327,7 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       } catch (error) {
         // Keep the original single-route calculation if Orbis rejects the options or access points.
         if (context.signal.aborted || (context.status !== 400 && context.status !== 422)) throw error;
-        return [normalizeProviderRoute(await calculateRoute(input, context))];
+        return [normalizeProviderRoute(await calculateRoute(input, context, 0, undefined, false))];
       }
     },
   };

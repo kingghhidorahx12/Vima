@@ -64,7 +64,7 @@ test('optional GPS heading survives offline journal restart and authoritative re
   } finally { h.f.close(); }
 });
 
-test('stationary trip: no sample blocks finish, confirmed zero meters does not', async () => {
+test('stationary away from destination rejects normal finish and allows early settlement', async () => {
   const h = await fixture(); try {
     await h.start(); const journal = h.journal();
     await assert.rejects(journal.enqueueCommand(h.state, 'finish-no-sample', {
@@ -78,6 +78,9 @@ test('stationary trip: no sample blocks finish, confirmed zero meters does not',
     await journal.enqueueCommand(h.state, 'finish-stationary', {
       name: 'finish', kind: 'normal', finalTelemetrySequence: 1,
     });
+    await assert.rejects(journal.sync(), /destination_not_confirmed/);
+    assert.equal(await journal.pending(), 0);
+    await journal.enqueueCommand(h.state, 'early', { name: 'finish', kind: 'early', finalTelemetrySequence: 1 });
     await journal.sync();
     assert.equal(h.state.assignment?.state, 'PAYMENT_PENDING');
     assert.equal(await journal.pending(), 0);
@@ -87,7 +90,7 @@ test('stationary trip: no sample blocks finish, confirmed zero meters does not',
 for (const at of ['telemetry', 'finish', 'cash'] as const) test(`lost ${at} receipt retries identity, GET precedes replay, ack crash safe`, async () => {
   const h = await fixture(); try {
     await h.start(); let j = h.journal();
-    await j.enqueueTelemetry(h.state, [0.2, 0.2], h.f.clock.now());
+    await j.enqueueTelemetry(h.state, [0.8, 0.8], h.f.clock.now());
     if (at !== 'telemetry') await j.sync();
     if (at !== 'telemetry') await j.enqueueCommand(h.state, 'finish', { name: 'finish', kind: 'normal', finalTelemetrySequence: 1 });
     if (at === 'cash') { await j.sync(); await j.enqueueCommand(h.state, 'cash', { name: 'cash_problem' }); }
@@ -102,8 +105,8 @@ for (const at of ['telemetry', 'finish', 'cash'] as const) test(`lost ${at} rece
 test('journal storage failure never acknowledges queued; duplicate finish blocked; account/assignment replacement requires successful GET', async () => {
   const h = await fixture(); try {
     await h.start(); const j = h.journal(); h.failStorage(true);
-    await assert.rejects(j.enqueueTelemetry(h.state, [0.2, 0.2], h.f.clock.now()), /disk/); assert.equal(await j.pending(), 0);
-    h.failStorage(false); await j.enqueueTelemetry(h.state, [0.2, 0.2], h.f.clock.now());
+    await assert.rejects(j.enqueueTelemetry(h.state, [0.8, 0.8], h.f.clock.now()), /disk/); assert.equal(await j.pending(), 0);
+    h.failStorage(false); await j.enqueueTelemetry(h.state, [0.8, 0.8], h.f.clock.now());
     await j.enqueueCommand(h.state, 'finish', { name: 'finish', kind: 'normal', finalTelemetrySequence: 1 });
     await assert.rejects(j.enqueueCommand(h.state, 'another-finish', { name: 'finish', kind: 'early', finalTelemetrySequence: 1 }), /command_already_queued/);
     await assert.rejects(j.enqueueTelemetry(h.state, [0.3, 0.3], h.f.clock.now()), /finish_already_queued/);
@@ -129,9 +132,9 @@ test('finish cannot be sent until its final sequence is confirmed; corrupt journ
 test('late render snapshots cannot reuse acknowledged sequence or queue telemetry after finish', async () => {
   const h = await fixture(); try {
     await h.start(); const stale = h.state; const j = h.journal();
-    await j.enqueueTelemetry(stale, [0.2, 0.2], h.f.clock.now()); await j.sync();
+    await j.enqueueTelemetry(stale, [0.8, 0.8], h.f.clock.now()); await j.sync();
     h.f.clock.advance(1000);
-    const next = await j.enqueueTelemetry(stale, [0.201, 0.2], h.f.clock.now()); assert.equal(next.sequence, 2);
+    const next = await j.enqueueTelemetry(stale, [0.8, 0.8], h.f.clock.now()); assert.equal(next.sequence, 2);
     await j.enqueueCommand(stale, 'finish', { name: 'finish', kind: 'normal', finalTelemetrySequence: 0 }); await j.sync();
     await assert.rejects(j.enqueueTelemetry(stale, [0.202, 0.2], h.f.clock.now()), /offline_not_available/);
   } finally { h.f.close(); }
@@ -140,7 +143,7 @@ test('late render snapshots cannot reuse acknowledged sequence or queue telemetr
 test('offline ordered stops remain pending intents and precede dependent normal finish', async () => {
   const h = await fixture(2); try {
     await h.start(); h.setOffline(true); const j = h.journal();
-    await j.enqueueTelemetry(h.state, [0.2, 0.2], h.f.clock.now());
+    await j.enqueueTelemetry(h.state, [0.8, 0.8], h.f.clock.now());
     await j.enqueueCommand(h.state, 'stop-0', { name: 'complete_stop', stopIndex: 0 });
     await j.enqueueCommand(h.state, 'stop-1', { name: 'complete_stop', stopIndex: 1 });
     await j.enqueueCommand(h.state, 'finish', { name: 'finish', kind: 'normal', finalTelemetrySequence: 0 });

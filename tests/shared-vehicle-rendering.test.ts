@@ -16,7 +16,7 @@ const assignment = (sequence = 1, capturedAt = Date.now()): Assignment => ({ id:
   sample: { coordinate: [.0001 * sequence, .0001 * sequence], heading: 45, sequence, capturedAt, headingKnown: true },
   routeToOrigin: route as unknown as Assignment['routeToOrigin'] });
 
-test('Passenger uses the same registered car and map-aligned heading in active phases; updates never recenter camera', async () => {
+test('Passenger uses the same registered car and map-aligned heading in active phases; camera follows the car only during travel', async () => {
   for (const theme of ['light', 'dark']) for (const reduced of [false, true]) {
     const h = createMapHarness({ realMotion: true, reduced, fileOverrides: {
       'src/design/themes/index.tsx': { useVimaTheme: () => ({ name: theme, roles: { positive: '#00D68F' } }) },
@@ -32,6 +32,8 @@ test('Passenger uses the same registered car and map-aligned heading in active p
     const settle = async () => { await h.flush(); h.frame(0); h.frame(1000); await h.act(async () => tree.update(element())); };
     try {
       await settle();
+      const lines = tree.root.findAllByType('MapLibreLayer' as never).filter(n => n.props.type === 'line');
+      assert.ok(lines.length > 0 && lines.every(n => n.props.beforeId === 'passenger-assigned-vehicle-acquisition'));
       const markerSource = tree.root.findAllByType('MapLibreSource' as never).find(n => n.props.id === 'passenger-assigned-vehicle-source');
       const cameraCalls = h.calls.filter((c: unknown[]) => c[0] === 'setStop').length;
       for (const state of ['ASSIGNED', 'ARRIVED_PICKUP', 'IN_PROGRESS'] as const) {
@@ -39,7 +41,9 @@ test('Passenger uses the same registered car and map-aligned heading in active p
         await h.act(async () => tree.update(element())); await settle();
         assert.deepEqual(read().geometry.coordinates, a.sample.coordinate);
         assert.equal(read().properties.heading, 45);
-        assert.equal(h.calls.filter((c: unknown[]) => c[0] === 'setStop').length, cameraCalls);
+        const stops = h.calls.filter((c: unknown[]) => c[0] === 'setStop');
+        assert.equal(stops.length, cameraCalls + (state === 'IN_PROGRESS' ? 1 : 0));
+        if (state === 'IN_PROGRESS') assert.deepEqual(stops.at(-1)[1].center, a.sample.coordinate);
       }
       const layers = tree.root.findAllByType('MapLibreLayer' as never);
       const car = layers.find(n => n.props.id === 'passenger-assigned-vehicle')!;

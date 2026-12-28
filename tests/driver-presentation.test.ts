@@ -44,10 +44,15 @@ test('lifecycle controls share themes, emit typed actions and never fabricate co
     const input = tree.root.findByType('TextInput' as never);
     await act(async () => input.props.onChangeText('1234'));
     await act(async () => press('Iniciar viaje').props.onPress()); assert.deepEqual(commands.at(-1), { name: 'start', pin: '1234' });
-    assert.equal(input.props.value, ''); // Driver entry is transient; assignment never supplies it.
+    assert.equal(input.props.value, '1234'); // Retain during submission until the phase changes.
     assignment.state = 'IN_PROGRESS'; assignment.lifecycle.startedAt = 2000;
     assignment.lifecycle.meter = { lastSequence: 1, distanceMeters: 0, durationSeconds: 0 };
     await act(async () => tree.update(React.createElement(DriverLifecycleControls, props)));
+    await act(async () => press('Finalizar viaje').props.onPress());
+    assert.equal(commands.length, 2);
+    await act(async () => press('Continuar viaje').props.onPress());
+    assert.equal(commands.length, 2);
+    await act(async () => press('Finalizar viaje').props.onPress());
     await act(async () => press('Finalizar anticipadamente').props.onPress());
     assert.deepEqual(commands.at(-1), { name: 'finish', kind: 'early', finalTelemetrySequence: 1 });
     assert.equal(tree.root.findAllByType('TextInput' as never).length, 0);
@@ -132,6 +137,7 @@ test('Offer keeps countdown, long pickup, ETA and both decisions in a bounded no
   const h = createHarness();
   const { DriverOffer } = h.load('src/features/driver/DriverOffer.tsx');
   const offer = { id: 'offer', requestId: 'request', expiresAt: 20_000, etaMinutes: 4,
+    preview: { destinationName: "Centro", meters: 1800, minutes: 8, totalMinor: 5200 },
     pickup: { ...place, name: 'Nombre de recogida deliberadamente largo que debe truncarse',
       address: 'Dirección pública larga con varias referencias que conserva su accesibilidad completa' } };
   let tree!: ReactTestRenderer;
@@ -141,6 +147,7 @@ test('Offer keeps countdown, long pickup, ETA and both decisions in a bounded no
     const context = tree.root.findByProps({ testID: 'driver-offer-context' });
     const actions = tree.root.findByProps({ testID: 'driver-offer-critical-actions' });
     assert.match(visibleText(context), /Nueva solicitud/);
+    assert.match(visibleText(context), /Destino ·\s+Centro[\s\S]*8 min · 1\.8 km · \$52\.00 MXN/);
     assert.match(visibleText(context), /A\s+4\s+min/);
     assert.deepEqual(actionLabels(actions), ['Aceptar', 'Rechazar']);
     assert.equal(tree.root.findAllByType('ScrollView' as never).length, 0);
@@ -197,13 +204,13 @@ test('Driver controller stays functional and presentation contains no debug iden
   assert.match(screen, /error=\{error\} retryAvailable=\{!!pending\.current\} retryDisabled=\{busy\}/);
   assert.doesNotMatch(panel + offer, /<VimaText[^>]*>[^<]*(?:accountId|revision|requestId|operationId)|Driver P0/i);
   assert.doesNotMatch(screen, /assigned\.value\.id|accountId\} ·|Driver P0/);
-  assert.doesNotMatch(offer, /destino|distancia|tarifa|ganancia/i);
+  assert.doesNotMatch(offer, /ganancia/i);
 });
 
 test('Driver uses the shared real vehicle map; fallback never fabricates a location', () => {
   assert.deepEqual(driverMapFallback, [-99.88795, 19.79021]);
   const screen = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
-  assert.match(screen, /useDriverMap\(data, connection === 'online', \{ height: frameHeight, sheetHeight \}\)/);
+  assert.match(screen, /useDriverMap\(data, foreground && focused && connection === 'online', \{ height: frameHeight, sheetHeight \}, navigate, motion\)/);
   assert.doesNotMatch(screen, /PassengerUserLocation/);
   assert.doesNotMatch(screen, /zoom:\s*[0123]\b/);
 });

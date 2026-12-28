@@ -2,6 +2,7 @@ export type TripHistoryView = 'trips' | 'cash';
 export const tripHistoryPageSize = 20;
 
 interface TripHistoryPlacePair {
+  rating?: number;
   id: string;
   createdAt: number;
   origin: string;
@@ -48,7 +49,8 @@ export function compareTripHistory(a: TripHistoryCursor, b: TripHistoryCursor) {
 function decodeItem(value: unknown): TripHistoryItem {
   if (!object(value) || !validId(value.id) || !natural(value.createdAt) || value.createdAt > 8.64e15 ||
     !placeName(value.origin) || !placeName(value.destination)) return invalid();
-  const item = { id: value.id, createdAt: value.createdAt, origin: value.origin, destination: value.destination };
+  if (value.rating !== undefined && (value.status !== 'COMPLETED' || !natural(value.rating) || value.rating < 1 || value.rating > 5)) return invalid();
+  const item = { ...(typeof value.rating === 'number' ? {rating:value.rating} : {}), id: value.id, createdAt: value.createdAt, origin: value.origin, destination: value.destination };
   if (value.status === 'CANCELLED' || value.status === 'NO_DRIVER_FOUND') {
     if (value.cash !== undefined) return invalid();
     return { ...item, status: value.status };

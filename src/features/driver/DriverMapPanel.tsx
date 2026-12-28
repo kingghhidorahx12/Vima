@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { VimaText } from '../../design/primitives';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaNotice } from '../../design/components/VimaNotice';
@@ -19,32 +19,39 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
   const assignment = props.state?.assignment;
   const [headingHeight, setHeadingHeight] = useState(0);
   const [actionHeight, setActionHeight] = useState(0);
+  const [expandedKey, setExpandedKey] = useState<string>();
+  const phaseKey = assignment && assignment.requestId + '/' + assignment.state;
+  const expanded = !!phaseKey && expandedKey === phaseKey;
   const { onMinimumHeight } = props;
   const operational = presentation.variant === 'operational' && !!assignment;
   useEffect(() => {
-    if (operational && headingHeight && actionHeight) onMinimumHeight(headingHeight + actionHeight + 40);
-  }, [operational, headingHeight, actionHeight, onMinimumHeight]);
+    if (operational && headingHeight && actionHeight) onMinimumHeight(headingHeight + actionHeight + (expanded ? 218 : 64));
+  }, [operational, expanded, headingHeight, actionHeight, onMinimumHeight]);
   if (!operational) return <View testID="driver-compact-content" onLayout={event => props.onMinimumHeight(event.nativeEvent.layout.height)}>
     <DriverStatePanel {...props} />
   </View>;
-  return <ElementEntrance testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.surface }]}>
-    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={styles.summary}>
-      <VimaText variant="h3" numberOfLines={2}>{presentation.title}</VimaText>
+  return <ElementEntrance testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.passengerPanel }]}>
+    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { borderLeftWidth: 3, borderColor: theme.roles.positiveStrong, paddingLeft: 12 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <VimaText variant="h3" numberOfLines={2} style={{flex: 1}}>{presentation.title}</VimaText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Opciones del viaje" accessibilityState={{expanded}}
+          onPress={() => setExpandedKey(expanded ? undefined : phaseKey)}
+          style={({pressed}) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 16,
+            backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.locationWash })}>
+          <VimaText variant="bodySmall" style={{color: theme.roles.positiveStrong}}>{expanded ? 'Menos' : 'Opciones'}</VimaText>
+        </Pressable>
+      </View>
       {['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <View style={[styles.pickup, { backgroundColor: theme.roles.locationWash }]}>
         <VimaGlyph name="recenter" size={20} color={theme.roles.location} />
         <VimaText variant="bodySmall" numberOfLines={2} style={{ flex: 1, color: theme.roles.textPrimary }}>
-          {assignment.pickup.name} · {assignment.value.etaMinutes} min
+          {assignment.pickup.address || assignment.pickup.name}
         </VimaText>
       </View> : null}
+      {assignment.preview && <VimaText variant="bodySmall" numberOfLines={2}>Destino · {assignment.preview.destinationName}</VimaText>}
     </View>
     <ScrollView testID="driver-operational-secondary" style={styles.secondary} contentContainerStyle={styles.secondaryContent} keyboardShouldPersistTaps="handled">
       <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{presentation.copy}</VimaText>
       <VimaText variant="caption">{driverGpsLabel(props.state, props.error).label} · {driverConnectionLabel(props.connection).label}</VimaText>
-      {['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <>
-        <VimaText variant="bodyMedium">Recogida</VimaText>
-        <VimaText variant="bodySmall">{assignment.pickup.address}</VimaText>
-      </> : null}
-      <VimaText variant="bodySmall">{assignment.value.vehicle.name} · {assignment.value.vehicle.color}</VimaText>
       {props.lifecycleSecondary}
       {!props.restricted && presentation.actionLabel && ['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <VimaButton secondary danger
         label={presentation.actionLabel} disabled={props.busy || props.retryAvailable || !props.configured}

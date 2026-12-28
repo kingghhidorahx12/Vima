@@ -11,7 +11,7 @@ export function decodeQuoteResponse(value: unknown): QuoteResponse {
   if (response.alternatives === undefined) return primary;
   if (primary.status !== 'priced') return fail();
   if (!Array.isArray(response.alternatives) || response.alternatives.length > 2) return fail();
-  const stops = (q: AuthoritativeRideQuote) => JSON.stringify([q.origin, ...q.stops, q.destination].map(p => [p.id, p.coordinate]));
+  const stops = (q: AuthoritativeRideQuote) => JSON.stringify([...(q.referenceOrigin ? [q.referenceOrigin] : []), q.origin, ...q.stops, q.destination].map(p => [p.id, p.coordinate]));
   const ids = new Set([primary.quote.id]);
   const reference = stops(primary.quote);
   const alternatives = response.alternatives.map(raw => {
@@ -32,7 +32,7 @@ function decodeSingleQuoteResponse(value: unknown): QuoteResponse {
   const q = object(response.status === 'priced' ? response.quote : response.routePreview);
   if (!Array.isArray(q.stops) || q.stops.length > 10) fail();
   const preview = { id: text(q.id), createdAt: integer(q.createdAt), expiresAt: integer(q.expiresAt),
-    origin: decodePlace(q.origin), destination: decodePlace(q.destination), stops: (q.stops as unknown[]).map(decodePlace), route: decodeRoute(q.route) };
+    origin: decodePlace(q.origin), ...(q.referenceOrigin === undefined ? {} : {referenceOrigin: decodePlace(q.referenceOrigin)}), destination: decodePlace(q.destination), stops: (q.stops as unknown[]).map(decodePlace), route: decodeRoute(q.route) };
   if (preview.expiresAt <= preview.createdAt) fail();
   if (response.status === 'unpriced') {
     if (response.reason !== 'pricing_not_configured' && response.reason !== 'pricing_unavailable') fail();

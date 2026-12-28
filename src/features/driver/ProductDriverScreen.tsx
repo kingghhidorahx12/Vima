@@ -1,3 +1,5 @@
+import { createGeospatialClient } from '../../services/geospatial/client';
+import { geospatialClientConfig } from '../../services/geospatial/config';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, BackHandler, View, StyleSheet } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -19,7 +21,7 @@ export function ProductDriverScreen() {
   const [restricted, setRestricted] = useState(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [session, setSession] = useState<{
-    generation: number; id: string; scope: ReturnType<typeof productRoleApi>;
+    navigate: ReturnType<typeof createGeospatialClient>['route']; generation: number; id: string; scope: ReturnType<typeof productRoleApi>;
     matching: ReturnType<typeof createMatchingClient>; cache: QueryClient; exit: ReturnType<typeof driverExit>;
   }>();
   const [leaving, setLeaving] = useState<'passenger' | 'profile'>();
@@ -46,7 +48,7 @@ export function ProductDriverScreen() {
         if (!active) return;
         cache.setQueryData(['driver', account.accountId], state);
         await Storage.setItem(`vima.product-context.v1.${account.accountId}`, 'driver');
-        if (active) setSession({ generation, id: account.accountId, scope, cache, matching, exit: driverExit(matching) });
+        if (active) setSession({ navigate: createGeospatialClient(scope.api, geospatialClientConfig.timeoutMs).route, generation, id: account.accountId, scope, cache, matching, exit: driverExit(matching) });
       } catch (cause) {
         if (!active) return;
         cleanup(); setDenied(cause instanceof ApiError && cause.status === 403);
@@ -101,7 +103,7 @@ export function ProductDriverScreen() {
     {denied ? <VimaButton secondary label="Volver a modo pasajero" onPress={() => { void leave(); }} /> : null}
   </AccessFrame>;
   return <QueryClientProvider client={session.cache}><View style={styles.fill}>
-    <DriverSurface product restricted={restricted} client={session.matching} accountId={session.id} available
+    <DriverSurface navigate={restricted ? undefined : session.navigate} product restricted={restricted} client={session.matching} accountId={session.id} available
       onLeave={() => { void leave(); }} onSession={() => { void leave('/account'); }} />
     {error ? <View style={styles.notice}><AccessNotice>{error}</AccessNotice><VimaButton secondary label="Entendido" onPress={() => setError('')} /></View> : null}
     {leaving ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><RestorationSurface stage={leaving} /></View> : null}

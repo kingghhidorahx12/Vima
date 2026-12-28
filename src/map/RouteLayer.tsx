@@ -16,12 +16,13 @@ const AnimatedSource = Animated.createAnimatedComponent(GeoJSONSource);
 const emptyData = JSON.stringify({ type: 'FeatureCollection', features: [] });
 
 export interface RouteLayerProps {
+  readonly beforeId?: string;
   readonly id: string; readonly data: RouteFeature; readonly state: 'active' | 'completed';
   readonly activeTone: 'carbon' | 'greenDark' | 'accentBlue'; readonly appearance: RouteAppearance; readonly reveal?: boolean;
   readonly active?: boolean;
 }
 /** Vima appearance is translated here; features never carry MapLibre paint objects. */
-export function RouteLayer({ id, data, appearance, state, activeTone, reveal = true, active = true }: RouteLayerProps) {
+export function RouteLayer({ beforeId, id, data, appearance, state, activeTone, reveal = true, active = true }: RouteLayerProps) {
   const { reducedMotion } = useMotionPolicy();
   const { roles } = useVimaTheme();
   const running = useMotionActive(active);
@@ -65,18 +66,18 @@ export function RouteLayer({ id, data, appearance, state, activeTone, reveal = t
       vimaRed: red.get(), vimaGreen: green.get(), vimaBlue: blue.get() } }) };
   });
   return <><AnimatedSource id={`${id}-source`} data={emptyData} animatedProps={animatedProps}>
-    <Layer id={`${id}-shadow`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+    <Layer beforeId={beforeId} id={`${id}-shadow`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
       paint={{ 'line-width': appearance.width + 6, 'line-blur': 3,
         'line-opacity': ['*', appearance.opacity * 0.18, ['get', 'vimaRevealOpacity']], 'line-color': visualTokens.colors.carbon }} />
-    <Layer id={`${id}-halo`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+    <Layer beforeId={beforeId} id={`${id}-halo`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
       paint={{ 'line-width': appearance.width + 4,
         'line-opacity': ['*', appearance.opacity * 0.90, ['get', 'vimaRevealOpacity']], 'line-color': roles.surface }} />
-    <Layer id={id} type="line" layout={{ 'line-cap': appearance.cap, 'line-join': appearance.join }}
+    <Layer beforeId={beforeId} id={id} type="line" layout={{ 'line-cap': appearance.cap, 'line-join': appearance.join }}
       paint={{ 'line-width': appearance.width, 'line-opacity': appearance.opacity,
         'line-color': ['rgba', ['get', 'vimaRed'], ['get', 'vimaGreen'], ['get', 'vimaBlue'], ['get', 'vimaRevealOpacity']] }} />
   </AnimatedSource>
     {!reducedMotion && state === 'active' ? <AnimatedSource id={`${id}-flow-source`} data={emptyData} animatedProps={flowProps}>
-      <Layer id={`${id}-flow`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+      <Layer beforeId={beforeId} id={`${id}-flow`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
         paint={{ 'line-width': appearance.width * 0.7, 'line-blur': 0.5,
           'line-opacity': ['*', mapPersonality.routeHighlightOpacity, ['coalesce', ['get', 'vimaSheenOpacity'], 0]],
           'line-color': visualTokens.colors.accentBlueSoft }} />

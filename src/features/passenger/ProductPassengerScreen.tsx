@@ -1,8 +1,9 @@
+import { tripSummary } from './tripShare';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
 import { productRoleApi } from '../../services/auth/productRole';
-import { StyleSheet, View } from 'react-native';
+import { Alert, Share, Linking, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { PassengerScreen } from './PassengerScreen';
 import { passengerMapConfig } from './passengerMapConfig';
@@ -121,6 +122,15 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
       { matching: createMatchingClient(scope.api, { context: 'passenger' }), accountId: session.identity.accountId, available: session.identity.matchingAvailable, compareRoutes: true });
   });
   return <PassengerScreen gateway={gateway} mapConfig={passengerMapConfig} boundaries={{ call() {}, safety() {},
+    tripSafety: trip => {
+      const message = tripSummary(trip);
+      if (!message) return;
+      Alert.alert('Seguridad del viaje', 'Comparte el recorrido, conductor y vehículo con alguien de confianza. No se incluye el PIN ni seguimiento en vivo.', [
+        {text:'Cerrar', style:'cancel'},
+        {text:'Compartir viaje', onPress: () => { void Share.share({message}).catch(() => Alert.alert('No se pudo abrir Compartir')); }},
+        {text:'Abrir 911', onPress: () => { void Linking.openURL('tel:911').catch(() => Alert.alert('Marca 911 desde tu teléfono')); }},
+      ]);
+    },
     account: () => router.push('/account' as Href),
     trips: () => router.push('/trips' as Href),
     payments: () => router.push('/payments' as Href),

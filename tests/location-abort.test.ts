@@ -1,3 +1,4 @@
+import { freshFix } from '../src/services/location/freshFix.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,15 +18,15 @@ function loadLocation(location: Record<string, unknown>) {
   assert.ok(transformed);
   const module = { exports: {} as Record<string, unknown> };
   new Function('require', 'module', 'exports', transformed)((id: string) => id === 'expo-location' ? location :
-    id === '../geospatial/contracts' ? { GeospatialError } : assert.fail(`Unexpected import: ${id}`), module, module.exports);
+    id === './freshFix' ? { freshFix } : id === '../geospatial/contracts' ? { GeospatialError } : assert.fail(`Unexpected import: ${id}`), module, module.exports);
   return module.exports.locateCurrentPlace as (signal?: AbortSignal) => Promise<unknown>;
 }
 
 test('location reaches permissions and coordinates with a Hermes-style signal lacking throwIfAborted', async () => {
   const calls: string[] = [];
-  const locate = loadLocation({ Accuracy: { Balanced: 1 },
+  const locate = loadLocation({ Accuracy: { High: 3 },
     async requestForegroundPermissionsAsync() { calls.push('permission'); return { granted: true }; },
-    async getCurrentPositionAsync() { calls.push('position'); return { coords: { longitude: -99.88, latitude: 19.79 } }; },
+    async getCurrentPositionAsync() { calls.push('position'); return { timestamp: Date.now(), coords: { accuracy: 10, longitude: -99.88, latitude: 19.79 } }; },
     async reverseGeocodeAsync() { calls.push('reverse'); return [{ street: 'Centro', city: 'Atlacomulco' }]; } });
   const signal = { aborted: false } as AbortSignal;
   assert.equal('throwIfAborted' in signal, false);
@@ -38,9 +39,9 @@ test('location reaches permissions and coordinates with a Hermes-style signal la
 test('location cancellation checks aborted before permissions and after an asynchronous permission response', async () => {
   let permissionCalls = 0; let positionCalls = 0;
   const signal = { aborted: true } as AbortSignal;
-  const locate = loadLocation({ Accuracy: { Balanced: 1 },
+  const locate = loadLocation({ Accuracy: { High: 3 },
     async requestForegroundPermissionsAsync() { permissionCalls++; (signal as { aborted: boolean }).aborted = true; return { granted: true }; },
-    async getCurrentPositionAsync() { positionCalls++; return { coords: { longitude: -99.88, latitude: 19.79 } }; } });
+    async getCurrentPositionAsync() { positionCalls++; return { timestamp: Date.now(), coords: { accuracy: 10, longitude: -99.88, latitude: 19.79 } }; } });
   await assert.rejects(locate(signal), { code: 'cancelled' });
   assert.equal(permissionCalls, 0);
   (signal as { aborted: boolean }).aborted = false;

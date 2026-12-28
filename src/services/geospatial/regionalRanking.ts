@@ -13,7 +13,7 @@ const regionAliases: Readonly<Record<string, readonly string[]>> = {
   acambay: ['acambay'], temascalcingo: ['temascalcingo'],
 };
 export const normalizeSearchText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  .toLowerCase().replace(/([a-z])['’](?=[a-z])/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
 export function regionForText(value: string): string | undefined {
   const text = ` ${normalizeSearchText(value)} `;
   return initialRegion.find(region => regionAliases[region]?.some(alias => text.includes(` ${alias} `)));
@@ -32,9 +32,11 @@ export function rankingReason(place: PlaceSuggestion, query: string, aliases: re
   const queryTokens = tokens(query); const titleTokens = names.flatMap(tokens);
   const allText = tokens(place.name + ' ' + place.address);
   const exact = names.includes(normalized);
-  const title = queryTokens.length > 0 && queryTokens.every(q => titleTokens.some(t => t.startsWith(q)));
-  const address = queryTokens.length > 0 && queryTokens.every(q => allText.some(t => t.startsWith(q)));
   const region = place.regionId ?? regionForText(place.address);
+  const regionWords = region && regionForText(query) === region ? tokens(region.replaceAll('-', ' ')) : [];
+  const titleQuery = queryTokens.filter(q => !regionWords.includes(q));
+  const title = titleQuery.length > 0 && titleQuery.every(q => titleTokens.some(t => t.startsWith(q)));
+  const address = queryTokens.length > 0 && queryTokens.every(q => allText.some(t => t.startsWith(q)));
   const geographicArea = isGeographicQuery(query) && place.category === 'area' && region === regionForText(query);
   const relevance = geographicArea || exact ? 0 : title ? 1 : address ? 2 : 3;
   const explicitRegion = regionForText(query);

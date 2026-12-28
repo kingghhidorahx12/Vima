@@ -39,7 +39,7 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
   const total = settlement ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(settlement.price.totalMinor / 100) : undefined;
   const paymentProblem = trip.lifecycle?.paymentOutcome === 'cash_problem';
   const seconds = settlement?.metrics.durationSeconds ?? 0;
-  const duration = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`;
+  const duration = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
   return <View testID="passenger-journey-closure" style={styles.heading}>
     <View style={[styles.symbol, { backgroundColor: completed ? theme.roles.positiveWash : theme.roles.subtleSurface }]}>
       <VimaGlyph name={completed ? 'check' : 'info'} size={32} color={completed ? theme.roles.positiveStrong : theme.roles.control} />

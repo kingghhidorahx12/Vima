@@ -79,7 +79,7 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     await h.act(async () => tree.root.findByType('Scene' as never).props.onDidFinishLoadingMap());
     assert.equal(stops().at(-1)[1].padding.bottom, 340);
     assert.equal(tree.root.findAllByProps({ id: 'driver-pickup-route' }).length, 0);
-    await h.act(async () => tree.root.findByType('Scene' as never).props.onTouchStart());
+    await h.act(async () => tree.root.findByType('Scene' as never).props.onRegionIsChanging({ nativeEvent: { userInteraction: true, bearing: 0 } }));
     const beforePan = stops().length;
     await h.act(async () => tree.update(element(state('OFFER', 2), 360)));
     assert.equal(stops().length, beforePan);
@@ -94,6 +94,13 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     await h.act(async () => tree.update(element(state('ASSIGNED', 3), 180)));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     assert.equal(stops().at(-1)[1].padding.bottom, 220);
+    const moving = state('IN_PROGRESS', 4);
+    await h.act(async () => tree.update(element(moving, 180)));
+    assert.deepEqual(stops().at(-1)[1].center, moving.location!.coordinate);
+    const moved = state('IN_PROGRESS', 5);
+    moved.location = { coordinate: [-99.88, 19.79], receivedAt: Date.now() };
+    await h.act(async () => tree.update(element(moved, 180)));
+    assert.deepEqual(stops().at(-1)[1].center, moved.location!.coordinate);
     assert.equal(tree.root.findByType('MapLibreCamera' as never), camera);
     assert.equal(flatten(tree.root.findByProps({ testID: 'driver-map-controls' }).props.style).bottom, 192);
     assert.equal(tree.root.findByProps({ testID: 'driver-map-controls' }).props.pointerEvents, 'box-none');
@@ -125,7 +132,7 @@ test('Driver operational primary actions stay outside scroll and all existing se
         tree.root.findByProps({ testID: 'driver-operational-summary' }).props.onLayout({ nativeEvent: { layout: { height: 60 } } });
         critical.props.onLayout({ nativeEvent: { layout: { height: 180 } } });
       });
-      assert.equal(heights.at(-1), 280);
+      assert.equal(heights.at(-1), 304);
       assert.equal(critical.findAll(n => n.props.accessibilityRole === 'alert').length, 1);
     } finally { await act(async () => tree.unmount()); h.client.clear(); }
   }

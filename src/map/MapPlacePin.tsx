@@ -1,5 +1,6 @@
 import { MapMarker } from './MapMarker';
-import { StyleSheet, View } from 'react-native';
+import { PinArt } from './PinArt';
+import { StyleSheet } from 'react-native';
 import { useEffect, useMemo } from 'react';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
@@ -10,6 +11,8 @@ import { motionTimings } from '../motion/timing';
 import { locationRingFrame } from '../motion/mapPersonality';
 import { pinEntrance } from './pinMotion';
 import type { Coordinate } from './models';
+
+
 
 /** Shared approved pickup/origin artwork; no Passenger flow dependency. */
 export function MapPlacePin({ place, kind, id = `passenger-${kind}-pin` }: {
@@ -32,8 +35,7 @@ export function MapPlacePin({ place, kind, id = `passenger-${kind}-pin` }: {
   const halo = useAnimatedStyle(() => locationRingFrame(accent.get(), !reducedMotion));
   return <MapMarker id={id} coordinate={place.coordinate} anchor="bottom">
     <Animated.View accessible={false} style={[styles.footprint, animated]}>
-      <View style={[styles.pin, { backgroundColor: color, borderColor: theme.roles.surface }]} />
-      <View style={[styles.inner, { backgroundColor: theme.roles.onAction }]} />
+      <PinArt origin={kind === 'origin'} />
       <Animated.View pointerEvents="none" style={[styles.pinHalo, { borderColor: color }, halo]} />
     </Animated.View>
   </MapMarker>;
@@ -41,7 +43,5 @@ export function MapPlacePin({ place, kind, id = `passenger-${kind}-pin` }: {
 const size = t.components.iconSizesPx[2]!;
 const styles = StyleSheet.create({
   pinHalo: { position: 'absolute', bottom: 0, width: size, height: size / 3, borderWidth: t.borders.standardWidthPx, borderRadius: t.radii.pillPx },
-  footprint: { width: size, height: size + t.spacing.scalePx[0]!, alignItems: 'center', justifyContent: 'flex-start' },
-  pin: { width: size, height: size, borderRadius: t.radii.pillPx, transform: [{ rotate: '45deg' }], borderBottomRightRadius: t.radii.smallPx / 2, borderWidth: t.borders.standardWidthPx },
-  inner: { position: 'absolute', top: t.spacing.scalePx[1], width: t.spacing.scalePx[1], height: t.spacing.scalePx[1], borderRadius: t.radii.pillPx },
+  footprint: { width: 30, height: 36, alignItems: 'center' },
 });

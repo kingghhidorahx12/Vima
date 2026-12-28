@@ -19,7 +19,7 @@ export interface Place {
   readonly category?: string;
   readonly image?: PlaceImageRef;
 }
-export interface RideDraft { readonly origin: Place; readonly destination: Place; readonly stops: readonly Place[] }
+export interface RideDraft { readonly referenceOrigin?: Place; readonly origin: Place; readonly destination: Place; readonly stops: readonly Place[] }
 export interface RideQuote extends RideDraft {
   readonly id: string;
   readonly route: RouteFeature;

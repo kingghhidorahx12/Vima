@@ -1,3 +1,4 @@
+import { syntheticDraft } from './support/pricing-fixture.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -29,10 +30,19 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     const pm = f.passenger.matching('passenger'); let dm = f.driver.matching('driver');
     assert.deepEqual((await f.driver.auth.current(undefined, true))!.capabilities, ['passenger','driver']);
     const createdAt = f.now;
-    const trip = await f.request(); const offer = await f.offer();
+    const referenceOrigin = {...syntheticDraft.origin,id:'ref',coordinate:[0.2,0.201] as const};
+    const trip = await f.request(suspended ? syntheticDraft : {...syntheticDraft,referenceOrigin});
+    assert.deepEqual(trip.quote.referenceOrigin, suspended ? undefined : referenceOrigin);
+    assert.deepEqual(trip.quote.origin,syntheticDraft.origin);
+    await assert.rejects(pm.rateTrip(trip.id,5), (e:unknown) => e instanceof ApiError && e.status === 409);
+    const offer = await f.offer();
     const assigned = await dm.offerAction(offer.id, 'accept', 'accept');
     assert.equal(assigned.assignment!.state, 'ASSIGNED');
     assert.equal(assigned.assignment!.journey, undefined);
+    assert.equal(offer.preview?.destinationName, trip.quote.destination.name);
+    assert.deepEqual(assigned.assignment!.preview, offer.preview);
+    assert.ok(offer.preview && offer.preview.meters > 0 && offer.preview.minutes > 0);
+    assert.equal('coordinate' in offer.preview, false);
     const a = (await pm.fetch(trip.id)).assignment!;
     assert.equal(a.driver.rating, null); assert.equal(a.driver.ratingCount, 0);
     const oldDecode = legacyDecoder(); const snapshot = await pm.fetch(trip.id);
@@ -52,8 +62,8 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     await assert.rejects(pm.execute({ tripId: trip.id, commandId: 'too-late-to-cancel', name: 'cancel',
       payload: { reason: 'user', assignmentId: a.id } }), (e: unknown) => e instanceof ApiError && e.code === 'request_not_cancellable');
     f.advance(1000); await dm.telemetry(trip.id, a.id, {sequence:1,capturedAt:f.now,coordinate:[0.2,0.2],heading:90});
-    f.advance(10_000); const live = await dm.telemetry(trip.id,a.id,{sequence:2,capturedAt:f.now,coordinate:[0.2001,0.2001],heading:45});
-    assert.deepEqual((await pm.fetch(trip.id)).assignment!.sample.coordinate,[0.2001,0.2001]);
+    f.advance(10_000); const live = await dm.telemetry(trip.id,a.id,{sequence:2,capturedAt:f.now,coordinate:trip.quote.destination.coordinate,heading:45});
+    assert.deepEqual((await pm.fetch(trip.id)).assignment!.sample.coordinate,trip.quote.destination.coordinate);
     await f.restart(); f.passenger.reopen(); f.driver.reopen(); dm = f.driver.matching('driver');
     assert.equal((await f.passenger.matching('passenger').activeRequest())!.id,trip.id);
     const restored = (await dm.driver()).assignment!;
@@ -90,6 +100,15 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     assert.equal(receipt.cash?.outcome, cashOutcome);
     assert.equal(Boolean(receipt.cash?.disputeId), suspended);
     assert.deepEqual((await pm.history('cash', null)).items, [receipt]);
+    if (suspended) await assert.rejects(dm.driverCash(null), (e: unknown) => e instanceof ApiError && e.status === 403);
+    else assert.deepEqual((await dm.driverCash(null)).items,[receipt]);
+    await assert.rejects(f.driver.matching('passenger').rateTrip(trip.id,5), (e:unknown) => e instanceof ApiError && e.status === 404);
+    await assert.rejects(pm.rateTrip(trip.id,6), (e:unknown) => e instanceof ApiError && e.status === 400);
+    assert.deepEqual(await Promise.all([pm.rateTrip(trip.id,4),pm.rateTrip(trip.id,4)]),[4,4]);
+    await assert.rejects(pm.rateTrip(trip.id,1), (e:unknown) => e instanceof ApiError && e.status === 409);
+    await f.restart();
+    assert.equal((await pm.history('trips',null)).items[0]?.rating,4);
+    if (!suspended) assert.equal((await dm.driver()).profile.driver.rating,4);
     await dm.lifecycleCommand(trip.id,a.id,'cash',{name:cashOutcome}); // Receipt is still replayable after terminal/restart.
     if (suspended) await assert.rejects(dm.driver(), (e: unknown) => e instanceof ApiError && e.status===403);
     else assert.equal((await dm.driver()).lastTrip!.state,'COMPLETED');

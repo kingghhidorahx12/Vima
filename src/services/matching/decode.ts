@@ -58,7 +58,8 @@ export function decodeMatchingTrip(raw: unknown): MatchingPassengerSnapshot {
   if ((v.requestState === 'SEARCHING' && !['searching', 'reassigning'].includes(v.phase)) ||
     ((assignedRequestStates as readonly string[]).includes(v.requestState) && v.phase !== 'assigned') || (v.requestState === 'COMPLETED' && v.phase !== 'completed') || (v.requestState === 'CANCELLED' && v.phase !== 'cancelled') ||
     (v.requestState === 'NO_DRIVER_FOUND' && v.phase !== 'expired')) return fail();
-  if (decodeQuoteResponse(v.quote.pricing).status !== 'priced') return fail();
+  const priced = decodeQuoteResponse(v.quote.pricing);
+  if (priced.status !== 'priced' || JSON.stringify(v.quote.referenceOrigin ?? null) !== JSON.stringify(priced.quote.referenceOrigin ?? null)) return fail();
   if (v.assignment) assignment(v.assignment);
   lifecycle(v.lifecycle, v.requestState);
   return v;
@@ -70,6 +71,10 @@ export function decodeDriver(raw: unknown): DriverState {
   if (d.location) { normalizeCoordinate(d.location.coordinate); if (!revision(d.location.receivedAt) ||
     d.location.heading !== undefined && (!Number.isFinite(d.location.heading) || d.location.heading < 0 || d.location.heading >= 360)) return fail(); }
   if (d.availability === 'AVAILABLE' && !d.location) return fail();
+  for (const p of [d.offer?.preview, d.assignment?.preview]) {
+    if (p !== undefined && (!p || !text(p.destinationName) || !revision(p.meters) ||
+      !revision(p.minutes) || !revision(p.totalMinor))) return fail();
+  }
   if (d.offer && (!text(d.offer.id) || !text(d.offer.requestId) || !revision(d.offer.expiresAt) ||
     !Number.isFinite(d.offer.etaMinutes) || d.offer.etaMinutes < 0 || !validPlace(d.offer.pickup))) return fail();
   if (d.assignment) { if (!text(d.assignment.requestId) || !validPlace(d.assignment.pickup)) return fail(); assignment(d.assignment.value, true);

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
+import { useRef, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Pressable, ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
@@ -156,7 +156,12 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
       : history.isError ? <VimaButton secondary label="Reintentar" loading={history.isFetching}
         onPress={() => { void history.refetch(); }} /> : null}
     {detail ? <Modal animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={() => setDetailId(undefined)}>
-      <ActivityDetail item={detail} view={view} onBack={() => setDetailId(undefined)} />
+      <ActivityDetail onRate={async (rating,signal) => {
+        const session = auth.getSnapshot();
+        if (session.status !== 'authenticated' || session.generation !== generation) throw new Error('auth_cancelled');
+        await matching.rateTrip(detail.id,rating,signal);
+        if (!signal.aborted) void history.refetch();
+      }} item={detail} view={view} onBack={() => setDetailId(undefined)} />
     </Modal> : null}
   </AccessFrame>;
 }
@@ -190,7 +195,41 @@ function ActivityRow({ item, view, onPress, separated }: {
   </AccessAction>;
 }
 
-function ActivityDetail({ item, view, onBack }: { item: TripHistoryItem; view: TripHistoryView; onBack: () => void }) {
+type Rate = (rating:number,signal:AbortSignal) => Promise<void>;
+function RatingCard({onRate, rating}: {onRate:Rate; rating?:number}) {
+  const {roles} = useVimaTheme();
+  const [score, setScore] = useState(0);
+  const [saved,setSaved] = useState<number>();
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState(false);
+  const request = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => request.current?.abort(), []);
+  const send = async () => {
+    if (!score || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setError(false); setBusy(true);
+    try {
+      await onRate(score, controller.signal);
+      if (!controller.signal.aborted) setSaved(score);
+    } catch { if (!controller.signal.aborted) setError(true); }
+    finally { request.current = undefined; if (!controller.signal.aborted) setBusy(false); }
+  };
+  const final = rating ?? saved;
+  return <AccessCard>
+    <VimaText variant="h3">{final ? 'Tu valoración · ' + final + ' de 5' : '¿Cómo condujo tu conductor?'}</VimaText>
+    <View style={{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap'}}>
+      {[1,2,3,4,5].map(n => <Pressable key={n} accessibilityRole="radio" accessibilityLabel={n+' de 5'}
+        accessibilityState={{checked:n===(final ?? score)}} disabled={!!final || busy} onPress={() => setScore(n)}
+        style={{width:44,height:48,alignItems:'center',justifyContent:'center'}}>
+        <VimaGlyph name="star" size={28} color={n <= (final ?? score) ? roles.positiveStrong : roles.textSecondary}/>
+      </Pressable>)}
+    </View>
+    {error && !final ? <AccessNotice>No se confirmó el envío. Revisa el viaje antes de reintentar.</AccessNotice> : null}
+    {!final ? <VimaButton label={score ? 'Enviar valoración · ' + score + '/5' : 'Selecciona una valoración'} disabled={!score || busy} loading={busy} onPress={() => void send()} /> : null}
+  </AccessCard>;
+}
+function ActivityDetail({ item, view, onBack, onRate }: { onRate: Rate; item: TripHistoryItem; view: TripHistoryView; onBack: () => void }) {
   const { roles } = useVimaTheme();
   return <AccessFrame title={view === 'cash' ? 'Detalle del pago' : 'Detalle del viaje'} onBack={onBack} passenger>
     <AccessCard>
@@ -200,6 +239,7 @@ function ActivityDetail({ item, view, onBack }: { item: TripHistoryItem; view: T
       <DetailField label="Origen" value={item.origin} />
       <DetailField label="Destino" value={item.destination} />
     </AccessCard>
+    {view === "trips" && item.status === "COMPLETED" ? <RatingCard key={item.id} rating={item.rating} onRate={onRate} /> : null}
     {item.cash ? <Receipt cash={item.cash} /> : null}
   </AccessFrame>;
 }

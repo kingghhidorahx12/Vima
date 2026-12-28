@@ -1,5 +1,7 @@
+import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
+import { PinArt } from '../../map/PinArt';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { VimaMapRef } from '../../map/VimaMap';
 import type { RecenterIntent } from '../../map/Camera';
@@ -53,6 +55,7 @@ export interface PassengerBoundaries {
   readonly account?: () => void;
   readonly trips?: () => void;
   readonly payments?: () => void;
+  readonly tripSafety?: (trip: import('./model').PassengerTrip) => void;
   readonly communicationAvailable?: boolean;
   readonly renderRestoration?: (state: { ready: boolean; error?: Error; retry: () => void }) => ReactNode;
   readonly schedule?: (quote: RideQuote | undefined) => void;
@@ -133,6 +136,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     if (!flow.field) searchEntrance.mark(null, []);
     else if (flow.search.trim() && searchAction === 'results') searchEntrance.mark(flow.field, flow.places);
   }, [flow.field, flow.search, flow.places, searchAction, searchEntrance]);
+  const [adjustFrom, setAdjustFrom] = useState<NonNullable<typeof flow.origin>>();
   const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
   const [contributionName, setContributionName] = useState('');
   const [contributionReference, setContributionReference] = useState('');
@@ -193,6 +197,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const settleHome = useCallback((offset: number) => {
     setHomeExpanded(offset < sheetFrameHeight - (homeRestHeight + homeOpenHeight) / 2);
   }, [homeOpenHeight, homeRestHeight, sheetFrameHeight]);
+  const adjusting = searchAction === 'map' && flow.field === 'origin' ? adjustFrom : undefined;
+  const outside = !!(adjusting && selectedCoordinate && !withinPickupArea(adjusting.coordinate, selectedCoordinate));
   const pickingMap = searchAction === 'map' || searchAction === 'contribute-map';
   const snap: SheetSnap = pickingMap ? 0 : flow.field ? 2 : 1;
   // A measurement generation is not React identity: the visible header and viewport stay mounted.
@@ -293,11 +299,49 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const usefulHeight = visibleSheetHeight === undefined
     ? Math.max(0, height - (interaction ? (interaction.height ?? sheetFrameHeight) - interaction.targetOffset : 0))
     : Math.max(0, height - visibleSheetHeight);
+  const pinY = (topOcclusion + usefulHeight) / 2;
+  const pinRevision = useRef(0);
+  const moving = useRef(false);
+  const [pinFailed, setPinFailed] = useState(false);
+  const capturePin = useCallback(() => {
+    const rev = ++pinRevision.current;
+    if (searchAction !== 'map' || moving.current || !mapReady || mapFailed || !nativeMap.current ||
+        mapWidth <= 2 * passengerMapInset || usefulHeight <= topOcclusion) return;
+    setPinFailed(false);
+    void nativeMap.current.unproject([mapWidth / 2 - passengerMapInset, pinY]).then(point => {
+      if (rev === pinRevision.current && !moving.current) setSelectedCoordinate(normalizeCoordinate(point));
+    }).catch(() => { if (rev === pinRevision.current) setPinFailed(true); });
+  }, [mapFailed, mapReady, mapWidth, pinY, searchAction, topOcclusion, usefulHeight]);
+  useLayoutEffect(() => {
+    if (searchAction !== 'map') return;
+    const invalidate = () => { pinRevision.current++; };
+    const frame = setTimeout(capturePin, 0);
+    return () => { clearTimeout(frame); invalidate(); };
+  }, [capturePin, searchAction]);
+  const refreshGps = useRef(() => {});
+  useLayoutEffect(() => {
+    refreshGps.current = () => {
+      if (!flow.locationLoading && Date.now() - flow.locationUpdatedAt > 30000) void flow.refreshLocation();
+    };
+  });
+  const busy = matching || !!assignment || flow.pending;
+  useEffect(() => {
+    if (!focused || busy || pickingMap || gateway.source !== 'server') return;
+    refreshGps.current();
+    const sub = AppState?.addEventListener?.('change', state => { if (state === 'active') refreshGps.current(); });
+    return () => sub?.remove();
+  }, [focused, busy, pickingMap, gateway.source]);
   const bottomFootprint = Math.max(0, height - usefulHeight);
   const controlsBottomGap = homeFloatingSearch ? 16 : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
   const controlsVisible = mapReady && !mapFailed && (!flow.field || pickingMap) && controlsRoom >= mapControlsHeight(1);
-  const recenterVisible = controlsVisible && (routeCanRecenter || !!flow.currentLocation) && controlsRoom >= mapControlsHeight(2);
+  const followTrip = flow.trip?.requestState === 'IN_PROGRESS' && !!assignment;
+  useEffect(() => {
+    if (!followTrip || !mapUserControlled) return;
+    const resume = setTimeout(() => setMapUserControlled(false), 12000);
+    return () => clearTimeout(resume);
+  }, [followTrip, mapUserControlled]);
+  const recenterVisible = controlsVisible && (followTrip || routeCanRecenter || !!flow.currentLocation) && controlsRoom >= mapControlsHeight(2);
   const basicControls = recenterVisible ? 2 : 1;
   const compassFits = controlsRoom >= mapControlsHeight(basicControls + 1);
   const controlStackHeight = mapControlsHeight(basicControls + Number(compassFits && mapBearing !== 0));
@@ -377,6 +421,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     void mapLayerStorage.write(next);
   };
   const recenterMap = () => {
+    if (followTrip) {
+      setMapUserControlled(false); setRecenter(undefined); return;
+    }
     if (routeCanRecenter) {
       pendingCenter.current = null; setRecentering(false); setCentered(false); setRecenter(undefined);
       setMapUserControlled(false); setRouteRecenterRequest(value => (value ?? 0) + 1);
@@ -397,7 +444,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const confirmMapSelection = () => {
     if (!selectedCoordinate) return;
     setSearchAction('results'); setMapUserControlled(false);
-    void flow.chooseMapCoordinate(selectedCoordinate, flow.field ?? 'destination');
+    void flow.chooseMapCoordinate(selectedCoordinate, flow.field ?? 'destination', adjusting);
   };
   const submitContribution = async () => {
     if (!selectedCoordinate || !contributionName.trim()) return;
@@ -410,7 +457,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <View testID="passenger-panel-header" style={[styles.sheetHeader, detachedPanel && styles.detachedPanelHeader, homeFloatingSearch && styles.homeHeader]}>
       {destinationSearchFloating ? <View testID="passenger-panel-background" pointerEvents="none"
         style={[styles.detachedPanelBackground,
-          { height: sheetFrameHeight, backgroundColor: theme.roles.passengerPanel }]} /> : null}
+          { height: headerHeight, backgroundColor: theme.roles.passengerPanel }]} /> : null}
       {homeFloatingSearch ? <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
         <QuickPlace label="Casa" icon="home"
           onPress={() => flow.savedSlots.home ? choosePlace(flow.savedSlots.home, 'destination') : openSavedPicker('home')} />
@@ -482,7 +529,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     pointerEvents={detachedPanel ? 'box-none' : undefined}>
     <Animated.View ref={viewportNode} testID="passenger-sheet-viewport"
     pointerEvents={detachedPanel ? 'box-none' : undefined}
-    style={[styles.fill, detachedPanel && styles.detachedPanelContent, homeFloatingSearch && styles.homeViewport]}
+    style={[styles.fill, detachedPanel && styles.detachedPanelContent, homeFloatingSearch ? styles.homeViewport : styles.rideViewport]}
     onLayout={(event) => { if (currentMeasureKey.current === measureKey) setViewportMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
     {flow.connection !== 'online' ? <ElementEntrance timing={motionTimings.state}>
       <StatusNotice>Sin conexión · Intentando reconectar</StatusNotice></ElementEntrance> : null}
@@ -500,12 +547,12 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       onTouchStart={() => { dismissKeyboard(); setIncident(null); }} onScrollBeginDrag={dismissKeyboard}
       onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; setPulseVisible(scrollOffset.current < pulseHeight.current); }}>
       <View ref={contentNode} testID="passenger-sheet-content" style={[styles.content, homeFloatingSearch && styles.homeContent, compactConfirmation && styles.routeConfirmationContent,
-        !navVisible && { paddingBottom: base + bottomInset }]}
+        !homeFloatingSearch && { paddingBottom: Math.max(4, base - 10) + (navVisible ? 0 : bottomInset) }]}
         onLayout={(event) => { if (currentMeasureKey.current === measureKey) setContentMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
       {flow.field && pickingMap ? <>
-        <VimaText variant="bodySmall" style={styles.center}>Toca el mapa para elegir la ubicación</VimaText>
+        <VimaText variant="bodySmall" style={styles.center}>{searchAction !== 'map' ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : 'Mueve el mapa para colocar el pin'}</VimaText>
         <VimaButton label={searchAction === 'map' ? 'Confirmar ubicación' : 'Continuar'}
-          disabled={!selectedCoordinate} onPress={() => { if (searchAction === 'map') confirmMapSelection();
+          disabled={outside || !selectedCoordinate || flow.pending || mapFailed || !mapReady} onPress={() => { if (searchAction === 'map') confirmMapSelection();
             else setSearchAction('contribute-form'); }} />
         <TextAction label="Cancelar" onPress={() => { setSearchAction('results'); setSelectedCoordinate(null); }} />
       </> : flow.field && searchAction === 'contribute-form' ? <>
@@ -529,6 +576,20 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         }} />
       </> : flow.field ? <>
         {!destinationSearchFloating ? searchField : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <VimaButton style={styles.fill} compact icon="place" secondary label="En el mapa" disabled={flow.pending}
+            onPress={() => { dismissKeyboard(); moving.current = false; setAdjustFrom(undefined); setSelectedCoordinate(null); setSearchAction('map'); }} />
+          {!flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'GPS…' : 'Mi ubicación'}
+            disabled={flow.pending || flow.locationLoading} onPress={() => { dismissKeyboard(); void flow.chooseFreshLocation(); }} /> : null}
+        </View>
+        {flow.field === 'origin' && flow.origin && !flow.savedPicker && gateway.source === 'server' ?
+          <VimaButton secondary compact label={'Ajustar recogida · hasta ' + pickupAdjustmentMaxMeters + ' m'} disabled={flow.pending}
+            onPress={() => {
+              dismissKeyboard(); moving.current = false; setSelectedCoordinate(null);
+              setAdjustFrom(flow.referenceOrigin ?? flow.origin!);
+              setRecenter(prev => ({coordinate: flow.origin!.coordinate, sequence: (prev?.sequence ?? 0) + 1, zoom: locationRecenterZoom}));
+              setSearchAction('map');
+            }} /> : null}
         {flow.savedPicker === 'home' || flow.savedPicker === 'work' ? <>
           <VimaButton secondary label="Usar mi ubicación actual" disabled={flow.locationLoading ||
             !flow.canUseCurrentLocation || flow.pending} onPress={() => { void flow.useCurrentLocationForSavedSlot(); }} />
@@ -548,9 +609,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           {flow.settledQuery && !flow.places.length && !flow.error ? <>
             <View style={[styles.emptyIcon, { backgroundColor: theme.roles.locationWash }]}><VimaGlyph name="search" color={theme.roles.locationStrong} /></View>
             <VimaText variant="h3" style={styles.center}>No encontramos resultados</VimaText>
-            <VimaButton secondary label="Elegir en el mapa" onPress={() => {
-              setSelectedCoordinate(null); setSearchAction('map');
-            }} />
+
             <VimaButton label="Agregar lugar" onPress={() => {
               setSelectedCoordinate(null); setContributionName(flow.search.trim()); setContributionReference('');
               setSearchAction('contribute-map');
@@ -614,7 +673,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
         {flow.quote ? <RouteSelectionSummary key={flow.quote.id} quote={flow.quote} options={mapRouteSelection?.options ?? []}
           disabled={!flow.canChooseRoute} onChoose={flow.chooseRoute} /> : null}
-        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit(); }} haptic="requestRide"
+        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit().then(status => {
+            if (status === 'gps-error') Alert.alert('Revisa tu ubicación', 'No pudimos confirmar el GPS. Selecciona el origen en el mapa.');
+            if (status === 'gps-updated') Alert.alert('GPS actualizado', 'Revisa el punto de recogida y la tarifa antes de volver a solicitar.');
+          }); }} haptic="requestRide"
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.phase === 'confirm' || flow.phase === 'requesting' ? <>
         {addressFields}
@@ -632,7 +694,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <VimaText variant="bodySmall" style={[styles.fill, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
           </View>
         </> : null}
-        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit(); }} haptic="requestRide"
+        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit().then(status => {
+            if (status === 'gps-error') Alert.alert('Revisa tu ubicación', 'No pudimos confirmar el GPS. Selecciona el origen en el mapa.');
+            if (status === 'gps-updated') Alert.alert('GPS actualizado', 'Revisa el punto de recogida y la tarifa antes de volver a solicitar.');
+          }); }} haptic="requestRide"
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.trip && ['completed', 'cancelled', 'expired'].includes(flow.phase) ? <JourneyClosure trip={flow.trip} onHome={goHome} /> : assignment ? <>
         <JourneyStatus trip={flow.trip!} />
@@ -657,12 +722,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             </View>
           </View>
         </View>
+        {boundaries.tripSafety && flow.trip && ['ASSIGNED','ARRIVED_PICKUP','IN_PROGRESS'].includes(flow.trip.requestState ?? '') ?
+          <VimaButton secondary compact icon="shield" label="Seguridad y compartir viaje" onPress={() => boundaries.tripSafety?.(flow.trip!)} /> : null}
         {boundaries.communicationAvailable ? <View style={styles.row}>
           <VimaButton style={styles.fill} secondary communication icon="phone" label="Llamar" onPress={() => boundaries.call(assignment)} disabled={blocked} />
           <VimaButton style={styles.fill} secondary icon="shield" label="Seguridad" onPress={() => boundaries.safety(assignment)} />
         </View> : null}
         {['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED')
-          ? <TextAction danger label="Cancelar viaje" onPress={() => { void flow.act('cancel'); }} disabled={blocked} />
+          ? <TextAction danger label="Cancelar viaje" onPress={() => Alert.alert('¿Cancelar viaje?', 'Tu conductor recibirá la cancelación.', [
+            { text: 'Continuar con el viaje', style: 'cancel' },
+            { text: 'Cancelar viaje', style: 'destructive', onPress: () => { void flow.act('cancel'); } },
+          ])} disabled={blocked} />
           : flow.trip?.requestState === 'IN_PROGRESS'
             ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
             : null}
@@ -704,10 +774,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         } : undefined,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
           onRegionWillChange: event => {
+            if (searchAction === 'map') { moving.current = true; pinRevision.current++; setSelectedCoordinate(null); }
             locationVisibility.start();
-            if (reviewLocationsOnly && event.nativeEvent.userInteraction) setMapUserControlled(true);
+            if ((reviewLocationsOnly || followTrip) && event.nativeEvent.userInteraction) setMapUserControlled(true);
             if (compactConfirmation) setSettledCamera(undefined);
           }, onRegionDidChange: event => {
+            moving.current = false;
+            if (searchAction === 'map') capturePin();
             if (compactConfirmation) setSettledCamera(++cameraRevision.current);
           if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing);
           locationVisibility.settled();
@@ -717,10 +790,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             void semanticHaptics('pinCorrect');
           }
         }, onTouchStart: () => { pendingCenter.current = null; setRecentering(false); dismissKeyboard();
-          if (!reviewLocationsOnly) setMapUserControlled(true); },
-          onPress: event => { setIncident(null); if (pickingMap) setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
+          if (!reviewLocationsOnly && !followTrip) setMapUserControlled(true); },
+          onPress: event => { setIncident(null); if (searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
-        mapOverlay={compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
+        mapOverlay={searchAction === 'map' && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
+          style={{ position: 'absolute', left: mapWidth / 2 - 15, top: pinY - 36, width: 30, height: 36, alignItems: 'center' }}>
+          <PinArt origin={!outside && flow.field === 'origin'} />
+        </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             width={mapWidth} top={topChromeOcclusion} onHeightChange={reportRouteCardsHeight} /> : null}
         mapContent={<PassengerMap quote={reviewLocationsOnly ? undefined : flow.quote}
@@ -729,8 +805,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           home={flow.phase === 'home' && !flow.destination}
           ready={mapReady} searchPresentationActive={flow.field !== null}
           recenter={recenter} fitRoute={routeFit} northRequest={northRequest} layers={mapLayers} displayKeyAvailable={hasDisplayKey} active={focused}
-          manualSelection={pickingMap && selectedCoordinate ? { coordinate: selectedCoordinate,
-            kind: flow.field === 'origin' && searchAction === 'map' ? 'origin' : 'destination' } : null}
+          adjustment={adjusting ? {reference:adjusting.coordinate, meters:pickupAdjustmentMaxMeters, outside} : undefined}
+          manualSelection={searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
+            kind: 'destination' } : null}
           cameraMode={routeViewportActive || mapUserControlled ? 'user-controlled' : 'automatic'} config={mapConfig}
           topOcclusion={topOcclusion}
           centerRouteInViewport={pinOnlyViewport || compactConfirmation}
@@ -739,12 +816,12 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           mapControlsVisible={controlsVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
-        sheet={{ interaction, header,
-          backdrop: homeFloatingSearch ? <HomeBackdrop /> : undefined,
+        sheet={{ interaction, header, floating: homeFloatingSearch ? false : 'passenger',
+          backdrop: homeFloatingSearch ? <HomeBackdrop /> : <View pointerEvents="none" testID="ride-card"
+            style={[styles.rideCard, { backgroundColor: theme.roles.passengerPanel }]} />,
           onSnap: homeFloatingSearch ? settleHome : undefined,
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
-          style: [styles.sheet, { backgroundColor: theme.roles.passengerPanel }, detachedPanel && styles.detachedSheet,
-          !detachedPanel && styles.roundedPassengerSheet], onVisibleHeightChange: reportVisibleSheetHeight }}
+          style: styles.detachedSheet, onVisibleHeightChange: reportVisibleSheetHeight }}
         renderPhase={() => content} />
       <View testID="passenger-top-chrome" pointerEvents="box-none" style={[styles.topChrome, { top: topInset + 8 }]}>
           {!homeNormal && !matching && !assignment && flow.phase !== 'requesting' ? <Animated.View style={backPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Volver"
@@ -763,9 +840,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           compass={<MapCompass bearing={mapBearing} ready={compassFits} roundedSquare
             onPress={() => setNorthRequest(value => (value ?? 0) + 1)} />}
           recenter={recenterVisible ? {
-            label: routeCanRecenter ? pinOnlyViewport ? 'Recentrar ubicaciones' : 'Recentrar ruta' : 'Tu ubicación',
+            label: followTrip ? 'Seguir vehículo' : routeCanRecenter ? pinOnlyViewport ? 'Recentrar ubicaciones' : 'Recentrar ruta' : 'Tu ubicación',
             busy: recentering, centered: centered && !routeCanRecenter,
-            active: routeCanRecenter ? mapUserControlled : locationVisibility.outside, onPress: recenterMap,
+            active: followTrip || routeCanRecenter ? mapUserControlled : locationVisibility.outside, onPress: recenterMap,
           } : undefined}
           open={layersOpen} onOpen={() => setLayersOpen((value) => !value)} onToggle={toggleMapLayer} />
       </View> : null}
@@ -840,7 +917,7 @@ function OriginField({ place, status, onPress, embedded = false }: {
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.originField, presentation.field, embedded && styles.embeddedAddressField,
       pressed && presentation.pressed]}>
-    <View style={[styles.originDot, { backgroundColor: theme.roles.positive }]} />
+    <PinArt small origin />
     <View style={styles.fill}>
       <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Origen</VimaText>
       <VimaText variant="bodySmall">{status === 'loading' ? 'Obteniendo tu ubicación...' : status === 'unavailable'
@@ -860,7 +937,7 @@ function AddressField({ label, place, color, onPress, disabled, embedded = false
     onPress={onPress} disabled={disabled} accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={`${label} ${place?.name ?? ''}`}
     onPressIn={onPress && !disabled ? feedback.onPressIn : undefined} onPressOut={onPress && !disabled ? feedback.onPressOut : undefined}
     style={({ pressed }) => [styles.address, embedded && styles.embeddedAddressField, pressed && !disabled && presentation.pressed]}>
-    <SmallPin color={color} />
+    {rowTestID === 'passenger-stop-row' ? <SmallPin color={color} /> : <PinArt small origin={rowTestID === 'passenger-origin-row'} />}
     <View style={styles.fill}><VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{label}</VimaText>
       <VimaText variant="bodySmall" style={!place && { color: theme.roles.textSecondary }} numberOfLines={1}>{place?.name ?? label}</VimaText>
       {place ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }} numberOfLines={1}>{place.address}</VimaText> : null}</View>
@@ -962,8 +1039,10 @@ const styles = StyleSheet.create({
     zIndex: 3, ...elevationStyle('level1', t.colors.carbon) },
   floatingTitleText: { fontFamily: interFamilies[600], fontSize: 16, fontWeight: '600',
     textAlign: 'center' },
-  sheet: { overflow: 'hidden' },
-  roundedPassengerSheet: { borderTopLeftRadius: passengerPanelTopRadius, borderTopRightRadius: passengerPanelTopRadius },
+
+  rideViewport: { marginHorizontal: 1, paddingBottom: 10, overflow: 'hidden', borderRadius: 24 },
+  rideCard: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 10, borderRadius: 26,
+    boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 14, color: 'rgba(7,50,50,0.24)' }] },
   detachedSheet: { overflow: 'visible', backgroundColor: 'transparent', borderWidth: 0, boxShadow: [] },
   detachedPanelHeader: { paddingBottom: sm },
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
@@ -994,7 +1073,6 @@ const styles = StyleSheet.create({
   homeContent: { gap: sm, paddingBottom: sm },
   originField: { ...surfaces.field, minHeight: t.components.inputPrimary.heightPx, flexDirection: 'row', alignItems: 'center', gap: md,
     paddingHorizontal: md, paddingVertical: sm, ...elevationStyle('level1', t.colors.carbon) },
-  originDot: { width: sm, height: sm, borderRadius: t.radii.pillPx },
   row: { flexDirection: 'row', alignItems: 'center', gap: md },
   homeSearchFrame: { position: 'relative', alignSelf: 'stretch', height: homeSearchHeight },
   homeSearch: { width: '100%', height: homeSearchHeight, borderRadius: 24,

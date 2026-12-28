@@ -42,7 +42,7 @@ test('lifecycle persists each stage; normal is exact quote; PIN absent Driver; c
     await assert.rejects(f.c.cancel(p, t.id, 'cancel', 'user', t.a.id), /request_not_cancellable/);
     await assert.rejects(f.c.cancelAssignment(driver(1), t.id, 'cancel-driver', t.a.id), /request_not_cancellable/);
     await assert.rejects(t.command({ name: 'finish', kind: 'normal', finalTelemetrySequence: 1 }), /final_telemetry_not_confirmed/);
-    await t.sample(1); f.clock.advance(12000); await t.sample(2, [0.201, 0.2]);
+    await t.sample(1, [0.8, 0.8]); f.clock.advance(12000); await t.sample(2, [0.8, 0.8]);
     const final = await t.command({ name: 'finish', kind: 'normal', finalTelemetrySequence: 2 }, 'finish');
     assert.equal(JSON.stringify(final.assignment!.lifecycle.settlement!.price), JSON.stringify(quote.price));
     assert.equal(final.assignment!.lifecycle.meter!.durationSeconds, 12);
@@ -109,7 +109,7 @@ for (const actor of ['driver', 'passenger'] as const) for (const arriveFirst of 
 test('stale assignment fenced; stops strictly ordered with stable receipts; normal finish gated', async () => {
   const f = setup(1); try {
     const q = f.quotes.get('quote')!.quote; q.stops = [q.destination, q.destination];
-    const t = await assigned(f); await t.start(); await t.sample(1);
+    const t = await assigned(f); await t.start(); await t.sample(1, [0.8, 0.8]);
     await assert.rejects(f.c.lifecycleCommand(driver(1), t.id, 'obsolete', 'stale', { name: 'complete_stop', stopIndex: 0 }), /stale_assignment/);
     await assert.rejects(f.c.cancelAssignment(driver(1), t.id, 'stale-cancel', 'obsolete'), /stale_assignment/);
     await assert.rejects(t.command({ name: 'complete_stop', stopIndex: 1 }), /stop_out_of_order/);
@@ -123,7 +123,7 @@ test('stale assignment fenced; stops strictly ordered with stable receipts; norm
 
 for (const kind of ['normal', 'early'] as const) test(`concurrent finish/payment first=${kind}`, async () => {
   const f = setup(1); try {
-    const t = await assigned(f); await t.start(); await t.sample(1);
+    const t = await assigned(f); await t.start(); await t.sample(1, [0.8, 0.8]);
     const results = await Promise.allSettled([t.command({ name: 'finish', kind, finalTelemetrySequence: 1 }),
       t.command({ name: 'finish', kind: kind === 'early' ? 'normal' : 'early', finalTelemetrySequence: 1 }), t.sample(2)]);
     assert.deepEqual(results.map(r => r.status), ['fulfilled', 'rejected', 'rejected']);
@@ -223,7 +223,7 @@ test('pricing bases deduplicate content across owners; same version with changed
 
 test('latest terminal receipt is linked by commit, including equal-clock completions', async () => {
   const f = setup(1); try {
-    const first = await assigned(f); await first.start(); await first.sample(1);
+    const first = await assigned(f); await first.start(); await first.sample(1, [0.8, 0.8]);
     await first.command({ name: 'finish', kind: 'normal', finalTelemetrySequence: 1 }); await first.command({ name: 'cash_problem' });
     await f.c.location(driver(1), [0.201, 0.2], 0, 'second-location');
     f.addQuote('second'); const second = await f.c.create(p, 'second', 'second'); await flush();
@@ -231,9 +231,21 @@ test('latest terminal receipt is linked by commit, including equal-clock complet
     const a = (await f.c.fetch(p, second.id)).assignment!;
     const cmd = (id: string, c: LifecycleCommand) => f.c.lifecycleCommand(driver(1), second.id, a.id, id, c);
     await cmd('arrive-second', { name: 'arrive' }); await cmd('start-second', { name: 'start', pin: a.pin });
-    await f.c.telemetry(driver(1), second.id, a.id, { sequence: 1, coordinate: [0.2, 0.2], capturedAt: f.clock.now() });
+    await f.c.telemetry(driver(1), second.id, a.id, { sequence: 1, coordinate: [0.8, 0.8], capturedAt: f.clock.now() });
     await cmd('finish-second', { name: 'finish', kind: 'normal', finalTelemetrySequence: 1 });
     const paid = await cmd('cash-second', { name: 'cash_received' }); assert.equal(paid.lastTrip?.requestId, second.id);
     await f.restart(); assert.equal((await f.c.driver(driver(1))).lastTrip?.requestId, second.id);
+  } finally { f.close(); }
+});
+
+test('normal settlement needs a fresh destination fix and can be retried', async () => {
+  const f = setup();
+  try {
+    const t = await assigned(f); await t.start(); await t.sample(1);
+    const finish = (finalTelemetrySequence: number) => t.command({ name: 'finish', kind: 'normal', finalTelemetrySequence });
+    await assert.rejects(finish(1), /destination_not_confirmed/);
+    await t.sample(2, [0.8, 0.8]); f.clock.advance(31000);
+    await assert.rejects(finish(2), /destination_not_confirmed/);
+    await t.sample(3, [0.8, 0.8]); await finish(3);
   } finally { f.close(); }
 });

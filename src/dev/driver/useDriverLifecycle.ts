@@ -17,7 +17,8 @@ export function useDriverLifecycle(client: MatchingClient, accountId: string, re
   const pending = useRef<{ assignmentId: string; command: LifecycleCommand; id: string } | undefined>(undefined);
   const sync = useCallback(async () => {
     try { await journal.sync(); setError(''); }
-    catch { setError('No se pudo sincronizar. Las operaciones guardadas se conservarán.'); }
+    catch (e) { setError(e instanceof ApiError && e.code === 'destination_not_confirmed'
+      ? 'Falta GPS reciente a 150 m del destino. Acércate o elige finalizar antes.' : 'No se pudo sincronizar. Las operaciones guardadas se conservarán.'); }
     finally { try { setQueued(await journal.pending()); setPendingCommands(await journal.pendingCommands()); }
       catch { setError('No se pudo leer el registro local. No se ha borrado.'); } }
   }, [journal]);

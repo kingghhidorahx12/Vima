@@ -1,3 +1,5 @@
+import { startReplica } from './replica.ts';
+import { backup004 } from './backup004.ts';
 import { gatewayConfig } from './config.ts';
 import { createTomTomAdapter } from './tomtom.ts';
 import { createGateway } from './server.ts';
@@ -18,6 +20,7 @@ const productAuthEnabled = !config.qa && !!provider;
 const pilotAccountId = process.env.VIMA_DRIVER_PILOT_ACCOUNT_ID?.trim();
 const driverAdminSecret = process.env.VIMA_DRIVER_ADMIN_SECRET;
 if (productAuthEnabled && driverAdminSecret && !pilotAccountId) throw new Error('driver_pilot_account_required');
+if (productAuthEnabled && config.runtimeDir?.startsWith('/data/')) backup004(config.runtimeDir);
 const productAuth = productAuthEnabled
   ? createProductAuth({ runtimeDir: config.runtimeDir ?? '.runtime', secret: process.env.VIMA_PRODUCT_AUTH_SECRET ?? '',
     driverPilotAccountId: pilotAccountId,
@@ -34,6 +37,12 @@ const server = createGateway(config, createTomTomAdapter(key, config), {
   configured: Boolean(key?.trim()), localPlaces,
   logger: entry => process.stdout.write(JSON.stringify(entry) + '\n'),
 });
+if (productAuth && config.runtimeDir?.startsWith('/data/') && process.env.VIMA_REPLICA) {
+  const dir = config.runtimeDir, encoded = process.env.VIMA_REPLICA;
+  void productAuth.ready.then(() => {
+    server.once('close', startReplica(dir, encoded));
+  }, () => {});
+}
 server.listen(config.port, config.host, () => process.stdout.write(JSON.stringify({ event: 'gateway-ready',
   host: config.host, port: config.port, configured: Boolean(key?.trim()), pricingStatus: pricing.status,
   ...(pricing.status === 'ready' ? { pricingVersion: pricing.config.version } : {}) }) + '\n'));

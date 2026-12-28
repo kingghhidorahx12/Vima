@@ -31,6 +31,7 @@ export const systemMatchingClock: MatchingClock = { now: Date.now, schedule(dela
 const offerTtl = 20_000;
 type StoredAssignment = Omit<Assignment, 'driver' | 'vehicle'> & { driverId: string };
 interface RequestRecord {
+  passengerRating?: number;
   id: string; requestId: string; owner: string; revision: number; state: RequestState;
   quote: AuthoritativeRideQuote; createdAt: number; deadline: number; searchStartedAt: number; round: number;
   offered: string[]; excluded: string[]; assignment?: StoredAssignment;
@@ -135,7 +136,9 @@ function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: Pricin
       r.deadline !== r.createdAt + matchingPolicy.limitMs || !integer(r.searchStartedAt) || r.searchStartedAt < r.createdAt ||
       r.searchStartedAt > r.deadline || !integer(r.round) || !Array.isArray(r.offered) || !Array.isArray(r.excluded) ||
       [...r.offered, ...r.excluded].some(id => !knownIdentity(auth, id, 'driver')) || new Set(r.offered).size !== r.offered.length) throw new Error();
-    fields(r, ['id', 'requestId', 'owner', 'revision', 'state', 'quote', 'createdAt', 'deadline', 'searchStartedAt', 'round', 'offered', 'excluded', 'assignment', 'pricingBasisId', 'lifecycle']);
+    if (r.passengerRating !== undefined && (!Number.isInteger(r.passengerRating) || r.passengerRating < 1 ||
+      r.passengerRating > 5 || r.state !== 'COMPLETED' || !r.assignment)) throw new Error('invalid_rating');
+    fields(r, ['id', 'passengerRating', 'requestId', 'owner', 'revision', 'state', 'quote', 'createdAt', 'deadline', 'searchStartedAt', 'round', 'offered', 'excluded', 'assignment', 'pricingBasisId', 'lifecycle']);
     if (new Set(r.excluded).size !== r.excluded.length || r.excluded.some(id => !r.offered.includes(id))) throw new Error();
     decodeQuoteResponse({ status: 'priced', quote: r.quote });
     if ((assignedRequestStates as readonly string[]).includes(r.state) && !r.assignment ||
@@ -435,8 +438,17 @@ export class MatchingCoordinator {
       void this.lock(() => this.sweep()).then(() => this.kick()).catch(() => {});
     });
   }
+  private ratedProfile(id: string) {
+    const profile = this.options.auth.profile(id);
+    if (!this.options.auth.authorizeDriver) return profile;
+    let total = 0, count = 0;
+    for (const r of Object.values(this.state.requests)) {
+      if (r.assignment?.driverId === id && r.passengerRating) { total += r.passengerRating; count++; }
+    }
+    return count ? {...profile, driver:{...profile.driver, rating:Math.round(total * 10 / count) / 10, ratingCount:count}} : profile;
+  }
   private assignment(value: StoredAssignment): Assignment {
-    const { driverId, ...a } = value; return { ...structuredClone(a), ...this.options.auth.profile(driverId) };
+    const { driverId, ...a } = value; return { ...structuredClone(a), ...this.ratedProfile(driverId) };
   }
   private passenger(r: RequestRecord): MatchingPassengerSnapshot {
     const q = r.quote;
@@ -444,7 +456,7 @@ export class MatchingCoordinator {
       phase: (assignedRequestStates as readonly string[]).includes(r.state) ? 'assigned' : r.state === 'COMPLETED' ? 'completed' : r.state === 'CANCELLED' ? 'cancelled' : r.state === 'NO_DRIVER_FOUND' ? 'expired' : r.round ? 'reassigning' : 'searching',
       searchStartedAt: r.searchStartedAt, searchDeadlineAt: r.deadline,
       lifecycle: this.lifecycleView(r),
-      quote: { id: q.id, origin: q.origin, destination: q.destination, stops: q.stops, route: q.route.geometry,
+      quote: { id: q.id, origin: q.origin, ...(q.referenceOrigin ? { referenceOrigin: q.referenceOrigin } : {}), destination: q.destination, stops: q.stops, route: q.route.geometry,
         durationMinutes: Math.ceil((q.route.trafficDurationSeconds ?? q.route.durationSeconds) / 60), distanceKm: Math.round(q.route.distanceMeters / 100) / 10,
         paymentMethod: 'Efectivo', pricing: { status: 'priced', quote: q } },
       ...(r.assignment ? { assignment: this.assignment(r.assignment) } : {}) };
@@ -463,14 +475,19 @@ export class MatchingCoordinator {
   private view(receipt: Receipt): MatchingPassengerSnapshot | DriverState {
     if (receipt.kind === 'request') return structuredClone(this.passenger(receipt.request));
     const { driver: d, offer: o, request: r } = receipt;
+    const preview = r ? {
+      destinationName: r.quote.destination.name, meters: Math.round(r.quote.route.distanceMeters),
+      minutes: Math.ceil((r.quote.route.trafficDurationSeconds ?? r.quote.route.durationSeconds) / 60),
+      totalMinor: r.quote.price.totalMinor,
+    } : undefined;
     return { accountId: d.id, revision: d.revision, availability: d.availability, expiryCount: d.expiryCount,
-      profile: this.options.auth.profile(d.id), ...(d.location ? { location: { coordinate: d.location.coordinate,
+      profile: this.ratedProfile(d.id), ...(d.location ? { location: { coordinate: d.location.coordinate,
         ...(d.location.heading !== undefined ? { heading: d.location.heading } : {}), receivedAt: d.location.receivedAt } } : {}),
-      ...(o && r ? { offer: { id: o.id, requestId: r.id, expiresAt: o.expiresAt,
+      ...(o && r ? { offer: { preview, id: o.id, requestId: r.id, expiresAt: o.expiresAt,
         etaMinutes: Math.ceil((o.route.trafficDurationSeconds ?? o.route.durationSeconds) / 60), pickup: r.quote.origin } } : {}),
       ...(r?.assignment && ['COMPLETED', 'CANCELLED'].includes(r.state) ? { lastTrip: { requestId: r.id, assignmentId: r.assignment.id,
         state: r.state as 'COMPLETED' | 'CANCELLED', lifecycle: this.lifecycleView(r) } } : {}),
-      ...(r?.assignment && (assignedRequestStates as readonly string[]).includes(r.state) ? { assignment: { requestId: r.id, pickup: r.quote.origin, value: this.driverAssignment(r.assignment), state: r.state,
+      ...(r?.assignment && (assignedRequestStates as readonly string[]).includes(r.state) ? { assignment: { preview, requestId: r.id, pickup: r.quote.origin, value: this.driverAssignment(r.assignment), state: r.state,
         lifecycle: this.lifecycleView(r), stops: r.quote.stops,
         ...(r.state === 'IN_PROGRESS' ? { journey: { destination: r.quote.destination, route: r.quote.route.geometry } } : {}),
         additionCodes: r.pricingBasisId ? effectiveAdditions(this.state.pricingBases![r.pricingBasisId]!, r.quote).map(a => a.code) : [] } } : {}) };
@@ -521,6 +538,37 @@ export class MatchingCoordinator {
     });
     this.kick(); return value;
   }
+  async rateTrip(p: Principal, id: string, rating: unknown) {
+    this.requireRole(p, 'passenger');
+    if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5)
+      throw new MatchingError(400, 'invalid_rating');
+    return this.lock(() => {
+      const r = this.state.requests[id];
+      if (!r || r.owner !== p.accountId) throw new MatchingError(404, 'request_not_found');
+      if (r.state !== 'COMPLETED' || !r.assignment || r.assignment.driverId === p.accountId)
+        throw new MatchingError(409, 'rating_unavailable');
+      if (r.passengerRating !== undefined && r.passengerRating !== rating) throw new MatchingError(409, 'already_rated');
+      if (!r.passengerRating) {
+        const next = structuredClone(this.state);
+        next.requests[id]!.passengerRating = rating;
+        this.commit(next);
+      }
+      return {rating};
+    });
+  }
+  async driverCash(p: Principal, cursor?: TripHistoryCursor): Promise<TripHistoryPage> {
+    this.requireRole(p, 'driver');
+    return this.lock(() => {
+      this.authorize(p, 'work');
+      const records = Object.values(this.state.requests)
+        .filter(r => r.assignment?.driverId === p.accountId && (r.state === 'COMPLETED' || r.state === 'PAYMENT_PENDING') &&
+          (!cursor || compareTripHistory(cursor, r) < 0))
+        .sort(compareTripHistory);
+      const items = records.slice(0, tripHistoryPageSize).map(historyItem);
+      const tail = items.at(-1);
+      return { items, nextCursor: records.length > tripHistoryPageSize && tail ? tail.createdAt + '.' + tail.id : null };
+    });
+  }
   async passengerHistory(p: Principal, view: TripHistoryView, cursor?: TripHistoryCursor): Promise<TripHistoryPage> {
     this.requireRole(p, 'passenger');
     return this.lock(() => {
@@ -529,7 +577,7 @@ export class MatchingCoordinator {
           (view === 'trips' && (record.state === 'CANCELLED' || record.state === 'NO_DRIVER_FOUND'))) &&
           (!cursor || compareTripHistory(cursor, record) < 0))
         .sort(compareTripHistory);
-      const items = records.slice(0, tripHistoryPageSize).map(historyItem);
+      const items = records.slice(0, tripHistoryPageSize).map(r => ({...historyItem(r), ...(r.passengerRating ? {rating:r.passengerRating} : {})}));
       const tail = items.at(-1);
       return { items, nextCursor: records.length > tripHistoryPageSize && tail ? `${tail.createdAt}.${tail.id}` : null };
     });
@@ -664,6 +712,9 @@ export class MatchingCoordinator {
           if (r.state !== 'IN_PROGRESS') conflict('invalid_trip_state');
           if (!life.telemetry.length || command.finalTelemetrySequence !== life.meter!.lastSequence) conflict('final_telemetry_not_confirmed');
           if (command.kind === 'normal' && life.completedStops !== r.quote.stops.length) conflict('stops_pending');
+          const last = life.telemetry.at(-1)!;
+          if (command.kind === 'normal' && (now - last.capturedAt > 30_000 ||
+            distanceMeters(last.coordinate, r.quote.destination.coordinate) > 150)) conflict('destination_not_confirmed');
           life.settlement = { kind: command.kind, assignmentId, createdAt: now, finalTelemetrySequence: command.finalTelemetrySequence,
             metrics: structuredClone(life.meter!), incurredAdditionCodes: [...life.incurredAdditionCodes],
             price: structuredClone(command.kind === 'normal' ? r.quote.price : earlyPrice(basis, r.quote, life)),

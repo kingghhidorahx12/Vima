@@ -1,3 +1,4 @@
+import { samePickup, withinPickupArea } from '../../services/geospatial/pickup';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useCriticalTripCommand, tripKey, tripQueryOptions } from '../trip/queries';
@@ -22,6 +23,7 @@ function operationId() { return `passenger-${Date.now()}-${++operationSequence}`
 export function usePassengerFlow(gateway: PassengerGateway) {
   const client = useQueryClient();
   const connection = useSyncExternalStore(gateway.subscribeConnection, gateway.getConnection, gateway.getConnection);
+  const [referenceOrigin, setReferenceOrigin] = useState<Place>();
   const [originChoice, setOrigin] = useState<{ place: Place; kind: 'automatic' | 'manual' }>();
   const [destination, setDestination] = useState<Place | null>(null);
   const [stops, setStops] = useState<readonly Place[]>([]);
@@ -66,8 +68,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const selection = useRef<AbortController | undefined>(undefined);
   const [selectionError, setSelectionError] = useState<Error>();
   const [resolving, setResolving] = useState(false);
-  const location = useQuery({ queryKey: ['passenger', gateway.scope, 'location'], queryFn: ({ signal }) => gateway.locate(signal), retry: false,
-    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const location = useQuery({ queryKey: ['passenger', gateway.scope, 'location'], queryFn: async ({ signal }) => { try { return await gateway.locate(signal); } catch (e) { if (signal.aborted) throw e; return null; } }, retry: false,
+    staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const recents = useQuery({ queryKey: ['passenger', gateway.scope, 'recents'], queryFn: ({ signal }) => gateway.recentPlaces(signal), retry: false });
   const favorites = useQuery({ queryKey: ['passenger', gateway.scope, 'favorites'],
     queryFn: ({ signal }) => gateway.favoritePlaces?.(signal) ?? Promise.resolve([]), retry: false,
@@ -76,7 +78,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     queryFn: ({ signal }) => gateway.savedSlots?.(signal) ?? Promise.resolve({ home: null, work: null }),
     enabled: !!gateway.savedSlots, retry: false });
   // A late geolocation result can update its query, never an explicit selection.
-  const origin = originChoice?.place ?? location.data ?? null;
+  const origin = originChoice?.kind === 'manual' ? originChoice.place : location.data ?? null;
   // An address is supplemental. Never let a late lookup change a quote key or replace a chosen pickup.
   const gps = location.data;
   const searchBias = gps?.coordinate ?? origin?.coordinate;
@@ -110,9 +112,9 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     select: passengerTrip, retry: false });
   const draftStops = trip.data?.phase === 'expired' ? trip.data.quote.stops : stops;
   const drafting = confirming || editing || trip.data?.phase === 'cancelled' || trip.data?.phase === 'expired';
-  const quote = useQuery({ queryKey: ['passenger', gateway.scope, 'quote', origin, destination, draftStops, draftRevision],
+  const quote = useQuery({ queryKey: ['passenger', gateway.scope, 'quote', origin, referenceOrigin, destination, draftStops, draftRevision],
     queryFn: async ({ signal }) => {
-      const draft = { origin: displayOrigin!, destination: destination!, stops: draftStops };
+      const draft = { origin: displayOrigin!, ...(referenceOrigin ? {referenceOrigin} : {}), destination: destination!, stops: draftStops };
       const fingerprint = JSON.stringify([draftRevision, draft]);
       if (quoteOperation.current?.draft !== fingerprint) quoteOperation.current = { draft: fingerprint, id: operationId() };
       const incoming = await gateway.quote(draft, signal, quoteOperation.current.id);
@@ -182,13 +184,13 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const activeQuote = ambiguousRequest || requestPending ? request.variables?.snapshot :
     phase === 'home' || phase === 'confirm' || phase === 'requesting' ? selectedQuote : trip.data?.quote;
 
-  const applyPlace = (value: Place, target: 'origin' | 'destination') => {
+  const applyPlace = (value: Place, target: 'origin' | 'destination', reference?: Place) => {
     if (pending || ambiguousRequest || isMatching(phase) || phase === 'assigned') return;
     requestId.current = null;
     // A new selection owns a new quote/route, even when the destination matches
     // an infinitely cached quote from a cancelled request. Retries keep this revision.
     setDraftRevision(operationId());
-    if (target === 'origin') setOrigin({ place: value, kind: 'manual' }); else {
+    if (target === 'origin') { setReferenceOrigin(reference); setOrigin({ place: value, kind: 'manual' }); } else {
       setDestination(value);
       setQuoteExpired(false);
       void gateway.sendPlaceSignal?.('place_selected', value)?.catch(() => {});
@@ -245,7 +247,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       if (!controller.signal.aborted) setSelectionError(error instanceof Error ? error : new Error('search_unavailable'));
     } finally { if (selection.current === controller) { selection.current = undefined; setResolving(false); } }
   };
-  const chooseMapCoordinate = async (coordinate: Place['coordinate'], target = field ?? 'destination') => {
+  const chooseMapCoordinate = async (coordinate: Place['coordinate'], target = field ?? 'destination', reference?: Place) => {
+    if (reference && (target !== 'origin' || !withinPickupArea(reference.coordinate, coordinate))) return;
     if (pending || isMatching(phase) || phase === 'assigned') return;
     cancelSelection(); const controller = new AbortController(); selection.current = controller; setResolving(true);
     try {
@@ -258,7 +261,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
           const chosen = savedPicker && resolved ? { ...resolved, coordinate } :
             { id: `manual:${coordinate.join(',')}`, name: resolved?.name || 'Ubicación en el mapa',
               address: resolved?.address ?? '', coordinate };
-          if (!await completeSavedSelection(chosen)) applyPlace(chosen, target);
+          if (!await completeSavedSelection(chosen)) applyPlace(chosen, target, reference && !samePickup(reference.coordinate, coordinate) ? reference : undefined);
         }
       }
     } finally { if (selection.current === controller) { selection.current = undefined; setResolving(false); } }
@@ -284,8 +287,31 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     } catch { if (!controller.signal.aborted) setSelectionError(new Error('No se pudo agregar el lugar')); return null; }
     finally { if (selection.current === controller) { selection.current = undefined; setResolving(false); } }
   };
+  const automatic = originStatus === 'automatic' && origin?.id.startsWith('current-location:');
+  const refreshLocation = () => location.refetch({ cancelRefetch: false });
+  const chooseFreshLocation = async () => {
+    if (pending || !field || savedPicker) return;
+    cancelSelection();
+    const controller = new AbortController();
+    selection.current = controller;
+    setResolving(true);
+    try {
+      const fix = await refreshLocation();
+      if (controller.signal.aborted) return;
+      if (!fix.data || fix.isError) { setSelectionError(new Error('GPS impreciso. Elige un punto en el mapa.')); return; }
+      if (field === 'origin') { setReferenceOrigin(undefined); setOrigin(undefined); }
+      else applyPlace(fix.data, field);
+      setField(null); setSearch(''); gateway.closePlaces?.(); searchCoordinator.clear();
+    } finally {
+      if (selection.current === controller) { selection.current = undefined; setResolving(false); }
+    }
+  };
   const submit = async () => {
     if (!activeReady || locked.current || phase !== 'confirm' || (ambiguousRequest ? connection !== 'online' || pending : !canRequest(selectedQuote, connection, pending, gateway))) return;
+    if (!ambiguousRequest && automatic && (location.isFetching || Date.now() - location.dataUpdatedAt > 30000)) {
+      const refreshed = await refreshLocation();
+      return refreshed.isError || !refreshed.data ? "gps-error" : "gps-updated";
+    }
     locked.current = true;
     requestId.current ??= operationId(); // Keep on ambiguous failure/retry.
     const fence = identity.capture();
@@ -305,7 +331,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   };
   const preserveDraft = (previous: RideQuote | undefined) => {
     if (!previous) return;
-    setOrigin({ place: previous.origin, kind: originStatus === 'manual' ? 'manual' : 'automatic' });
+    setReferenceOrigin(previous.referenceOrigin);
+    setOrigin(previous.referenceOrigin || originStatus === 'manual' ? { place: previous.origin, kind: 'manual' } : undefined);
     setDestination(previous.destination); setStops(previous.stops);
   };
   const act = async (name: 'cancel', reason: 'user' | 'edit' | 'schedule' = 'user') => {
@@ -377,8 +404,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     [...(geography.data ?? []), ...(recents.data ?? [])],
     currentFollowUp?.results ?? places.data,
     currentFollowUp || !places.isPlaceholderData ? search : undefined, searchBias) : [];
-  return { activeReady, activeError, phase, connection, quoteExpired, origin: displayOrigin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
-    locationAvailable: !!location.data, locationLoading: location.isPending, canUseCurrentLocation: validPlace(location.data),
+  return { activeReady, activeError, phase, connection, quoteExpired, origin: displayOrigin, referenceOrigin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
+    refreshLocation, chooseFreshLocation, locationUpdatedAt: location.dataUpdatedAt, locationAvailable: !!location.data, locationLoading: location.isFetching, canUseCurrentLocation: validPlace(location.data),
     savedPicker, useCurrentLocationForSavedSlot, field, search, setSearch: (value: string) => {
       cancelSelection(); setFollowUpResults(undefined);
       if (!value.trim()) { gateway.closePlaces?.(); searchCoordinator.clear(); }
@@ -390,7 +417,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     popular: discovery.data?.popular ?? [], featured: discovery.data?.featured ?? [],
     saveFavorite, removeFavorite, removeSavedSlot, confirmLocations,
     loadingPlaces: !!search.trim() && (places.isFetching || resolving), loadingQuote: quote.isFetching, error,
-    canSubmit: activeReady && phase === 'confirm' && (ambiguousRequest ? connection === 'online' && !pending : canRequest(selectedQuote, connection, pending, gateway)), choosePlace, chooseMapCoordinate,
+    canSubmit: activeReady && phase === 'confirm' && (ambiguousRequest || !automatic || !location.isFetching) && (ambiguousRequest ? connection === 'online' && !pending : canRequest(selectedQuote, connection, pending, gateway)), choosePlace, chooseMapCoordinate,
     contributePlace, submitSearch, submit, act, edit, schedule,
     returnHome: () => {
       // Back never cancels or abandons an in-flight/active ride.
@@ -398,7 +425,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       cancelSelection(); gateway.closePlaces?.(); searchCoordinator.clear();
       setField(null); setSearch(''); setFollowUpResults(undefined);
       setSavedPicker(null);
-      setDestination(null); setStops([]); setConfirming(false); setEditing(false); releaseIdentity();
+      setReferenceOrigin(undefined); setOrigin(undefined); setDestination(null); setStops([]); setConfirming(false); setEditing(false); releaseIdentity();
       setQuoteExpired(false);
       requestId.current = null; request.reset();
       return true;
