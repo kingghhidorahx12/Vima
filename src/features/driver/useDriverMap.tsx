@@ -1,4 +1,5 @@
-import { remainingEstimate, type MotionReading } from './travelDisplay';
+import { useArrivalEstimate } from './useArrivalEstimate';
+import { type MotionReading } from './travelDisplay';
 import { useNavigationRoute } from './useNavigationRoute';
 import { useRemainingRoute } from '../../map/useRemainingRoute';
 import { LocalLandmarks } from '../../map/LocalLandmarks';
@@ -64,12 +65,13 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const y = tracking ? content.location?.coordinate[1] : undefined;
   const leg = state?.assignment?.value.id + ':' + state?.assignment?.state;
   const [northLock, lock] = useState<string>();
+  const [voiceEnabled,setVoiceEnabled] = useState(true);
   const usable = online || localGPS;
   const live = tracking && usable && motion?.leg === leg ? motion : undefined;
   const course = northLock === leg ? 0 : live?.bearing;
-  const estimate = useMemo(() => guidance.route && usable && !guidance.status && x !== undefined && y !== undefined
-    ? remainingEstimate(guidance.route,[x,y],guidance.seconds) : undefined,
-    [guidance.route, guidance.seconds, guidance.status, usable, x, y]);
+  const estimate = useArrivalEstimate(leg, guidance.route,
+    tracking && usable && !guidance.status ? content.location?.coordinate : undefined,
+    content.location?.receivedAt, guidance.seconds);
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
     center: [x, y], bearing: course, zoom: locationRecenterZoom, padding: target.padding,
   }, [x, y, target.padding, course]);
@@ -87,12 +89,12 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
 
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    {tracking && state?.assignment ? <VoiceGuide key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} nearEnd={estimate?.minutes === 0} /> : null}
-    {live && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
-      (estimate || live.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
+    {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} nearEnd={estimate?.minutes === 0} /> : null}
+    {tracking && usable && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
+      (estimate || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
         bottom:(viewport?.sheetHeight ?? 0)+14, alignItems:'flex-start'}}>
-        <VimaText variant="bodyMedium" style={{backgroundColor:theme.roles.elevatedSurface, padding:10, borderRadius:16, overflow:'hidden'}}>
-          {[live.speed !== undefined ? live.speed + ' km/h' : '', estimate?.minutes === 0 ? (content.destination ? "Destino cerca" : "Recogida cerca") : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
+        <VimaText variant="bodyMedium" style={{backgroundColor:'#064C42', color:'#FFFFFF', fontWeight:'700', paddingHorizontal:14, paddingVertical:10, borderRadius:16, overflow:'hidden'}}>
+          {[live?.speed !== undefined ? live?.speed + ' km/h' : '', estimate?.minutes === 0 ? (content.destination ? "Destino cerca" : "Recogida cerca") : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
             (estimate.meters/1000).toFixed(1) + ' km' : '', estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
         </VimaText>
       </View> : null}

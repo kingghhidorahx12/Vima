@@ -31,6 +31,7 @@ export const systemMatchingClock: MatchingClock = { now: Date.now, schedule(dela
 const offerTtl = 20_000;
 type StoredAssignment = Omit<Assignment, 'driver' | 'vehicle'> & { driverId: string };
 interface RequestRecord {
+  earlyCeiling?: 'quote-v1';
   passengerRating?: number;
   id: string; requestId: string; owner: string; revision: number; state: RequestState;
   quote: AuthoritativeRideQuote; createdAt: number; deadline: number; searchStartedAt: number; round: number;
@@ -138,7 +139,8 @@ function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: Pricin
       [...r.offered, ...r.excluded].some(id => !knownIdentity(auth, id, 'driver')) || new Set(r.offered).size !== r.offered.length) throw new Error();
     if (r.passengerRating !== undefined && (!Number.isInteger(r.passengerRating) || r.passengerRating < 1 ||
       r.passengerRating > 5 || r.state !== 'COMPLETED' || !r.assignment)) throw new Error('invalid_rating');
-    fields(r, ['id', 'passengerRating', 'requestId', 'owner', 'revision', 'state', 'quote', 'createdAt', 'deadline', 'searchStartedAt', 'round', 'offered', 'excluded', 'assignment', 'pricingBasisId', 'lifecycle']);
+    if (r.earlyCeiling !== undefined && r.earlyCeiling !== 'quote-v1') throw new Error('invalid_early_ceiling');
+    fields(r, ['id', 'earlyCeiling', 'passengerRating', 'requestId', 'owner', 'revision', 'state', 'quote', 'createdAt', 'deadline', 'searchStartedAt', 'round', 'offered', 'excluded', 'assignment', 'pricingBasisId', 'lifecycle']);
     if (new Set(r.excluded).size !== r.excluded.length || r.excluded.some(id => !r.offered.includes(id))) throw new Error();
     decodeQuoteResponse({ status: 'priced', quote: r.quote });
     if ((assignedRequestStates as readonly string[]).includes(r.state) && !r.assignment ||
@@ -285,7 +287,7 @@ function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: Pricin
         canonical(settlement.metrics) !== canonical(life.meter) || canonical(settlement.incurredAdditionCodes) !== canonical(life.incurredAdditionCodes) ||
         settlement.pricingBasisId !== r.pricingBasisId || settlement.configVersion !== r.quote.configVersion || settlement.profile !== r.quote.profile ||
         settlement.overrideId !== r.quote.overrideId || settlement.kind === 'normal' && life.completedStops !== r.quote.stops.length ||
-        canonical(settlement.price) !== canonical(settlement.kind === 'normal' ? r.quote.price : earlyPrice(basis, r.quote, life))) throw new Error();
+        canonical(settlement.price) !== canonical(settlement.kind === 'normal' ? r.quote.price : earlyPrice(basis, r.quote, life, r.earlyCeiling === 'quote-v1'))) throw new Error();
       fields(settlement, ['kind', 'assignmentId', 'createdAt', 'finalTelemetrySequence', 'metrics', 'incurredAdditionCodes', 'price',
         'pricingBasisId', 'configVersion', 'profile', 'overrideId']);
     }
@@ -516,7 +518,7 @@ export class MatchingCoordinator {
       const quote = this.options.quote(quoteId, p.accountId); const now = this.clock.now();
       if (!quote || quote.expiresAt <= now) throw new MatchingError(409, 'quote_unavailable');
       decodeQuoteResponse({ status: 'priced', quote });
-      const r: RequestRecord = { id: randomUUID(), requestId, owner: p.accountId, revision: 1, state: 'SEARCHING',
+      const r: RequestRecord = { earlyCeiling: 'quote-v1', id: randomUUID(), requestId, owner: p.accountId, revision: 1, state: 'SEARCHING',
         quote: structuredClone(quote), createdAt: now, deadline: now + matchingPolicy.limitMs, searchStartedAt: now, round: 0, offered: [], excluded: [] };
       const next = structuredClone(this.state);
       const basis = provenBasis(this.options.quotePricingConfig ? this.options.quotePricingConfig(quoteId, p.accountId) : this.options.pricingConfig, quote);
@@ -717,7 +719,7 @@ export class MatchingCoordinator {
             distanceMeters(last.coordinate, r.quote.destination.coordinate) > 150)) conflict('destination_not_confirmed');
           life.settlement = { kind: command.kind, assignmentId, createdAt: now, finalTelemetrySequence: command.finalTelemetrySequence,
             metrics: structuredClone(life.meter!), incurredAdditionCodes: [...life.incurredAdditionCodes],
-            price: structuredClone(command.kind === 'normal' ? r.quote.price : earlyPrice(basis, r.quote, life)),
+            price: structuredClone(command.kind === 'normal' ? r.quote.price : earlyPrice(basis, r.quote, life, r.earlyCeiling === 'quote-v1')),
             pricingBasisId: r.pricingBasisId!, configVersion: r.quote.configVersion, profile: r.quote.profile,
             ...(r.quote.overrideId ? { overrideId: r.quote.overrideId } : {}) };
           r.state = 'PAYMENT_PENDING'; break;

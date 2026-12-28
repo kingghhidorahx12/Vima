@@ -11,7 +11,7 @@ import type { RouteFeature } from '../../map/routeGeometry';
 type Fix = NonNullable<DriverState['location']>;
 
 
-export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?: boolean; route?: RouteFeature; status?: string; state: DriverState; active: boolean }) {
+export function VoiceGuide({ state, active, route, status, nearEnd, enabled, setEnabled }: { enabled: boolean; setEnabled: (enabled:boolean)=>void; nearEnd?: boolean; route?: RouteFeature; status?: string; state: DriverState; active: boolean }) {
   const theme = useVimaTheme();
 
   const path = useMemo(() => route && guidancePath(route.geometry), [route]);
@@ -19,7 +19,6 @@ export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?
   const circles = route?.properties?.vimaCircles;
   const steps = useMemo(() => [...readTurns(raw), ...readTurns(circles)].sort((a,b) => a.offset-b.offset), [raw, circles]);
   const bends = useMemo(() => !steps.length && path ? routeBends(path) : [], [steps, path]);
-  const [enabled, setEnabled] = useState(true);
   const arrived = useRef(false);
   const [failed, setFailed] = useState(false);
   const [voice, setVoice] = useState<typeof import('expo-speech')>();
@@ -29,7 +28,7 @@ export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?
     void import('expo-speech').then(module => { if (current) setVoice(module); })
       .catch(() => { if (current) { setFailed(true); setEnabled(false); } });
     return () => { current = false; };
-  }, [enabled, voice]);
+  }, [enabled, voice, setEnabled]);
   const previous = useRef<Fix | undefined>(undefined);
   const announced = useRef(new Set<number>());
   const fix = state.location;
@@ -67,9 +66,9 @@ export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?
     if (!voice || !enabled || announced.current.has(turn.id)) return;
     announced.current.add(turn.id);
     voice.speak(turn.message, { language: 'es-MX', onError: () => { setFailed(true); setEnabled(false); } });
-  }, [enabled, active, fix, route, path, steps, voice, status, bends, nearEnd, state.assignment?.state]);
+  }, [enabled, active, fix, route, path, steps, voice, status, bends, nearEnd, state.assignment?.state, setEnabled]);
   if (!active || !route) return null;
-  const turn = cue && cue.time === fix?.receivedAt ? cue.turn : undefined;
+  const turn = cue && fix && cue.time === fix.receivedAt && !status && !nearEnd ? cue.turn : undefined;
   return <ElementEntrance style={{ position: 'absolute', left: 16, top: 10, right: 120, alignItems: 'flex-start', gap: 4 }}>
     {status || nearEnd || (!steps.length && !turn) ? <VimaText variant="bodySmall" style={{backgroundColor: theme.roles.elevatedSurface, borderRadius: 14, padding: 10}}>{status ?? (nearEnd ? 'Punto cercano' : 'Guía por trazado')}</VimaText> :
       turn ? <View accessibilityLiveRegion="polite" style={{backgroundColor:'#005546', borderRadius:18, padding:12, alignSelf:'stretch'}}>
@@ -78,10 +77,17 @@ export function VoiceGuide({ state, active, route, status, nearEnd }: { nearEnd?
         {turn.street && <VimaText variant="bodySmall" numberOfLines={2} style={{color:'#CCFFEA'}}>{turn.street}</VimaText>}
         {turn.then && <VimaText variant="caption" style={{color:'#CCFFEA'}}>Luego · {turn.then}</VimaText>}
       </View> : null}
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: enabled }} accessibilityLabel="Avisos de navegación"
-      onPress={() => { setFailed(false); setEnabled(value => !value); }}
+      onPress={() => { setFailed(false); setEnabled(!enabled); }}
       style={{ borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: theme.roles.elevatedSurface }}>
       <VimaText variant="bodySmall">{failed ? 'Voz no disponible' : enabled ? 'Silenciar voz' : 'Activar voz'}</VimaText>
     </Pressable>
+    {turn && enabled && voice && <Pressable accessibilityRole="button" accessibilityLabel="Repetir indicación"
+      onPress={() => { if (cue && Date.now()-cue.time < 10000) voice.speak(turn.message,{language:'es-MX'}); }}
+      style={{minHeight:44,borderRadius:22,paddingHorizontal:12,justifyContent:'center',backgroundColor:theme.roles.elevatedSurface}}>
+      <VimaText variant="bodySmall">Repetir</VimaText>
+    </Pressable>}
+    </View>
   </ElementEntrance>;
 }

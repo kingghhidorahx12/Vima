@@ -13,7 +13,7 @@ export function remainingEstimate(route: RouteFeature, point: Coordinate, second
   if (!progress) return;
   const total = progress.meters + progress.remaining;
   const minutes = progress.remaining <= 15 ? 0 : seconds && total > 0 ? Math.max(1, Math.round(seconds * progress.remaining / total / 60)) : undefined;
-  return {meters:Math.round(progress.remaining), minutes};
+  return {meters:Math.round(progress.remaining), minutes, seconds: seconds && total > 0 ? seconds*progress.remaining/total : undefined};
 }
 
 export function guidancePath(geometry: RouteFeature['geometry']) {

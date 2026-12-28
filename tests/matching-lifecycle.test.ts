@@ -135,7 +135,7 @@ for (const kind of ['normal', 'early'] as const) test(`concurrent finish/payment
   } finally { f.close(); }
 });
 
-test('early frozen profile/override + real meter + incurred only; minimum and no cap; config mutation cannot reprice', async () => {
+test('early frozen profile/override + real meter + incurred only; minimum and quote ceiling; config mutation cannot reprice', async () => {
   for (const huge of [false, true]) {
     const config = syntheticPricing(); config.profiles.REGIONAL.additions = [{ code: 'toll', kind: 'toll', label: 'Test toll', amountMinor: 100 }];
     config.intermunicipalOverrides = [{ id: 'corridor', fromRegionId: 'region-0', toRegionId: 'region-1', direction: 'both', rateOverride: { minimumMinor: 900 },
@@ -151,12 +151,12 @@ test('early frozen profile/override + real meter + incurred only; minimum and no
       f.options.pricingConfig.profiles.REGIONAL.baseMinor = 999999; await f.restart();
       await t.command({ name: 'finish', kind: 'early', finalTelemetrySequence: huge ? 2 : 1 });
       const settlement = (await t.get()).lifecycle.settlement!;
-      assert.deepEqual(settlement.price.extras.map(e => e.code), ['toll']);
+      assert.deepEqual(settlement.incurredAdditionCodes, ['toll']);
       assert.equal(settlement.profile, 'REGIONAL'); assert.equal(settlement.overrideId, 'corridor');
-      if (huge) assert.ok(settlement.price.totalMinor > quote.price.totalMinor);
+      if (huge) assert.deepEqual(settlement.price, quote.price);
       else { assert.equal(settlement.price.minimumApplied, true); assert.equal(settlement.price.totalMinor, 1000); }
       const expected = structuredClone(config); expected.intermunicipalOverrides[0]!.additions = [];
-      assert.deepEqual(settlement.price, priceTrip({ config: expected, profile: 'REGIONAL', routeMetrics: settlement.metrics, adjustments: expected.intermunicipalOverrides[0] }).price);
+      if (!huge) assert.deepEqual(settlement.price, priceTrip({ config: expected, profile: 'REGIONAL', routeMetrics: settlement.metrics, adjustments: expected.intermunicipalOverrides[0] }).price);
       await f.restart(); assert.deepEqual((await t.get()).lifecycle.settlement, settlement);
     } finally { f.close(); }
   }
@@ -247,5 +247,23 @@ test('normal settlement needs a fresh destination fix and can be retried', async
     await t.sample(2, [0.8, 0.8]); f.clock.advance(31000);
     await assert.rejects(finish(2), /destination_not_confirmed/);
     await t.sample(3, [0.8, 0.8]); await finish(3);
+  } finally { f.close(); }
+});
+
+test('requests predating the ceiling retain their original settlement across restart', async () => {
+  const f = setup(1);
+  try {
+    const t = await assigned(f); await t.start(); await t.sample(1);
+    f.c.close();
+    const file = join(f.directory,'matching-v1.json');
+    const raw = JSON.parse(readFileSync(file,'utf8'));
+    assert.equal(raw.requests[t.id].earlyCeiling,'quote-v1');
+    writeFileSync(file,JSON.stringify(raw,(key,value)=>key==='earlyCeiling'?undefined:value));
+    await f.restart();
+    f.clock.advance(1000000); await t.sample(2,[1.2,1.2]);
+    await t.command({name:'finish',kind:'early',finalTelemetrySequence:2});
+    const receipt = (await t.get()).lifecycle.settlement!;
+    assert.ok(receipt.price.totalMinor > raw.requests[t.id].quote.price.totalMinor);
+    await f.restart(); assert.deepEqual((await t.get()).lifecycle.settlement,receipt);
   } finally { f.close(); }
 });

@@ -20,7 +20,9 @@ export function guidanceProperties(raw: unknown): { vimaTurns?: string; vimaCirc
   if (!Array.isArray(raw) || raw.length > 500) return {};
   const steps: Step[] = [];
   for (const item of raw) {
-    const { longitude: x, latitude: y } = item?.maneuverPoint ?? {};
+    const point = item?.maneuverPoint;
+    const [x,y] = point?.type === 'Point' && Array.isArray(point.coordinates)
+      ? point.coordinates : [point?.longitude, point?.latitude];
     const offset = item?.routeOffsetInMeters;
     const circle = typeof item?.maneuver === "string" && /^roundabout(?:Straight|SharpRight|Right|SlightRight|SharpLeft|Left|SlightLeft|Back)$/.test(item?.maneuver);
     const exit = item?.roundaboutExitNumber;

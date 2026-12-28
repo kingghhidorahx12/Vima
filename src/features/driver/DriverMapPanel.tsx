@@ -31,13 +31,14 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
     <DriverStatePanel {...props} measureCompact={onMinimumHeight} />
   </View>;
   return <ElementEntrance testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.passengerPanel }]}>
-    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { borderLeftWidth: 3, borderColor: theme.roles.positiveStrong, paddingLeft: 12 }]}>
+    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { backgroundColor: theme.roles.locationWash, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <VimaGlyph name={assignment.state === 'PAYMENT_PENDING' ? 'payment' : assignment.state === 'IN_PROGRESS' ? 'route' : 'recenter'} color={theme.roles.positiveStrong} size={24} />
         <VimaText variant="h3" numberOfLines={2} style={{flex: 1}}>{presentation.title}</VimaText>
         <Pressable accessibilityRole="button" accessibilityLabel="Opciones del viaje" accessibilityState={{expanded}}
           onPress={() => setExpandedKey(expanded ? undefined : phaseKey)}
           style={({pressed}) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 16,
-            backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.locationWash })}>
+            backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface })}>
           <VimaText variant="bodySmall" style={{color: theme.roles.positiveStrong}}>{expanded ? 'Menos' : 'Opciones'}</VimaText>
         </Pressable>
       </View>
@@ -47,9 +48,9 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
           {assignment.pickup.address || assignment.pickup.name}
         </VimaText>
       </View> : null}
-      {assignment.preview && <VimaText variant="bodySmall" numberOfLines={2}>Destino · {assignment.preview.destinationName}</VimaText>}
+      {assignment.preview && assignment.state !== 'PAYMENT_PENDING' && <VimaText variant="bodySmall" numberOfLines={2}>Destino · {assignment.preview.destinationName}</VimaText>}
     </View>
-    <ScrollView testID="driver-operational-secondary" style={styles.secondary} contentContainerStyle={styles.secondaryContent} keyboardShouldPersistTaps="handled">
+    <ScrollView testID="driver-operational-secondary" accessibilityElementsHidden={!expanded} importantForAccessibility={expanded ? "auto" : "no-hide-descendants"} style={[styles.secondary,!expanded && {display:"none"}]} contentContainerStyle={styles.secondaryContent} keyboardShouldPersistTaps="handled">
       <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{presentation.copy}</VimaText>
       <VimaText variant="caption">{driverGpsLabel(props.state, props.error).label} · {driverConnectionLabel(props.connection).label}</VimaText>
       {props.lifecycleSecondary}
@@ -58,6 +59,9 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
         onPress={() => props.onCancelAssignment(assignment.requestId)} /> : null}
     </ScrollView>
     <View testID="driver-critical-region" onLayout={event => setActionHeight(event.nativeEvent.layout.height)} style={styles.actions}>
+      {!expanded && <VimaText variant="caption" style={{textAlign:'center',color:theme.roles.textSecondary}}>
+        {driverGpsLabel(props.state, props.error).label} · {driverConnectionLabel(props.connection).label}
+      </VimaText>}
       {props.error ? <VimaNotice tone="danger" numberOfLines={2} style={styles.error}>{props.error}</VimaNotice> : null}
       {props.lifecycleControls}
       {props.retryAvailable ? <VimaButton secondary label="Reintentar acción" disabled={props.busy} onPress={props.onRetry} /> : null}

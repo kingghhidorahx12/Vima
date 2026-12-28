@@ -54,7 +54,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
               <PinArt small origin={false} />
               <VimaText variant="bodyMedium" numberOfLines={2} style={{flex:1}}>Destino · {offer.preview.destinationName}</VimaText>
             </View>
-            <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign:'center'}}>{metrics(offer.preview)}</VimaText>
+            <VimaText variant="h3" style={{color: theme.roles.positiveStrong, textAlign:'center', paddingVertical:4}}>{metrics(offer.preview)}</VimaText>
           </>}
         </View>
       </View>
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   pickup: { flexDirection: 'row', gap: t.spacing.scalePx[2], padding: t.spacing.scalePx[2], borderRadius: t.radii.cardPx },
   leg: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  pickupCopy: { flex: 1, minWidth: 0, gap: t.spacing.scalePx[0] },
+  pickupCopy: { flex: 1, minWidth: 0, gap: 6 },
   actionZone: { gap: t.spacing.scalePx[1], paddingTop: t.spacing.scalePx[2], borderTopWidth: t.borders.standardWidthPx,
     flexShrink: 0 },
   error: { minHeight: 44 },

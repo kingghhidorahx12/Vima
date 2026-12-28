@@ -111,7 +111,11 @@ test('forward and reverse geocoding stay behind the Vima API and normalize no-re
 });
 
 test('local places include only reviewed public entries and regional rank requires supplied calibration', () => {
-  assert.deepEqual(approvedLocalPlaces.map(place => place.status), ['verified', 'verified', 'verified']);
+  assert.ok(approvedLocalPlaces.every(p => p.status === 'verified'));
+  const fuel = approvedLocalPlaces.filter(p => p.category === 'fuel');
+  assert.equal(new Set(fuel.map(p => p.id)).size, 5);
+  assert.equal(new Set(fuel.map(p => p.coordinate.join(','))).size, 5);
+  assert.ok(fuel.every(p => p.name.includes('Gasolinera') && !p.providerRefs));
   const provider = [{ id: 'remote', name: 'Intermunicipal', address: '', coordinate: [-100, 20] as const,
     provenance: 'provider' as const, regionId: 'other' }];
   const local = [{ id: 'local', name: 'Local validado', address: '', coordinate: [-99.87, 19.8] as const,

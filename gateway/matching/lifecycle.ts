@@ -36,11 +36,14 @@ export function provenBasis(raw: PricingConfig | undefined, quote: Authoritative
 export function effectiveAdditions(config: PricingConfig, quote: AuthoritativeRideQuote) {
   return [...config.profiles[quote.profile].additions ?? [], ...quoteAdjustments(config, quote)?.additions ?? []];
 }
-export function earlyPrice(config: PricingConfig, quote: AuthoritativeRideQuote, life: DurableLifecycle) {
+export function earlyPrice(config: PricingConfig, quote: AuthoritativeRideQuote, life: DurableLifecycle, capAtQuote = false) {
   const filtered = structuredClone(config); const adjustments = structuredClone(quoteAdjustments(config, quote));
   filtered.profiles[quote.profile].additions = filtered.profiles[quote.profile].additions?.filter(a => life.incurredAdditionCodes.includes(a.code));
   if (adjustments) adjustments.additions = adjustments.additions?.filter(a => life.incurredAdditionCodes.includes(a.code));
-  return priceTrip({ config: filtered, profile: quote.profile, adjustments, routeMetrics: life.meter! }).price;
+  const measured = priceTrip({ config: filtered, profile: quote.profile, adjustments, routeMetrics: life.meter! }).price;
+  // Preserve one complete validated price breakdown. The actual meter and
+  // incurred additions remain independently recorded in the settlement.
+  return capAtQuote && measured.totalMinor > quote.price.totalMinor ? quote.price : measured;
 }
 export function parseTelemetry(raw: unknown): TripTelemetry {
   const v = raw as TripTelemetry;

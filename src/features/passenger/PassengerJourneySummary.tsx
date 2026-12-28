@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { remainingEstimate } from '../driver/travelDisplay';
+import { useArrivalEstimate } from '../driver/useArrivalEstimate';
 import { StyleSheet, View } from 'react-native';
 import { VimaText } from '../../design/primitives';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
@@ -31,8 +31,9 @@ export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
   }, [state]);
   const sample = trip.assignment?.sample;
   const age = sample?.capturedAt ? Math.max(0, Math.floor((now-sample.capturedAt)/1000)) : undefined;
-  const estimate = state === 'IN_PROGRESS' && sample && age !== undefined && age < 20
-    ? remainingEstimate(trip.quote.route,sample.coordinate,trip.quote.durationMinutes*60) : undefined;
+  const estimate = useArrivalEstimate(trip.quote.id, trip.quote.route,
+    state === 'IN_PROGRESS' && age !== undefined && age < 20 ? sample?.coordinate : undefined,
+    sample?.capturedAt, trip.quote.durationMinutes*60);
   const title = state === 'IN_PROGRESS' ? 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
     : state === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : 'Tu conductor va en camino';
   return <View testID="passenger-journey-status" style={styles.heading} accessibilityLiveRegion="polite">
@@ -67,7 +68,7 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
     </VimaText>
     {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: theme.roles.subtleSurface, borderColor: theme.roles.border }]}>
       <VimaText variant="h3" style={styles.center}>{total} · Total en efectivo</VimaText>
-      {settlement.kind === 'early' && <VimaText variant="bodySmall">Cierre anticipado · Tarifa recalculada por tiempo y distancia</VimaText>}
+      {settlement.kind === 'early' && <VimaText variant="bodySmall">Cierre anticipado · {trip.quote.price && settlement.price.totalMinor === Math.round(trip.quote.price.amount * 100) ? 'Tarifa acordada' : 'Tarifa por recorrido'}</VimaText>}
       <VimaText variant="bodySmall">{duration} · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
       {paymentProblem ? <VimaText variant="bodySmall" style={{ color: theme.roles.danger }}>Pago con incidencia</VimaText> : null}
       {trip.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {trip.lifecycle.disputeId}</VimaText> : null}

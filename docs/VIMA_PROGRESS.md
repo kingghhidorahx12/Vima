@@ -54,3 +54,10 @@ La ronda de navegación anterior está publicada en 01a2bb73. Ver VIMA_RELEASES.
 | 2 · 1.45.40 (4) | 01:55–02:15 | Circuito y Sierra Blanca |
 
 Cotejar acceso y posibles duplicados en Oyamel. Las dos primeras se infieren de paradas y las tres últimas están narradas.
+
+## Seguimiento de viajes de diciembre
+- El lector de maniobras acepta puntos GeoJSON de Orbis y el formato anterior. Probar voz, repetición y cambio de tramo en Android en movimiento.
+- Tiempo restante visual con progreso reciente y descarte de saltos. No interviene en cobros. Se actualizaron oferta y controles del conductor.
+- Cinco referencias aproximadas de combustible por zona. Verificar físicamente ubicación y acceso antes de atribuir marcas o entradas.
+- Solicitudes nuevas con earlyCeiling quote-v1 cobran en cierre anticipado el menor entre medición y tarifa acordada. Las anteriores mantienen su regla. Tras la primera escritura nueva, cualquier reversión debe conservar el lector y cálculo compatibles. Respaldo previo de matching en el volumen, sin reemplazar recibos.
+- 516/516 pruebas, worklets, splash y aislamiento del export Android aprobados. Prueba física pendiente.

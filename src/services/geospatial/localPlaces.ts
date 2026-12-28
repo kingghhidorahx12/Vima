@@ -24,6 +24,20 @@ export interface RegionalRankingPolicy {
   readonly nearbyRegionBoost: number;
 }
 
+// Public fuel stops identified in the field. Rounded POIs, not verified vehicle entrances.
+const stations: readonly VimaLocalPlace[] = [
+  {id: 'oyamel', area: 'Oyamel', street: 'Circuito Vial Jorge Jiménez Cantú y Oyamel', point: [-99.8673,19.8027]},
+  {id: 'alamo', area: 'Álamo', street: 'Circuito Vial y Álamo, MEX 55', point: [-99.8676,19.7906]},
+  {id: 'tecoac', area: 'Tecoac', street: 'Avenida a Tecoac, cerca de 2 de Abril', point: [-99.8628,19.7913]},
+  {id: '28-febrero', area: '28 de Febrero', street: 'Circuito Vial y 28 de Febrero', point: [-99.8657,19.8020]},
+  {id: 'sierra-blanca', area: 'Sierra Blanca', street: 'Circuito Vial y Sierra Blanca', point: [-99.8690,19.8044]},
+].map(({id,area,street,point}) => ({
+  id: 'vima-local:gasolinera-' + id, name: 'Gasolinera · ' + area, canonicalName: 'Gasolinera ' + area,
+  aliases: ['Gasolina ' + area, 'Estación de servicio ' + area], address: street + ', Atlacomulco',
+  coordinate: [point[0]!,point[1]!] as const, category: 'fuel', regionId: 'atlacomulco',
+  provenance: 'vima-local' as const, status: 'verified' as const,
+}));
+
 /** Human-reviewed public catalog. Coordinates © OpenStreetMap contributors, ODbL; see ground-truth documentation. */
 export const approvedLocalPlaces: readonly VimaLocalPlace[] = [
   { id: 'vima-local:plaza-atlacomulco', canonicalName: 'Plaza Atlacomulco', name: 'Plaza Atlacomulco',
@@ -42,6 +56,7 @@ export const approvedLocalPlaces: readonly VimaLocalPlace[] = [
     address: 'Av. Miguel Hidalgo 8, Centro, Atlacomulco de Fabela',
     coordinate: [-99.87296, 19.79821], provenance: 'vima-local', regionId: 'atlacomulco', category: 'place_of_worship', status: 'verified',
     providerRefs: ['tomtom:e25500d9b13c9a4da3d8a5c417bb2ba5'] },
+  ...stations,
 ];
 
 /** Merge without filtering distant/intermunicipal results or inventing local POIs. */

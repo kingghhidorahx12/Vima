@@ -44,7 +44,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         onPress={() => setConfirmFinish(true)} /> : null}
       {primary && confirmFinish ? <>
         <VimaText variant="bodyMedium">¿Llegaste al destino acordado?</VimaText>
-        <VimaText variant="bodySmall">Si terminas antes, se recalcula el importe según el recorrido y la tarifa mínima.</VimaText>
+        <VimaText variant="bodySmall">El cierre anticipado calcula el importe según el recorrido y la tarifa mínima.</VimaText>
         <VimaButton label="Sí, llegué al destino" disabled={busy || finishing || nextStop !== assignment.stops.length}
           onPress={() => onCommand({ name: 'finish', kind: 'normal', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} />
         <VimaButton secondary label="Finalizar anticipadamente" disabled={busy || finishing}
@@ -53,7 +53,11 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
       </> : null}
     </> : null}
     {state === 'PAYMENT_PENDING' ? <>
-      {primary ? <VimaText variant="h3" style={{textAlign:"center"}}>{life.settlement ? "$" + (life.settlement.price.totalMinor / 100).toFixed(2) + " MXN · Efectivo" : "Verificando importe"}</VimaText> : null}
+      {primary ? <View style={{alignItems:"center", backgroundColor:theme.roles.positiveWash,borderRadius:20,padding:12,gap:4}}>
+        <VimaText variant="caption">Total en efectivo · MXN</VimaText>
+        <VimaText variant="h1" style={{textAlign:"center",color:theme.roles.positiveStrong}}>{life.settlement ? "$" + (life.settlement.price.totalMinor / 100).toFixed(2) : "Verificando importe"}</VimaText>
+        {life.settlement && <VimaText variant="bodySmall">{(life.settlement.metrics.distanceMeters/1000).toFixed(2)} km · {Math.floor(life.settlement.metrics.durationSeconds/60)} min · {life.settlement.kind === 'early' ? 'Cierre anticipado' : 'Tarifa acordada'}</VimaText>}
+      </View> : null}
       {primary ? <VimaButton label="Efectivo recibido" disabled={busy || queued > 0 || !life.settlement} onPress={() => onCommand({ name: 'cash_received' })} /> : null}
       {secondary ? <VimaButton secondary label="Problema con el pago" disabled={busy || queued > 0} onPress={() => onCommand({ name: 'cash_problem' })} /> : null}
     </> : null}

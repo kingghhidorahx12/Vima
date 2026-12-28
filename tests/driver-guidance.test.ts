@@ -34,3 +34,11 @@ test('Orbis turns preserve the next street, reject malformed metadata and keep h
     assert.equal(readTurns(JSON.stringify([{...steps[0], street:'<bad>'}]))[0]?.street,undefined);
   }
 });
+
+test('live Orbis Point survives normalization and produces a spoken turn', () => {
+  const turn = {maneuver:'turnLeft', maneuverPoint:{type:'Point',coordinates:[0.002,0]}, routeOffsetInMeters:222};
+  const steps = readTurns(guidanceProperties([turn]).vimaTurns);
+  assert.equal(steps.length,1);
+  assert.match(nextTurn([[0,0],[0.002,0],[0.002,0.001]],steps,[0.0008,0],[0.001,0])!.message,/izquierda/);
+  assert.deepEqual(guidanceProperties([{...turn,maneuverPoint:{type:'Point',coordinates:[0,101]}}]), {});
+});

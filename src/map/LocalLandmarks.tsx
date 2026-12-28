@@ -4,6 +4,7 @@ import { distanceMeters } from '../services/geospatial/placeIdentity';
 import { approvedLocalPlaces } from '../services/geospatial/localPlaces';
 
 const artwork = {
+  'vima-fuel': require('../../assets/vima-mobility/fuel.png'),
   'vima-sanctuary': require('../../assets/vima-mobility/sanctuary.png'),
   'vima-school': require('../../assets/vima-mobility/school.png'),
   'vima-mall': require('../../assets/vima-mobility/mall.png'),
@@ -12,10 +13,10 @@ const artwork = {
 export function LocalLandmarks({ center }: { center?: Coordinate }) {
   if (!center) return null;
   const features = approvedLocalPlaces.flatMap(place => {
-    const icon = place.category === 'place_of_worship' ? 'vima-sanctuary' :
+    const icon = place.category === 'fuel' ? 'vima-fuel' : place.category === 'place_of_worship' ? 'vima-sanctuary' :
       place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' : null;
     const meters = distanceMeters(center, place.coordinate);
-    if (!icon || meters <= 100 || meters >= 5000) return [];
+    if (!icon || meters <= 35 || meters >= 5000) return [];
     return [{ type: 'Feature', properties: { icon }, geometry: { type: 'Point', coordinates: place.coordinate } }];
   });
   if (!features.length) return null;
