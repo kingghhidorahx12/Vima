@@ -1,3 +1,4 @@
+import { observePreview, previewFix } from '../src/features/driver/localPreview.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -271,7 +272,7 @@ test('stop aborts an in-flight location POST signal', async () => {
 test('Driver screen owns one logical session across LOCATING to AVAILABLE and suppresses prompt-only poll teardown', () => {
   const source = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
   assert.match(source, /availability === 'LOCATING' \|\| availability === 'AVAILABLE'/); assert.match(source, /createDriverLocationSession/);
-  assert.match(source, /queryClient, assigned, tracksLocation, focused, reportPermissionPrompt\]/);
+  assert.match(source, /queryClient, assigned, tracksLocation, focused, reportPermissionPrompt, observe\]/);
   assert.doesNotMatch(source, /queryClient, assigned, tracksLocation, focused, foreground/);
   assert.match(source, /foreground \|\| permissionPromptActive/); assert.match(source, /\[client, accountId, queryClient, realtimeAllowed\]/);
   assert.equal(source.match(/client\.subscribeDriver\(/g)?.length, 1); assert.equal(source.match(/createDriverLocationSession\(/g)?.length, 1);
@@ -283,4 +284,22 @@ test('default structured trace is guarded by DEV and exposes no raw location fie
   const source = readFileSync('src/services/matching/devTrace.ts', 'utf8');
   assert.match(source, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
   assert.doesNotMatch(source, /coordinate|longitude|latitude|heading|authorization|bearer/i);
+});
+
+test('offline local preview requires permission and drops callbacks after leaving',async () => {
+  let watches=0, updates=0, removed=0;
+  let emit: ((sample:DriverLocationSample)=>void) | undefined;
+  const watch = async (callback: (sample:DriverLocationSample)=>void) => {
+    watches++; emit=callback;
+    return {remove(){removed++;}};
+  };
+  const stopDenied=observePreview(async()=>false,watch,()=>updates++);
+  await flush(); stopDenied(); assert.equal(watches,0);
+  const stop=observePreview(async()=>true,watch,()=>updates++);
+  await flush();
+  const sample={timestamp:1000,coords:{latitude:19.7,longitude:-99.8,accuracy:12,heading:-1}};
+  assert.deepEqual(previewFix(sample,1000),{coordinate:[-99.8,19.7],receivedAt:1000});
+  assert.equal(previewFix(sample,31001),undefined);
+  assert.equal(previewFix({...sample,coords:{...sample.coords,accuracy:100}},1000),undefined);
+  emit!(sample); stop(); emit!(sample); assert.equal(removed,1); assert.equal(updates,1);
 });

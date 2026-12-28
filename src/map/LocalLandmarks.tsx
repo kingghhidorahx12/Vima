@@ -21,10 +21,10 @@ export function LocalLandmarks({ center }: { center?: Coordinate }) {
   if (!features.length) return null;
   return <><Images images={artwork} />
     <GeoJSONSource id="vima-landmarks" data={JSON.stringify({ type: 'FeatureCollection', features })}>
-      <Layer id="vima-landmark-symbols" type="symbol" layout={{
+      <Layer id="vima-landmark-symbols" type="symbol" minzoom={13} layout={{
         'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-anchor': 'bottom',
         'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
-        'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 8,
       }} />
     </GeoJSONSource></>;
 }

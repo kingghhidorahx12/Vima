@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { usePressFeedback } from '../../motion/usePressFeedback';
@@ -14,8 +14,9 @@ import { motionTimings } from '../../motion/timing';
 import type { DriverState } from '../../services/matching/contracts';
 import { driverConnectionLabel, driverGpsLabel, driverPresentation, type DriverConnection } from './driverPresentation';
 
-export function DriverStatePanel({ state, connection, configured, busy, error, retryAvailable,
+export function DriverStatePanel({ measureCompact, state, connection, configured, busy, error, retryAvailable,
   onAvailable, onOffline, onCancelAssignment, onRetry, lifecycleControls, onAccount }: {
+  measureCompact?: (height:number) => void;
   state?: DriverState; connection: DriverConnection; configured: boolean; busy: boolean; error: string;
   lifecycleControls?: ReactNode; retryAvailable: boolean; onAvailable: () => void; onOffline: () => void;
   onCancelAssignment: (requestId: string) => void; onRetry: () => void; onAccount?: () => void;
@@ -23,6 +24,13 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
   const theme = useVimaTheme();
   const accountPress = usePressFeedback();
   const presentation = driverPresentation(state);
+  const [contextHeight, setContextHeight] = useState(0);
+  const [actionsHeight, setActionsHeight] = useState(0);
+  const compact = !!measureCompact && !state?.assignment;
+  useEffect(() => {
+    if (compact && contextHeight && actionsHeight) measureCompact(Math.ceil(contextHeight + actionsHeight +
+      2 + t.spacing.scalePx[2]! + t.spacing.scalePx[3]!));
+  },[measureCompact, compact, contextHeight, actionsHeight]);
   const gps = driverGpsLabel(state, error);
   const network = driverConnectionLabel(connection);
   const assignment = state?.assignment;
@@ -32,9 +40,7 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
     else if (presentation.action === 'availability_offline') onOffline();
     else if (presentation.action === 'assignment_cancel' && assignment) onCancelAssignment(assignment.requestId);
   };
-  return <ElementEntrance key={presentation.availability} timing={motionTimings.state}
-    testID={`driver-surface-${presentation.variant}`} style={[styles.surface, { backgroundColor: theme.roles.passengerPanel }]}>
-    <View testID="driver-state-context" style={styles.context}>
+  const context = <View testID="driver-state-context" style={[styles.context,compact && {flexShrink:0}]}>
       <View style={[styles.headingRow, { backgroundColor: theme.roles.elevatedSurface }]}>
         <View style={styles.headingCopy}>
           <VimaText variant="h3">{presentation.title}</VimaText>
@@ -48,7 +54,7 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
         <DriverStatus icon="recenter" label={gps.label} tone={gps.tone} />
         <DriverStatus icon={network.tone === 'critical' ? 'warning' : 'check'} label={network.label} tone={network.tone} />
       </View>
-      {!assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
+      {!error && !assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
         {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Último viaje · Efectivo recibido'}
       </VimaText> : null}
       {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.locationWash,
@@ -64,13 +70,16 @@ export function DriverStatePanel({ state, connection, configured, busy, error, r
           </VimaText> : null}
         </View>
       </View> : null}
-    </View>
+    </View>;
+  return <ElementEntrance key={presentation.availability} timing={motionTimings.state}
+    testID={`driver-surface-${presentation.variant}`} style={[styles.surface, compact && {flex:1}, { backgroundColor: theme.roles.passengerPanel }]}>
+    {compact ? <ScrollView style={{flex:1}} onContentSizeChange={(_,h) => setContextHeight(h)}>{context}</ScrollView> : context}
     {presentation.variant === 'operational' && assignment ? <ScrollView testID="driver-secondary-content"
       style={styles.secondary} contentContainerStyle={styles.secondaryContent}>
       <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Vehículo asignado</VimaText>
       <VimaText variant="bodySmall">{assignment.value.vehicle.name} · {assignment.value.vehicle.color}</VimaText>
     </ScrollView> : null}
-    <View testID="driver-critical-region" style={[styles.actionZone, { borderTopColor: theme.roles.border }]}>
+    <View testID="driver-critical-region" onLayout={compact ? event => setActionsHeight(event.nativeEvent.layout.height) : undefined} style={[styles.actionZone, { borderTopColor: theme.roles.border }]}>
       {error ? <VimaNotice tone="danger" numberOfLines={2} style={styles.error}>{error}</VimaNotice> : null}
       {lifecycleControls}
       {presentation.actionLabel && (!assignment || ['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state)) ? <VimaButton label={presentation.actionLabel} secondary={presentation.action !== 'availability_available' && presentation.availability !== 'AVAILABLE'}

@@ -210,7 +210,7 @@ test('Driver controller stays functional and presentation contains no debug iden
 test('Driver uses the shared real vehicle map; fallback never fabricates a location', () => {
   assert.deepEqual(driverMapFallback, [-99.88795, 19.79021]);
   const screen = readFileSync('src/features/driver/DriverOperationalSurface.tsx', 'utf8');
-  assert.match(screen, /useDriverMap\(data, foreground && focused && connection === 'online', \{ height: frameHeight, sheetHeight \}, navigate, motion\)/);
+  assert.match(screen, /useDriverMap\(mapState, foreground && focused && connection === 'online', \{ height: frameHeight, sheetHeight \}, navigate, motion\)/);
   assert.doesNotMatch(screen, /PassengerUserLocation/);
   assert.doesNotMatch(screen, /zoom:\s*[0123]\b/);
 });

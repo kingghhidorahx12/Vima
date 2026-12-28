@@ -52,6 +52,7 @@ export function driverConnectionLabel(connection: DriverConnection) {
 }
 
 export function driverGpsLabel(state: DriverState | undefined, error: string) {
+  if (state?.location && (['OFFLINE','PAUSED'].includes(state.availability) || state.availability === 'LOCATING' && !!error) && (!error || error.includes('enviar tu posición'))) return { label: 'GPS local', tone: 'location' as const };
   const locationError = /ubicaci|gps|señal|servicios de localización/i.test(error);
   if (locationError) return { label: 'Sin ubicación', tone: 'critical' as const };
   if (state?.location) return { label: 'Ubicación disponible', tone: 'location' as const };

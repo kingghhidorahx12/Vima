@@ -22,6 +22,7 @@ export interface DriverLocationAdapter {
 export interface DriverLocationSessionOptions {
   location: DriverLocationAdapter; now?: () => number; operationId: () => string;
   locationSessionId?: string; trace?: MatchingTrace; foreground?: boolean;
+  onSample?: (sample: DriverLocationSample) => void;
   onPermissionPromptChange?: (active: boolean) => void;
   send: (coordinate: Coordinate, heading: number | undefined, operationId: string, signal: AbortSignal, capturedAt?: number, speed?: number) =>
     Promise<{ availability: string; revision: number }>;
@@ -65,6 +66,7 @@ export function createDriverLocationSession(options: DriverLocationSessionOption
   const pauseNativeTracking = () => { clearRetry(); removeWatcher(); };
   const send = (sample: DriverLocationSample) => {
     const value = normalizeSample(sample); if (!value || stopped) return false;
+    options.onSample?.(sample);
     const operationId = options.operationId();
     sends = sends.then(async () => {
       if (stopped || controller.signal.aborted) return;
@@ -75,7 +77,7 @@ export function createDriverLocationSession(options: DriverLocationSessionOption
         if (!stopped && !controller.signal.aborted) event('location_post_receipt', { availability: receipt.availability, revision: receipt.revision });
       } catch (error) {
         if (!stopped && !controller.signal.aborted) {
-          event('location_post_error', matchingTraceError(error)); options.onError('No se pudo actualizar la ubicación.');
+          event('location_post_error', matchingTraceError(error)); options.onError('No se pudo enviar tu posición. Reintentando…');
         }
       }
     });

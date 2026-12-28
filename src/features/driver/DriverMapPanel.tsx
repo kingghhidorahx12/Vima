@@ -27,8 +27,8 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
   useEffect(() => {
     if (operational && headingHeight && actionHeight) onMinimumHeight(headingHeight + actionHeight + (expanded ? 218 : 64));
   }, [operational, expanded, headingHeight, actionHeight, onMinimumHeight]);
-  if (!operational) return <View testID="driver-compact-content" onLayout={event => props.onMinimumHeight(event.nativeEvent.layout.height)}>
-    <DriverStatePanel {...props} />
+  if (!operational) return <View testID="driver-compact-content" style={{flex:1}}>
+    <DriverStatePanel {...props} measureCompact={onMinimumHeight} />
   </View>;
   return <ElementEntrance testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.passengerPanel }]}>
     <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { borderLeftWidth: 3, borderColor: theme.roles.positiveStrong, paddingLeft: 12 }]}>

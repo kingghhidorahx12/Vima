@@ -1,3 +1,4 @@
+import { observePreview, previewFix } from './localPreview';
 import { motionReading, type MotionReading } from './travelDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
@@ -78,6 +79,24 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     const timer = setTimeout(() => setMotion(undefined), Math.max(0, motion.captured + 10000 - Date.now()));
     return () => clearTimeout(timer);
   }, [motion]);
+  const [preview, setPreview] = useState<{owner:string; fix: NonNullable<DriverState['location']>}>();
+  const observe = useCallback((sample: Parameters<typeof previewFix>[0]) => {
+    const fix = previewFix(sample);
+    if (fix) setPreview(old => old?.owner === accountId && old.fix.receivedAt >= fix.receivedAt ? old : {owner:accountId,fix});
+  },[accountId]);
+  const visible = foreground && focused && available && !restricted;
+  useEffect(() => {
+    if (!visible) return;
+    if (availability !== 'OFFLINE' && availability !== 'PAUSED') return;
+    return observePreview(async () => (await Location.getForegroundPermissionsAsync()).granted,
+      (emit,fail) => Location.watchPositionAsync({accuracy:Location.Accuracy.High,timeInterval:5000,distanceInterval:0},emit,fail), observe);
+  },[availability,visible,observe]);
+  useEffect(() => {
+    if (!preview) return;
+    const timer = setTimeout(() => setPreview(old => old === preview ? undefined : old),
+      visible ? Math.max(0,preview.fix.receivedAt + 30000 - Date.now()) : 0);
+    return () => clearTimeout(timer);
+  },[preview,visible]);
   const assigned = availability === 'ASSIGNED';
   const tracksLocation = availability === 'LOCATING' || availability === 'AVAILABLE' || availability === 'ASSIGNED';
   useEffect(() => { if (realtimeAllowed && connection === 'online') void syncTrip(); }, [realtimeAllowed, connection, syncTrip]);
@@ -93,6 +112,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
         getProviderStatusAsync: Location.getProviderStatusAsync, getLastKnownPositionAsync: () => Location.getLastKnownPositionAsync(),
         watchPositionAsync: Location.watchPositionAsync,
         balancedAccuracy: assigned ? Location.Accuracy.High : Location.Accuracy.Balanced }, operationId: () => driverOperationId('location'),
+      onSample: observe,
       send: async (coordinate, heading, id, signal, capturedAt, speed) => {
         const a = latest.current?.assignment;
         if (a && !signal.aborted && capturedAt && Math.abs(Date.now() - capturedAt) <= 10000) {
@@ -116,7 +136,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
         : !current.focused ? 'unfocused' : !current.tracksLocation ? 'availability_changed' : 'unmount';
       session.stop(reason);
     };
-  }, [client, accountId, queryClient, assigned, tracksLocation, focused, reportPermissionPrompt]);
+  }, [client, accountId, queryClient, assigned, tracksLocation, focused, reportPermissionPrompt, observe]);
   const expiresAt = state.data?.offer?.expiresAt;
   useEffect(() => {
     if (!expiresAt) return;
@@ -139,7 +159,10 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     minimum.phase === phase ? minimum.height : 0), [frameHeight, phase, minimum]);
   const sheetHeight = visibleHeight?.phase === phase ? visibleHeight.height
     : interaction ? frameHeight - interaction.targetOffset : 0;
-  const driverMap = useDriverMap(data, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion);
+  const localMode = availability === 'OFFLINE' || availability === 'PAUSED' || availability === 'LOCATING';
+  const local = visible && preview?.owner === accountId ? preview.fix : undefined;
+  const mapState = useMemo(() => data && localMode ? {...data, location:local} : data,[data,localMode,local]);
+  const driverMap = useDriverMap(mapState, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion);
   const reportVisibleHeight = useCallback((height: number) => setVisibleHeight({ phase, height }), [phase]);
   const renderLifecycle = (section: 'primary' | 'secondary') => data?.assignment ? <DriverLifecycleControls key={data.assignment.value.id + data.assignment.state + section} section={section}
     assignment={data.assignment} busy={tripLifecycle.busy || busy} queued={tripLifecycle.queued} pendingCommands={tripLifecycle.pendingCommands}
@@ -156,7 +179,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       onAccept={() => { void actions.startDriverAction({ kind: 'offer_accept', offerId: offer.id, requestId: offer.requestId }); }}
       onReject={() => { void actions.startDriverAction({ kind: 'offer_reject', offerId: offer.id, requestId: offer.requestId }); }}
       onRetry={() => { void actions.retryPendingDriverAction(); }} /></View>
-    : <DriverMapPanel restricted={restricted} state={data} onMinimumHeight={reportMinimum} connection={connection as DriverConnection} configured={available}
+    : <DriverMapPanel restricted={restricted} state={mapState} onMinimumHeight={reportMinimum} connection={connection as DriverConnection} configured={available}
     onAccount={() => setAccountFrame({ phase, open: true })}
     busy={busy || tripLifecycle.busy} error={error || tripLifecycle.error || (state.error ? 'No se pudo leer el estado.' : '')} retryAvailable={!!pending.current}
     lifecycleControls={renderLifecycle('primary')} lifecycleSecondary={renderLifecycle('secondary')}

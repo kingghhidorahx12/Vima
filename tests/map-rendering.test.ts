@@ -692,6 +692,10 @@ test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coor
   try {
     const layout = tree.root.findByType('MapLibreLayer' as never).props.layout;
     assert.equal(layout['icon-size'], 1);
+    assert.equal(tree.root.findByType('MapLibreLayer' as never).props.minzoom,13);
+    assert.equal(layout['icon-allow-overlap'],false);
+    assert.equal(layout['icon-ignore-placement'],false);
+    assert.equal(layout['icon-padding'],8);
     assert.equal(layout['icon-pitch-alignment'], 'viewport');
     assert.equal(layout['icon-anchor'], 'bottom');
     const data = JSON.parse(tree.root.findByType('MapLibreSource' as never).props.data);
