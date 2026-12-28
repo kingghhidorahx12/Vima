@@ -10,13 +10,12 @@ const artwork = {
   'vima-mall': require('../../assets/vima-mobility/mall.png'),
 };
 
-export function LocalLandmarks({ center }: { center?: Coordinate }) {
-  if (!center) return null;
-  const features = approvedLocalPlaces.flatMap(place => {
+export function LocalLandmarks({ center, personal = [] }: { center?: Coordinate; personal?: readonly {coordinate: Coordinate; category?: string}[] }) {
+  const features = [...personal,...approvedLocalPlaces].flatMap((place,index) => {
     const icon = place.category === 'fuel' ? 'vima-fuel' : place.category === 'place_of_worship' ? 'vima-sanctuary' :
       place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' : null;
-    const meters = distanceMeters(center, place.coordinate);
-    if (!icon || meters <= 35 || meters >= 5000) return [];
+    const meters = center ? distanceMeters(center, place.coordinate) : Infinity;
+    if (!icon || index >= personal.length && (meters <= 35 || meters >= 5000)) return [];
     return [{ type: 'Feature', properties: { icon }, geometry: { type: 'Point', coordinates: place.coordinate } }];
   });
   if (!features.length) return null;

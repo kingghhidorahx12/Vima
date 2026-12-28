@@ -1240,3 +1240,27 @@ test('saved-place management changes and deletes slots, manages real favorites, 
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
+
+test('personal map point can be selected directly and does not submit a public contribution', async () => {
+  const fixture = createPassengerFixtureGateway(clock);
+  const harness = createHarness();
+  let sent = false;
+  const tree = await harness.render({...fixture.gateway,scope:'vima-geospatial-live:personal-test',
+    contributePlace: async () => {sent=true; throw new Error();}});
+  try {
+    await settle(harness);
+    await harness.act(async () => press(tree,'¿A dónde vamos?'));
+    await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onDidFinishLoadingMap());
+    await harness.act(async () => press(tree,'Agregar punto de interés'));
+    await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onPress({nativeEvent:{lngLat:[-99.82,19.82]}}));
+    await harness.act(async () => press(tree,'Continuar'));
+    await harness.act(async () => press(tree,'Iglesia'));
+    await harness.act(async () => nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Nombre del lugar')!.props.onChangeText('Templo'));
+    await harness.act(async () => press(tree,'Guardar'));
+    await settle(harness);
+    assert.equal(sent,false);
+    assert.equal(nativeNode(tree,'PassengerMapContent').props.personalPoints[0].category,'place_of_worship');
+    await harness.act(async () => press(tree,'Usar ahora'));
+    assert.equal(nativeNode(tree,'PassengerMapContent').props.destination.name,'Templo');
+  } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
+});
