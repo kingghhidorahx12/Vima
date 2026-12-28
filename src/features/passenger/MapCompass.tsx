@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { elevationStyle } from '../../design/themes/light';
 import { visualTokens as t } from '../../design/tokens';
@@ -45,13 +45,8 @@ export function MapCompass({ bearing, ready, onPress, size = 40, touchSize = 44,
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }]}>
       {touchSize !== size ? <View pointerEvents="none" style={[styles.button, roundedSquare && styles.roundedSquare,
         { position: 'absolute', width: size, height: size, backgroundColor: theme.roles.elevatedSurface }]} /> : null}
-      <View pointerEvents="none" style={{position: 'absolute', width: 28, height: 28, borderRadius: 14, borderColor: theme.roles.border, borderWidth: 1.5}} />
-      <View testID="passenger-compass-needle" style={[styles.needle, { transform: [{ rotate: `${-angle}deg` }] }]}>
-        <View testID="passenger-compass-north-outline" style={[styles.northOutline, { borderBottomColor: theme.roles.control }]} />
-        <View testID="passenger-compass-north" style={[styles.north, { borderBottomColor: theme.roles.danger }]} />
-        <View testID="passenger-compass-south" style={[styles.south, { borderTopColor: theme.roles.control }]} />
-        <View style={{ position: 'absolute', top: 10, left: 10, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.roles.surface }} />
-      </View>
+      <Image testID="passenger-compass-needle" accessible={false} source={require('../../../assets/vima-mobility/north.png')}
+        style={[styles.needle, { tintColor: theme.roles.positiveStrong, transform: [{ rotate: `${-angle}deg` }] }]} />
     </Pressable>
     </Animated.View>
   </Animated.View>;
@@ -64,13 +59,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', ...elevationStyle('level1', t.colors.carbon) },
   roundedSquare: { ...passengerSurfaces.control, ...passengerControlShadow },
   needle: { width: 24, height: 24 },
-  northOutline: { position: 'absolute', top: 0, left: 6, width: 0, height: 0,
-    borderLeftWidth: 6, borderRightWidth: 6, borderBottomWidth: 13,
-    borderLeftColor: 'transparent', borderRightColor: 'transparent' },
-  north: { position: 'absolute', top: 3, left: 8, width: 0, height: 0,
-    borderLeftWidth: 4, borderRightWidth: 4, borderBottomWidth: 9,
-    borderLeftColor: 'transparent', borderRightColor: 'transparent' },
-  south: { position: 'absolute', top: 11, left: 6, width: 0, height: 0,
-    borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 13,
-    borderLeftColor: 'transparent', borderRightColor: 'transparent' },
 });

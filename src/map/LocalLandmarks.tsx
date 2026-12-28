@@ -21,7 +21,7 @@ export function LocalLandmarks({ center }: { center?: Coordinate }) {
   if (!features.length) return null;
   return <><Images images={artwork} />
     <GeoJSONSource id="vima-landmarks" data={JSON.stringify({ type: 'FeatureCollection', features })}>
-      <Layer id="vima-landmark-symbols" type="symbol" minzoom={13} layout={{
+      <Layer id="vima-landmark-symbols" type="symbol" minzoom={16} layout={{
         'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-anchor': 'bottom',
         'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
         // Android reads iconPadding as a native array even though the style spec permits a scalar.

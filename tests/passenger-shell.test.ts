@@ -1164,8 +1164,6 @@ test('bottom nav exists only in normal Home and returns after internal back with
 });
 
 test('rotating reveals the compass above Layers with a 160 ms fade and no empty slot at north', async () => {
-  assert.equal(glyphCodepoints.compass, 0xe87a); // Material Symbols explore: compass rose.
-  assert.notEqual(glyphCodepoints.compass, 0xe55d); // Previous navigation arrow.
   for (const reduced of [false, true]) {
     const h = createHarness({}, { reduced });
     const fixture = createPassengerFixtureGateway(clock);
@@ -1179,9 +1177,8 @@ test('rotating reveals the compass above Layers with a 160 ms fade and no empty 
       const compass = id(tree, 'passenger-compass');
       const needle = id(tree, 'passenger-compass-needle');
       assert.equal(style(needle).width, 24); assert.equal(style(needle).height, 24);
-      assert.equal(style(id(tree, 'passenger-compass-north')).borderBottomColor, '#FF3830');
-      assert.equal(style(id(tree, 'passenger-compass-south')).borderTopColor, '#2A2E2D');
-      assert.equal(style(id(tree, 'passenger-compass-north-outline')).borderBottomColor, '#2A2E2D');
+      assert.equal(style(needle).tintColor, '#00826F');
+      assert.equal(needle.props.accessible, false);
       assert.deepEqual(style(needle).transform, [{ rotate: '-90deg' }]);
       assert.equal(compass.props.pointerEvents, 'auto');
       assert.equal(style(compass).top, undefined); assert.equal(style(compass).right, undefined);
