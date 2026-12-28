@@ -24,7 +24,9 @@ export function LocalLandmarks({ center }: { center?: Coordinate }) {
       <Layer id="vima-landmark-symbols" type="symbol" minzoom={13} layout={{
         'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-anchor': 'bottom',
         'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
-        'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 8,
+        // Android reads iconPadding as a native array even though the style spec permits a scalar.
+        // Keep native collision padding so the layer is safe on the installed runtime.
+        'icon-allow-overlap': false, 'icon-ignore-placement': false,
       }} />
     </GeoJSONSource></>;
 }

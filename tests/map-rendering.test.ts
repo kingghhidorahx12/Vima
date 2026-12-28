@@ -695,7 +695,7 @@ test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coor
     assert.equal(tree.root.findByType('MapLibreLayer' as never).props.minzoom,13);
     assert.equal(layout['icon-allow-overlap'],false);
     assert.equal(layout['icon-ignore-placement'],false);
-    assert.equal(layout['icon-padding'],8);
+    assert.equal(Object.hasOwn(layout, 'icon-padding'), false, 'Android MapLibre reads iconPadding with getFloatArray');
     assert.equal(layout['icon-pitch-alignment'], 'viewport');
     assert.equal(layout['icon-anchor'], 'bottom');
     const data = JSON.parse(tree.root.findByType('MapLibreSource' as never).props.data);
