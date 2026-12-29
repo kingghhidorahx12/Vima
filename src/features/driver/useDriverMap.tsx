@@ -13,7 +13,7 @@ import { locationRecenterZoom, type CameraTarget } from '../../map/models';
 import { useFreshVehicleLocation } from '../../map/useFreshVehicleLocation';
 import { DriverVehicleMarker, drivingArtwork } from '../../map/DriverVehicleMarker';
 import { RouteLayer } from '../../map/RouteLayer';
-import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
+import { TrafficFlowLayer, TrafficOrder } from '../../map/TrafficFlowLayer';
 import { IncidentLayer } from '../../map/IncidentLayer';
 import { MapPlacePin } from '../../map/MapPlacePin';
 import { MapControls } from '../passenger/MapControls';
@@ -93,7 +93,8 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       recenter={ready ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
     <DriverVehicleMarker pinned={pinned} color={state?.profile?.vehicle?.color} driving={tracking && !northUp && controlledTarget !== intent.target} key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
-    {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
+    {(capabilities.traffic || capabilities.incidents) ? <TrafficOrder beforeId="driver-vehicle-acquisition" /> : null}
+    {capabilities.traffic ? <TrafficFlowLayer enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
       appearance={{ width: tracking ? 6 : 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}

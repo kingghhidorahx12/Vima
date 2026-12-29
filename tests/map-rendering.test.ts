@@ -396,7 +396,22 @@ test('Orbis layers remain absent without display key and use vector sources when
   await h.act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
   const roads = tree.root.findAllByType('MapLibreLayer' as never).filter(layer =>
     ['vima-traffic-flow-lines', 'vima-incident-lines'].includes(layer.props.id));
+  const { featureFilter } = require('@maplibre/maplibre-gl-style-spec');
+  const classify = (properties: Record<string, unknown>) => tree.root.findAllByType('MapLibreLayer' as never)
+    .filter(n => n.props['source-layer'] === 'Traffic flow' &&
+      featureFilter(n.props.filter, 'filter').filter({zoom: 16}, {properties})).map(n => n.props.beforeId);
+  assert.deepEqual(classify({relative_speed: 0.7}), ['traffic-top-clear']);
+  assert.deepEqual(classify({relative_speed: 0.4}), ['traffic-top-slow']);
+  assert.deepEqual(classify({relative_speed: 0.39}), ['traffic-top-severe']);
+  assert.deepEqual(classify({relative_speed: 1, road_closure: true}), ['traffic-top-severe']);
+  assert.deepEqual(classify({}), []);
   assert.equal(roads.length, 2);
+  const stack = tree.root.findAllByType('MapLibreLayer' as never);
+  assert.deepEqual(stack.filter(n => n.props.id.startsWith('traffic-top-')).map(n => n.props.id),
+    ['traffic-top-clear','traffic-top-slow','traffic-top-severe','traffic-top-points']);
+  assert.deepEqual(stack.filter(n => n.props['source-layer'] && n.props.type === 'line').map(n => n.props.beforeId),
+    ['traffic-top-clear','traffic-top-slow','traffic-top-severe','traffic-top-slow','traffic-top-severe']);
+  assert.ok(sources.every(n => n.props.maxzoom === 15));
   for (const road of roads) {
     assert.equal(road.props.paint['line-opacity'], 1);
     assert.equal(road.props.layout['line-join'], 'round');
@@ -407,7 +422,7 @@ test('Orbis layers remain absent without display key and use vector sources when
   }
   assert.ok(sources.every((source) => source.props.tiles[0].includes('part_of_two_way_road')));
   assert.deepEqual(tree.root.findAllByType('MapLibreLayer' as never).map((layer) => layer.props['source-layer']).filter(Boolean),
-    ['Traffic flow', 'Traffic incident flow', 'Traffic incident points', 'Traffic incident points']);
+    ['Traffic flow', 'Traffic flow', 'Traffic flow', 'Traffic incident flow', 'Traffic incident flow', 'Traffic incident points', 'Traffic incident points']);
   await h.act(async () => tree.unmount());
 });
 

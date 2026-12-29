@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { advanceAssignmentView, initialAssignmentView } from './assignmentMapView';
 import { useFreshVehicleLocation } from '../../map/useFreshVehicleLocation';
 import { Camera, type CameraMode, type CameraTarget, type RecenterIntent } from '../../map/Camera';
-import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
+import { TrafficFlowLayer, TrafficOrder } from '../../map/TrafficFlowLayer';
 import { IncidentLayer } from '../../map/IncidentLayer';
 import type { IncidentDetails } from '../../map/incidentDetails';
 import type { TrafficLayerPreferences } from '../../map/traffic';
@@ -142,6 +142,7 @@ export function PassengerMap({ pointCategories, placingPoint, onPointPress, pers
       recenter={ready ? recenter : undefined} fitRoute={ready && fitRoute && fitHasRoom ? { ...fitRoute, padding: fitPadding } : undefined} />
     {ready && adjustment ? <PickupAreaLayer {...adjustment} /> : null}
     {ready && (placingPoint || (home && !searchPresentationActive)) ? <LocalLandmarks categories={pointCategories} onSelect={placingPoint ? undefined : onPointPress} personal={personalPoints} center={currentLocation?.coordinate} /> : null}
+    {(displayKeyAvailable) ? <TrafficOrder /> : null}
     {displayKeyAvailable ? <TrafficFlowLayer enabled={!!layers?.traffic} /> : null}
     {displayKeyAvailable ? <IncidentLayer enabled={!!layers?.incidents} onSelect={onIncidentSelect} /> : null}
     {!searchPresentationActive ? alternateRoutes?.map(option => <AlternateRouteLayer key={option.id}
