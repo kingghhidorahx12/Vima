@@ -21,8 +21,8 @@ test('driver chase camera leaves more road ahead and returns to a flat compass v
   for(const [height,sheet] of [[800,260],[620,340]] as const){
     const follow=driveView(height,sheet,false,false);
     const y=(height+follow.padding.top-follow.padding.bottom)/2;
-    assert.ok(y>(height-sheet)*0.65 && y<(height-sheet)*0.8);
-    assert.ok(follow.pitch>=35 && follow.pitch<=55);
+    assert.ok(y>(height-sheet)*0.65 && y<(height-sheet)*0.81);
+    assert.ok(follow.pitch===60);
     assert.equal(driveView(height,sheet,true,false).pitch,0);
     assert.ok(driveView(height,sheet,false,true).zoom<follow.zoom);
   }

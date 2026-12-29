@@ -77,6 +77,18 @@ export function nextTurn(path: number[][], steps: Step[], before: Coordinate, no
   const step = steps.find(s => s.offset > at + 15 && s.offset <= at + 180);
   if (!step || distanceMeters(now, step.point) > step.offset - at + 15 ||
     distanceMeters(now, step.point) >= distanceMeters(before, step.point)) return;
+  return describeStep(steps,step,at);
+}
+
+// Preview the next provider instruction without requiring motion. The caller
+// supplies only unambiguous GPS progress on the current leg.
+export function upcomingTurn(steps: Step[], at:number | undefined, now:Coordinate) {
+  if(at===undefined || !Number.isFinite(at) || at<0) return;
+  const step=steps.find(s=>s.offset>at+5);
+  if(!step || distanceMeters(now,step.point)>step.offset-at+25) return;
+  return describeStep(steps,step,at);
+}
+function describeStep(steps:Step[],step:Step,at:number) {
   const meters = Math.round((step.offset - at) / 10) * 10;
   const action = step.exit ? 'Glorieta · salida ' + step.exit : actions[step.turn];
   const next = steps.find(s => s.offset > step.offset + 15 && s.offset <= step.offset + 100);

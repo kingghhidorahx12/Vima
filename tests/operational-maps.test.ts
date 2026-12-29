@@ -94,11 +94,22 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     await h.act(async () => tree.update(element(state('ASSIGNED', 3), 180)));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     assert.equal(stops().at(-1)[1].padding.bottom, 220);
-    assert.equal(stops().at(-1)[1].pitch,51);
+    assert.equal(stops().at(-1)[1].pitch,60);
+    assert.equal(stops().at(-1)[1].zoom,17.6);
+    assert.ok(tree.root.findByProps({testID:'driver-camera-car'}));
+    assert.equal(tree.root.findByProps({id:'driver-vehicle'}).props.paint['icon-opacity'],0);
+    assert.equal(tree.root.findByProps({id:'driver-vehicle-unoriented'}).props.layout['icon-image'],'vima-drive-white');
     assert.equal(stops().at(-1)[1].duration,0);
     const moving = state('IN_PROGRESS', 4);
+    moving.profile={...moving.profile,vehicle:{...moving.profile.vehicle,color:'Azul Marino'}};
+    moving.assignment!.journey={destination:pickup,route};
+    moving.location={coordinate:[-99.89,19.8],receivedAt:Date.now()};
     await h.act(async () => tree.update(element(moving, 180)));
     assert.deepEqual(stops().at(-1)[1].center, moving.location!.coordinate);
+    assert.equal(stops().at(-1)[1].pitch,60);
+    assert.equal(stops().at(-1)[1].bearing,90);
+    assert.equal(tree.root.findByProps({id:'driver-vehicle-unoriented'}).props.layout['icon-image'],'vima-drive-blue');
+    assert.ok(tree.root.findByProps({testID:'driver-camera-car'}));
     const moved = state('IN_PROGRESS', 5);
     moved.location = { coordinate: [-99.88, 19.79], receivedAt: Date.now() };
     await h.act(async () => tree.update(element(moved, 180)));
@@ -146,4 +157,31 @@ test('QA tools retain a private route and DevMenu; no normal account overlay can
   assert.match(gate, /registerDevMenuItems/);
   assert.match(gate, /useState\(accountTools\)/);
   assert.match(readFileSync('app/qa/account.tsx', 'utf8'), /EXPO_PUBLIC_VIMA_VARIANT === 'qa'/);
+});
+
+test('Driver displays and speaks each leg on the first fix before moving', async()=>{
+  const said:string[]=[];
+  const h=createMapHarness({reduced:true,externalOverrides:{'expo-speech':{
+    speak:(message:string)=>said.push(message), stop:async()=>{},
+  }}});
+  const {VoiceGuide}=h.load('src/features/driver/VoiceGuide.tsx');
+  const enable=()=>{};
+  const element=(phase:string)=>{
+    const snapshot=state(phase);
+    snapshot.location={coordinate:[-99.89,19.8],receivedAt:Date.now()};
+    const feature={...route,properties:{vimaTurns:JSON.stringify([{offset:523,point:[-99.885,19.8],turn:'turnRight',street:'Avenida Central'}])}};
+    return React.createElement(VoiceGuide,{key:phase,state:snapshot,route:feature,active:true,enabled:true,setEnabled:enable});
+  };
+  const tree:ReactTestRenderer=await h.render(element('ASSIGNED'));
+  try{
+    await h.flush();
+    assert.match(JSON.stringify(tree.toJSON()),/Hacia la recogida/);
+    assert.match(JSON.stringify(tree.toJSON()),/Avenida Central/);
+    await h.act(async()=>tree.update(element('IN_PROGRESS')));
+    await h.flush();
+    assert.match(JSON.stringify(tree.toJSON()),/Hacia el destino/);
+    assert.equal(said.length,2);
+    assert.match(said[0]!,/recoger al pasajero.*Avenida Central/);
+    assert.match(said[1]!,/Viaje iniciado.*Avenida Central/);
+  }finally{await h.act(async()=>tree.unmount());}
 });

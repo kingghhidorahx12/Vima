@@ -1,4 +1,4 @@
-import { driveView } from './travelDisplay';
+import { driveView, roadAhead } from './travelDisplay';
 import { useSharedPoints } from '../../services/storage/sharedPoints';
 import { useArrivalEstimate } from './useArrivalEstimate';
 import { type MotionReading } from './travelDisplay';
@@ -7,10 +7,11 @@ import { useRemainingRoute } from '../../map/useRemainingRoute';
 import { LocalLandmarks } from '../../map/LocalLandmarks';
 import { VoiceGuide } from './VoiceGuide';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Camera, type RecenterIntent } from '../../map/Camera';
 import { locationRecenterZoom, type CameraTarget } from '../../map/models';
-import { DriverVehicleMarker } from '../../map/DriverVehicleMarker';
+import { useFreshVehicleLocation } from '../../map/useFreshVehicleLocation';
+import { DriverVehicleMarker, drivingArtwork } from '../../map/DriverVehicleMarker';
 import { RouteLayer } from '../../map/RouteLayer';
 import { TrafficFlowLayer } from '../../map/TrafficFlowLayer';
 import { IncidentLayer } from '../../map/IncidentLayer';
@@ -71,7 +72,9 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const [voiceEnabled,setVoiceEnabled] = useState(true);
   const usable = online || localGPS;
   const live = tracking && usable && motion?.leg === leg ? motion : undefined;
-  const course = northLock === leg ? 0 : live?.bearing;
+  const road = useMemo(()=>x===undefined || y===undefined || guidance.status ? undefined :
+    roadAhead(guidance.route,[x,y]),[guidance.route,guidance.status,x,y]);
+  const course = northLock === leg ? 0 : live?.bearing ?? road;
   const estimate = useArrivalEstimate(leg, guidance.route,
     tracking && usable && !guidance.status ? content.location?.coordinate : undefined,
     content.location?.receivedAt, guidance.seconds);
@@ -81,12 +84,15 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
     center: [x, y], bearing: course, ...driveView(height,viewportSheetHeight ?? 0,northUp,fast),
   }, [x, y, height, viewportSheetHeight, course, northUp, fast]);
+  const fresh=useFreshVehicleLocation(tracking?content.location:undefined);
+  const pinned=!!(follow && fresh && ready && !failed && height>0 && !northUp && controlledTarget!==intent.target);
+  const carY=(height+(follow?.padding?.top??0)-(follow?.padding?.bottom??0))/2;
   return { map, mapContent: <>
     <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
       recenter={ready ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
-    <DriverVehicleMarker color={state?.profile?.vehicle?.color} driving={!!follow && !northUp && controlledTarget !== intent.target && course !== undefined} key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+    <DriverVehicleMarker pinned={pinned} color={state?.profile?.vehicle?.color} driving key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
     {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
@@ -95,6 +101,10 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
 
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    {pinned && <View pointerEvents="none" style={{position:'absolute',top:carY-40,left:0,right:0,alignItems:'center'}}>
+      <Image testID="driver-camera-car" source={drivingArtwork(state?.profile?.vehicle?.color)} resizeMode="contain"
+        fadeDuration={0} style={{width:65,height:80}} />
+    </View>}
     {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} nearEnd={estimate?.minutes === 0} /> : null}
     {tracking && usable && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
       (estimate || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
@@ -112,9 +122,9 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       compass={<MapCompass roundedSquare bearing={bearing} ready={ready && !failed} onPress={() => { if (tracking) lock(leg); setNorth(value => (value ?? 0) + 1); }} />}
       recenter={{ label: follow ? 'Seguir vehículo' : 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
         lock(undefined);
-        if (follow && controlledTarget === intent.target) { setControlledTarget(undefined); return; }
+        if (follow) { setControlledTarget(undefined); return; }
         const coordinate = content.location?.coordinate;
-        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: follow?.zoom ?? locationRecenterZoom }));
+        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: locationRecenterZoom }));
       } }}
       onOpen={() => setOpen(value => !value)} onToggle={layer => {
         if (!capabilities[layer]) return;

@@ -31,10 +31,25 @@ export function guidancePath(geometry: RouteFeature['geometry']) {
 export function driveView(height:number, sheet:number, north:boolean, fast:boolean) {
   const visible=Math.max(0,height-sheet);
   const bottom=Math.max(0,sheet)+Math.min(40,visible*0.15);
-  const top=Math.round(visible*(north ? 0.18 : 0.53));
+  const top=Math.round(visible*(north ? 0.18 : 0.59));
   return {
     padding:{top,bottom,left:0,right:0},
-    pitch:north ? 0 : visible<310 ? 36 : 51,
-    zoom:north ? 16 : fast ? 16 : 16.9,
+    pitch:north ? 0 : 60,
+    zoom:north ? 16 : fast ? 16.6 : 17.6,
   };
+}
+
+// Camera direction only. Never write the route bearing back to a location sample.
+export function roadAhead(route:RouteFeature | undefined, fix?:Coordinate) {
+  if(!route || !fix) return;
+  const progress=routeProgress(route,fix);
+  const geometry=progress?.feature.geometry;
+  const line=geometry?.type==='LineString'?geometry.coordinates:geometry?.coordinates[0];
+  const a=line?.[0];
+  if(!a || !line) return;
+  const scale=Math.cos(fix[1]*Math.PI/180);
+  for(const b of line.slice(1)) {
+    const east=(b[0]!-a[0]!)*scale, north=b[1]!-a[1]!;
+    if(Math.hypot(east,north)*111195>=6) return (Math.atan2(east,north)*180/Math.PI+360)%360;
+  }
 }

@@ -73,7 +73,9 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
     if (modules.has(absolute)) return modules.get(absolute).exports;
     if (absolute.endsWith('.json')) return JSON.parse(fs.readFileSync(absolute, 'utf8'));
     const module = { exports: {} }; modules.set(absolute, module);
-    const code = compileUI(absolute);
+    // Dynamic imports otherwise bypass the native test doubles in localRequire.
+    const code = compileUI(absolute).replace(/import\((['"])expo-speech\1\)/g,
+      "Promise.resolve().then(() => require('expo-speech'))");
     const localRequire = id => {
       if (overrides[id]) return overrides[id];
       if (id.endsWith('.png')) return 1;

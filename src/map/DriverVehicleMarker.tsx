@@ -30,19 +30,22 @@ const images = {
   'vima-drive-pink': require('../../assets/driver/navigation-sedan-pink.png'),
   'vima-drive-cyan': require('../../assets/driver/navigation-sedan-cyan.png'),
   'vima-driver-light': approvedVehicle, 'vima-driver-dark': approvedVehicle };
+export function drivingArtwork(color?:string) {
+  return images[`vima-drive-${vehiclePaint(color)}`];
+}
 const motion = createVehicleMotion(() => { 'worklet'; return false; });
 const empty = JSON.stringify({ type: 'FeatureCollection', features: [] });
 
 /** Native GeoJSON updates at the existing vehicle cadence; no React frame updates. */
-export function DriverVehicleMarker({ color, driving, location, sequence, online = true }: {
-  color?: string; driving?: boolean; location?: DriverState['location']; sequence: number; online?: boolean;
+export function DriverVehicleMarker({ pinned, color, driving, location, sequence, online = true }: {
+  pinned?:boolean; color?: string; driving?: boolean; location?: DriverState['location']; sequence: number; online?: boolean;
 }) {
-  return <VehicleMarker color={color} driving={driving} location={location} sequence={sequence} online={online} essential />;
+  return <VehicleMarker pinned={pinned} color={color} driving={driving} location={location} sequence={sequence} online={online} essential />;
 }
 
 /** Approved north-facing PNG: 30×50 canvas, ~21×46 silhouette without distortion; Metro @2x/@3x. */
-export function VehicleMarker({ color, driving, location: incoming, sequence, online = true, essential = false, id = 'driver-vehicle' }: {
-  location?: DriverState['location']; sequence: number; online?: boolean; driving?: boolean; essential?: boolean; color?: string; id?: string;
+export function VehicleMarker({ pinned, color, driving, location: incoming, sequence, online = true, essential = false, id = 'driver-vehicle' }: {
+  location?: DriverState['location']; sequence: number; online?: boolean; driving?: boolean; essential?: boolean; pinned?:boolean; color?: string; id?: string;
 }) {
   const location = useFreshVehicleLocation(incoming);
   const theme = useVimaTheme(); const { reducedMotion } = useMotionPolicy();
@@ -78,11 +81,11 @@ export function VehicleMarker({ color, driving, location: incoming, sequence, on
       'circle-color': theme.roles.positive,
       'circle-opacity': ['interpolate', ['linear'], ['get', 'acquisition'], 0, 0.05, 1, 0],
     }} />
-    <Layer id={id} type="symbol" filter={['!=', ['get', 'heading'], null]} layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': 1,
+    <Layer id={id} type="symbol" paint={{'icon-opacity':pinned?0:1}} filter={['!=', ['get', 'heading'], null]} layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': driving ? 1.18 : 1,
       'icon-anchor': 'center', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
       'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': driving ? 'viewport' : 'map', 'icon-rotate': driving ? 0 : ['get', 'heading'] }} />
-    <Layer id={`${id}-unoriented`} type="symbol" filter={['==', ['get', 'heading'], null]}
-      layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': 1, 'icon-anchor': 'center', 'icon-allow-overlap': true,
+    <Layer id={`${id}-unoriented`} type="symbol" paint={{'icon-opacity':pinned?0:1}} filter={['==', ['get', 'heading'], null]}
+      layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': driving ? 1.18 : 1, 'icon-anchor': 'center', 'icon-allow-overlap': true,
         'icon-ignore-placement': true, 'icon-rotation-alignment': 'viewport' }} />
   </AnimatedSource></>;
 }

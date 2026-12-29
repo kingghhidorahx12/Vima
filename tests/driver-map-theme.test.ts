@@ -133,7 +133,7 @@ test('real RootProviders gates bootstrap; runtime theme/OFFER→ASSIGNED reuse m
     await h.act(async () => toggle.props.onPress());
     assert.equal(tree.root.findByType('StatusBar' as never).props.style, 'dark');
     assert.notDeepEqual(tree.root.findByType('MapLibreMap' as never).props.mapStyle, darkStyle);
-    assert.equal(tree.root.findByProps({ id: 'driver-vehicle' }).props.layout['icon-image'], 'vima-driver-light');
+    assert.equal(tree.root.findByProps({ id: 'driver-vehicle' }).props.layout['icon-image'], 'vima-drive-white');
     await h.act(async () => tree.update(h.element(snapshot('ASSIGNED', 2))));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     await h.act(async () => tree.update(h.element(snapshot('ARRIVED_PICKUP', 3))));
@@ -168,6 +168,11 @@ test('fonts gate productive UI independently; native Driver layers follow phases
       assert.deepEqual(acquisition.props.paint['circle-radius'], ['interpolate', ['linear'], ['get', 'acquisition'], 0, 29, 1, 32]);
       assert.deepEqual(acquisition.props.paint['circle-opacity'], ['interpolate', ['linear'], ['get', 'acquisition'], 0, 0.05, 1, 0]);
       assert.equal(vehicleLayers.find(n => n.props.id === 'driver-vehicle')!.props.layout['icon-anchor'], 'center');
+      for(const layer of vehicleLayers.filter(n=>n.props.type==='symbol')){
+        assert.equal(layer.props.layout['icon-image'],'vima-drive-white');
+        assert.equal(layer.props.layout['icon-rotation-alignment'],'viewport');
+        assert.equal(layer.props.layout['icon-rotate'] ?? 0,0);
+      }
       assert.equal(vehicleLayers.find(n => n.props.id === 'driver-vehicle-unoriented')!.props.layout['icon-rotate'], undefined);
       const { validateStyleMin } = require('@maplibre/maplibre-gl-style-spec');
       assert.deepEqual(validateStyleMin({ version: 8, sources: { vehicle: { type: 'geojson', data } },

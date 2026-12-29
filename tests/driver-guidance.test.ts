@@ -42,3 +42,14 @@ test('live Orbis Point survives normalization and produces a spoken turn', () =>
   assert.match(nextTurn([[0,0],[0.002,0],[0.002,0.001]],steps,[0.0008,0],[0.001,0])!.message,/izquierda/);
   assert.deepEqual(guidanceProperties([{...turn,maneuverPoint:{type:'Point',coordinates:[0,101]}}]), {});
 });
+
+test('leg preview starts while stationary well before the voice threshold, without guessing turns',async()=>{
+  const {upcomingTurn}=await import('../src/services/geospatial/guidance.ts');
+  const steps=readTurns(JSON.stringify([{offset:556,point:[.005,0],turn:'turnRight',street:'Calle A'}]));
+  assert.equal(upcomingTurn(steps,0,[0,0])?.meters,560);
+  assert.equal(upcomingTurn(steps,0,[0,0])?.street,'Calle A');
+  assert.equal(upcomingTurn(steps,undefined,[0,0]),undefined);
+  assert.equal(upcomingTurn(steps,560,[.005,0]),undefined);
+  assert.equal(upcomingTurn(steps,0,[1,1]),undefined);
+  assert.equal(upcomingTurn([],0,[0,0]),undefined);
+});
