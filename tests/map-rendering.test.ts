@@ -393,6 +393,21 @@ test('Orbis layers remain absent without display key and use vector sources when
   await h.act(async () => tree.update(scene(true)));
   const sources = tree.root.findAllByType('MapLibreVectorSource' as never);
   assert.equal(sources.length, 2);
+  await h.act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+  const roads = tree.root.findAllByType('MapLibreLayer' as never).filter(layer =>
+    ['vima-traffic-flow-lines', 'vima-incident-lines'].includes(layer.props.id));
+  assert.equal(roads.length, 2);
+  for (const road of roads) {
+    assert.equal(road.props.paint['line-opacity'], 1);
+    assert.equal(road.props.layout['line-join'], 'round');
+    const width = road.props.paint['line-width'];
+    assert.deepEqual(width[2], ['zoom']);
+    const last = width.at(-1);
+    assert.deepEqual(last[1], ['get', 'road_category']);
+    assert.equal(last[3], 30);
+    assert.equal(last[5], 20);
+    assert.ok(width.at(-9)[5] > width.at(-9)[6]);
+  }
   assert.ok(sources.every((source) => source.props.tiles[0].includes('apiVersion=2')));
   assert.deepEqual(tree.root.findAllByType('MapLibreLayer' as never).map((layer) => layer.props['source-layer']).filter(Boolean),
     ['Traffic flow', 'Traffic incident flow', 'Traffic incident points', 'Traffic incident points']);

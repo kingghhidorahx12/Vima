@@ -1,3 +1,4 @@
+import { trafficWidth } from './trafficWidth';
 import { Layer, VectorSource } from '@maplibre/maplibre-react-native';
 import { visualTokens as t } from '../design/tokens';
 import { trafficTileUrls } from './traffic';
@@ -19,7 +20,8 @@ export function IncidentLayer({ onSelect, enabled = true }: { onSelect?: (detail
       onSelect(incidentDetails(point.properties));
     } : undefined}>
     <Layer id="vima-incident-lines" type="line" source-layer="Traffic incident flow"
-      paint={{ 'line-width': 4, 'line-opacity': visible ? 0.8 : 0, 'line-opacity-transition': { duration },
+      layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+      paint={{ 'line-width': trafficWidth, 'line-opacity': visible ? 1 : 0, 'line-opacity-transition': { duration },
         'line-color': ['case', ['in', ['get', 'icon_category_0'], ['literal', ['accident', 'roadClosed', 'laneClosed']]],
           t.colors.red, t.colors.amber] }} />
     <Layer id="vima-incident-entrance" type="circle" source-layer="Traffic incident points"
