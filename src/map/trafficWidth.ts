@@ -7,13 +7,26 @@ function interior(z: number, base: number, start: number, from: number, to: numb
   return Number((from + (to - from) * fraction).toFixed(3));
 }
 
-const stops: (number | ExpressionSpecification)[] = [];
-for (let z = 6; z <= 20; z++) {
-  stops.push(z, ['match', ['get', 'road_category'],
-    ['motorway', 'motorway_link'], interior(z, 1.4, 6, 1.3, 30),
-    ['primary', 'secondary', 'tertiary', 'trunk', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk_link'],
-    interior(z, 1.3, 10, 2, 20),
-    interior(z, 1.55, 13, 1.8, 20)]);
+const split: ExpressionSpecification = ['has', 'part_of_two_way_road'];
+
+function measure(offset: boolean): ExpressionSpecification {
+  const stops: (number | ExpressionSpecification)[] = [];
+  for (let z = 6; z <= 20; z++) {
+    const road: ExpressionSpecification = ['match', ['get', 'road_category'],
+      ['motorway', 'motorway_link'], interior(z, 1.4, 6, 1.3, 30),
+      ['primary', 'secondary', 'tertiary', 'trunk', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk_link'],
+      interior(z, 1.3, 10, 2, 20),
+      interior(z, 1.55, 13, 1.8, 20)];
+    // Each directional geometry follows traffic. Leave the pavement visible between strokes.
+    const stripe: ExpressionSpecification = ['min', 4, ['max', 1.1, ['*', road, 0.33]]];
+    stops.push(z, offset
+      ? ['case', split, ['*', ['case', ['has', 'left_hand_traffic'], -1, 1],
+        ['max', 0.8, ['-', ['*', road, 0.48], ['*', stripe, 0.5]]]], 0]
+      : ['case', split, stripe, ['min', 4.5, ['max', 1.25, ['*', road, 0.55]]]]);
+  }
+  return ['interpolate', ['exponential', 1.3], ['zoom'], ...stops];
 }
 
-export const trafficWidth: ExpressionSpecification = ['interpolate', ['exponential', 1.3], ['zoom'], ...stops];
+export const trafficWidth = measure(false);
+export const trafficOffset = measure(true);
+export const trafficColors = { clear: '#38A866', slow: '#F59626', severe: '#E6413C' };

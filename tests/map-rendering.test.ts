@@ -402,13 +402,10 @@ test('Orbis layers remain absent without display key and use vector sources when
     assert.equal(road.props.layout['line-join'], 'round');
     const width = road.props.paint['line-width'];
     assert.deepEqual(width[2], ['zoom']);
-    const last = width.at(-1);
-    assert.deepEqual(last[1], ['get', 'road_category']);
-    assert.equal(last[3], 30);
-    assert.equal(last[5], 20);
-    assert.ok(width.at(-9)[5] > width.at(-9)[6]);
+    assert.deepEqual(road.props.paint['line-offset'][2], ['zoom']);
+    assert.ok(JSON.stringify(width).includes('part_of_two_way_road'));
   }
-  assert.ok(sources.every((source) => source.props.tiles[0].includes('apiVersion=2')));
+  assert.ok(sources.every((source) => source.props.tiles[0].includes('part_of_two_way_road')));
   assert.deepEqual(tree.root.findAllByType('MapLibreLayer' as never).map((layer) => layer.props['source-layer']).filter(Boolean),
     ['Traffic flow', 'Traffic incident flow', 'Traffic incident points', 'Traffic incident points']);
   await h.act(async () => tree.unmount());

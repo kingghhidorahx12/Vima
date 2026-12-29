@@ -18,6 +18,6 @@ export function mapLayerCapabilities(displayKey: string | undefined, sources: { 
 
 /** TomTom Orbis Traffic API v2. The key is sent as a scoped native request header. */
 export const trafficTileUrls = {
-  flow: 'https://api.tomtom.com/maps/orbis/traffic/flow/vector/tile/{z}/{x}/{y}?apiVersion=2',
-  incidents: 'https://api.tomtom.com/maps/orbis/traffic/incidents/vector/tile/{z}/{x}/{y}?apiVersion=2',
+  flow: 'https://api.tomtom.com/maps/orbis/traffic/flow/vector/tile/{z}/{x}/{y}?apiVersion=2&attributes=tags(road_category,road_subcategory,relative_speed,left_hand_traffic,road_closure,display_class,part_of_two_way_road)',
+  incidents: 'https://api.tomtom.com/maps/orbis/traffic/incidents/vector/tile/{z}/{x}/{y}?apiVersion=2&attributes=tags(id,road_category,road_subcategory,icon_category,magnitude_of_delay,delay_in_seconds,left_hand_traffic,description,display_class,part_of_two_way_road)',
 } as const;

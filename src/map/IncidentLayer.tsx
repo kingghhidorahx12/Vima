@@ -1,4 +1,4 @@
-import { trafficWidth } from './trafficWidth';
+import { trafficColors, trafficOffset, trafficWidth } from './trafficWidth';
 import { Layer, VectorSource } from '@maplibre/maplibre-react-native';
 import { visualTokens as t } from '../design/tokens';
 import { trafficTileUrls } from './traffic';
@@ -21,13 +21,13 @@ export function IncidentLayer({ onSelect, enabled = true }: { onSelect?: (detail
     } : undefined}>
     <Layer id="vima-incident-lines" type="line" source-layer="Traffic incident flow"
       layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-      paint={{ 'line-width': trafficWidth, 'line-opacity': visible ? 1 : 0, 'line-opacity-transition': { duration },
+      paint={{ 'line-width': trafficWidth, 'line-offset': trafficOffset, 'line-opacity': visible ? 1 : 0, 'line-opacity-transition': { duration },
         'line-color': ['case', ['in', ['get', 'icon_category_0'], ['literal', ['accident', 'roadClosed', 'laneClosed']]],
-          t.colors.red, t.colors.amber] }} />
+          trafficColors.severe, trafficColors.slow] }} />
     <Layer id="vima-incident-entrance" type="circle" source-layer="Traffic incident points"
       filter={['==', ['get', 'point_type'], 'start_point']}
       paint={{ 'circle-radius': visible ? 10 : 6, 'circle-radius-transition': { duration },
-        'circle-color': t.colors.amber, 'circle-opacity': !reducedMotion && enabled && !visible ? mapPersonality.pulseOpacity : 0,
+        'circle-color': trafficColors.slow, 'circle-opacity': !reducedMotion && enabled && !visible ? mapPersonality.pulseOpacity : 0,
         'circle-opacity-transition': { duration } }} />
     <Layer id="vima-incident-points" type="circle" source-layer="Traffic incident points"
       filter={['==', ['get', 'point_type'], 'start_point']}
@@ -36,6 +36,6 @@ export function IncidentLayer({ onSelect, enabled = true }: { onSelect?: (detail
         'circle-stroke-opacity': visible ? 1 : 0, 'circle-stroke-opacity-transition': { duration },
         'circle-stroke-width': 2, 'circle-stroke-color': t.colors.white,
         'circle-color': ['case', ['in', ['get', 'icon_category_0'], ['literal', ['accident', 'roadClosed', 'laneClosed']]],
-          t.colors.red, t.colors.amber] }} />
+          trafficColors.severe, trafficColors.slow] }} />
   </VectorSource>;
 }
