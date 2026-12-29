@@ -189,3 +189,19 @@ test('definitive 4xx drops pending; ambiguous keeps only current target; expired
   actions.receive({ ...driver, revision: 2, assignment: undefined, availability: 'AVAILABLE', offer: { ...offer, id: 'offer-C', requestId: 'C' } });
   await actions.retryPendingDriverAction(); assert.equal(requests, 2); assert.equal(actions.pending.current, undefined);
 });
+
+test('inactive offer stays blocked across duplicate snapshots, another offer can be accepted', async () => {
+  const calls: string[] = [];
+  const { actions } = actionHarness(async id => {
+    calls.push(id);
+    throw new ApiError(409, 'offer_inactive');
+  });
+  const snapshot = (id: string): DriverState => ({ ...driver, availability: 'AVAILABLE', assignment: undefined,
+    offer: { id, requestId: 'B', expiresAt: 500, etaMinutes: 2, pickup: quote.origin } });
+  for (const offerId of ['first','first','second']) {
+    actions.receive(snapshot(offerId));
+    await actions.startDriverAction({ kind: 'offer_accept', requestId: 'B', offerId });
+    assert.equal(actions.unavailableOffer.current, offerId);
+  }
+  assert.deepEqual(calls, ['first','second']);
+});

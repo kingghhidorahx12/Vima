@@ -28,6 +28,7 @@ export function createDriverActions(client: ActionClient, options: {
   error: (message: string) => void; trace?: MatchingTrace; now?: () => number;
 }) {
   const pending = { current: undefined as PendingDriverAction | undefined };
+  const unavailableOffer = { current: undefined as string | undefined };
   const inFlight = { current: false };
   let state: DriverState | undefined; let mounted = true;
   const now = options.now ?? Date.now; const trace = options.trace ?? matchingDevTrace;
@@ -57,7 +58,12 @@ export function createDriverActions(client: ActionClient, options: {
       if (pending.current === value) pending.current = undefined;
     } catch (error) {
       if (!mounted || pending.current !== value) return;
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) {
+        if ('offerId' in intent && (error.code === 'offer_inactive' || error.code === 'offer_not_found' || error.status === 410)) {
+          unavailableOffer.current = intent.offerId;
+          pending.current = undefined;
+          return;
+        }
         pending.current = undefined; options.error('La acción ya no está disponible. Se actualizará el estado.');
       } else if (applicable(value)) options.error('Acción sin confirmar. Reintenta para reconciliar el mismo intento.');
       else pending.current = undefined;
@@ -67,8 +73,9 @@ export function createDriverActions(client: ActionClient, options: {
     }
   }
   return {
-    pending, inFlight, receive,
+    pending, inFlight, unavailableOffer, receive,
     startDriverAction(input: DriverActionIntent) {
+      if ('offerId' in input && input.offerId === unavailableOffer.current) return;
       if (!mounted || pending.current || inFlight.current || !driverActionApplies(input, state, now())) return;
       const value = Object.freeze({ intent: Object.freeze({ ...input }), operationId: driverOperationId(input.kind) });
       pending.current = value; // Synchronous, before observers/await: a second press cannot enter.

@@ -55,6 +55,7 @@ import { mapPersonality } from '../../motion/mapPersonality';
 import { IncidentCard } from './IncidentCard';
 import type { IncidentDetails } from '../../map/incidentDetails';
 import { SearchEntranceRegistry } from './searchEntrance';
+import { useApproach } from '../../map/useApproach';
 import { DestinationSummary, JourneyClosure, JourneyStatus } from './PassengerJourneySummary';
 
 export interface PassengerBoundaries {
@@ -184,8 +185,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const input = useRef<TextInput>(null);
   const dismissKeyboard = useCallback(() => { input.current?.blur(); Keyboard.dismiss(); }, []);
   const matching = isMatching(flow.phase);
-  const lifecycleTitle = flow.trip?.requestState === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : flow.trip?.requestState === 'IN_PROGRESS' ? 'Viaje en curso' : flow.trip?.requestState === 'PAYMENT_PENDING' ? 'Pago pendiente' : flow.phase === 'completed' ? 'Viaje completado' : 'Tu conductor va en camino';
   const assignment = (flow.phase === 'assigned' || flow.phase === 'completed') ? flow.trip?.assignment : undefined;
+  const tripSample = flow.trip?.requestState === 'IN_PROGRESS' && flow.connection === 'online' ? assignment?.sample : undefined;
+  const approaching = useApproach(flow.trip?.quote.route, tripSample?.coordinate, tripSample?.capturedAt, flow.trip?.quote.destination.coordinate);
   const modelImage = assignment?.vehicle.name.trim().toLowerCase() === 'honda city 2020' &&
     assignment.vehicle.color.trim().toLowerCase() === 'azul marino'
     ? require('../../../assets/driver/honda-city-2020-blue.webp') as ImageSourcePropType : undefined;
@@ -356,6 +358,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       if (!flow.locationLoading && (!flow.locationAvailable || Date.now() - flow.locationUpdatedAt > 30000)) void flow.refreshLocation();
     };
   });
+  // Refresh before comparing routes, never on a loop while the passenger chooses.
+  const reviewedGps = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focused || !reviewing || flow.originStatus !== 'automatic' || flow.field || flow.pending ||
+      gateway.source !== 'server' || reviewedGps.current === flow.draftRevision) return;
+    reviewedGps.current = flow.draftRevision;
+    if (!flow.locationLoading && Date.now() - flow.locationUpdatedAt > 15000) void flow.refreshLocation();
+  }, [focused, reviewing, flow, gateway.source]);
   const busy = matching || !!assignment || flow.pending;
   useEffect(() => {
     if (!focused || busy || pickingMap || gateway.source !== 'server') return;
@@ -364,10 +374,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     return () => sub?.remove();
   }, [focused, busy, pickingMap, gateway.source]);
   useEffect(()=>{
-    if(!focused || busy || pickingMap || gateway.source!=='server' || flow.locationAvailable || flow.locationLoading) return;
+    if(!focused || busy || pickingMap || gateway.source!=='server' || flow.locationIssue === 'permission' || flow.locationIssue === 'services' || flow.locationAvailable || flow.locationLoading) return;
     const timer=setTimeout(()=>{if(AppState.currentState==='active') refreshGps.current();},10000);
     return ()=>clearTimeout(timer);
-  },[focused,busy,pickingMap,gateway.source,flow.locationAvailable,flow.locationLoading]);
+  },[focused,busy,pickingMap,gateway.source,flow.locationIssue,flow.locationAvailable,flow.locationLoading]);
   const bottomFootprint = Math.max(0, height - usefulHeight);
   const controlsBottomGap = homeFloatingSearch ? 16 : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
@@ -468,7 +478,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       setMapUserControlled(false); setRouteRecenterRequest(value => (value ?? 0) + 1);
       return;
     }
-    if (!flow.currentLocation) {
+    if (!flow.currentLocation || Date.now() - flow.locationUpdatedAt > 30000) {
       setMapUserControlled(false);
       const attempt=++centerAttempt.current;
       void flow.refreshLocation().then(result=>{
@@ -772,7 +782,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               ? flow.removeFavorite(id) : flow.saveFavorite(place));
           }} /> : null}
         <VimaButton label="Confirmar ubicaciones"
-          disabled={!validDraft(flow.origin, flow.destination) || !routingOnMap && flow.phase !== 'home' && (!flow.quote || flow.loadingQuote)} onPress={() => {
+          disabled={flow.originStatus === 'automatic' && flow.locationLoading || !validDraft(flow.origin, flow.destination) || !routingOnMap && flow.phase !== 'home' && (!flow.quote || flow.loadingQuote)} onPress={() => {
             setMapUserControlled(false); setReviewedDraft(draftKey);
             setRouteFitRequestId(++routeFitSerial.current);
             void flow.confirmLocations();
@@ -809,9 +819,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
         {flow.quote ? <RouteSelectionSummary key={flow.quote.id} quote={flow.quote} options={mapRouteSelection?.options ?? []}
           disabled={!flow.canChooseRoute} onChoose={flow.chooseRoute} /> : null}
-        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit().then(status => {
+        <VimaButton label={flow.checkingPickup ? 'Verificando recogida…' : 'Solicitar viaje'} onPress={() => { void flow.submit().then(status => {
             if (status === 'gps-error') Alert.alert('Revisa tu ubicación', 'No pudimos confirmar el GPS. Selecciona el origen en el mapa.');
-            if (status === 'gps-updated') Alert.alert('GPS actualizado', 'Revisa el punto de recogida y la tarifa antes de volver a solicitar.');
+            if (status === 'gps-updated') Alert.alert('Cambió tu ubicación', 'Confirma la nueva recogida y revisa la tarifa antes de solicitar.');
           }); }} haptic="requestRide"
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.phase === 'confirm' || flow.phase === 'requesting' ? <>
@@ -830,13 +840,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <VimaText variant="bodySmall" style={[styles.fill, !flow.quote.paymentMethod && { color: theme.roles.textSecondary }]}>{flow.quote.paymentMethod ?? 'Método de pago no configurado'}</VimaText>
           </View>
         </> : null}
-        <VimaButton label="Solicitar viaje" onPress={() => { void flow.submit().then(status => {
+        <VimaButton label={flow.checkingPickup ? 'Verificando recogida…' : 'Solicitar viaje'} onPress={() => { void flow.submit().then(status => {
             if (status === 'gps-error') Alert.alert('Revisa tu ubicación', 'No pudimos confirmar el GPS. Selecciona el origen en el mapa.');
-            if (status === 'gps-updated') Alert.alert('GPS actualizado', 'Revisa el punto de recogida y la tarifa antes de volver a solicitar.');
+            if (status === 'gps-updated') Alert.alert('Cambió tu ubicación', 'Confirma la nueva recogida y revisa la tarifa antes de solicitar.');
           }); }} haptic="requestRide"
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.trip && ['completed', 'cancelled', 'expired'].includes(flow.phase) ? <JourneyClosure trip={flow.trip} onHome={goHome} /> : assignment ? <>
-        <JourneyStatus trip={flow.trip!} />
+        <JourneyStatus approaching={approaching} key={flow.trip?.requestState} trip={flow.trip!} />
         {['IN_PROGRESS','PAYMENT_PENDING'].includes(flow.trip?.requestState ?? '') ?
           <View style={[styles.driverCard, presentation.card]}>
             <VimaText variant="bodyMedium">{assignment.driver.name} · {assignment.vehicle.plate}</VimaText>
@@ -876,7 +886,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           : flow.trip?.requestState === 'IN_PROGRESS'
             ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
             : null}
-        {flow.trip?.lifecycle?.settlement ? <VimaText variant="h3" style={styles.center}>Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
+
         {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
       </> : matching ? <>
         <View onLayout={(event) => { pulseHeight.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
@@ -939,7 +949,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             width={mapWidth} top={topChromeOcclusion} onHeightChange={reportRouteCardsHeight} /> : null}
-        mapContent={<PassengerMap pointCategories={pointCategories} onPointPress={homeFloatingSearch && !flow.pending ? setDetail : undefined} personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
+        mapContent={<PassengerMap nearby={approaching !== undefined && approaching <= 30} pointCategories={pointCategories} onPointPress={homeFloatingSearch && !flow.pending ? setDetail : undefined} personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
           alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
@@ -1050,10 +1060,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </Modal>}
         <View style={styles.themeToggle}><VimaThemeToggle segmented touchSize={44} /></View>
       </View>
-      {confirmationPillVisible || assignment ? <FloatingScreenTitle
-        title={assignment ? lifecycleTitle : compareRoutes ? 'Elige tu ruta' : 'Confirma tu viaje'}
+      {confirmationPillVisible ? <FloatingScreenTitle
+        title={compareRoutes ? 'Elige tu ruta' : 'Confirma tu viaje'}
         top={topFrameShift + confirmationPillTop} width={mapWidth}
-        testID={assignment ? 'passenger-lifecycle-title' : 'passenger-confirmation-pill'} /> : null}
+        testID="passenger-confirmation-pill" /> : null}
       {controlsVisible ? <View pointerEvents="box-none" testID="passenger-map-controls"
         style={[styles.mapControls, { bottom: bottomFootprint + controlsBottomGap }]}>
         <MapControls places={showPlaces?{open:()=>{setLayersOpen(false);setFiltersOpen(true);},filtered:pointCategories.length!==Object.keys(pointTypes).length}:undefined} available={hasDisplayKey} layers={mapLayers} roundedSquare
@@ -1072,7 +1082,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <ElementEntrance style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><Animated.View style={locationErrorPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Origen"
           onPressIn={locationErrorPress.onPressIn} onPressOut={locationErrorPress.onPressOut}
           onPress={() => openField('origin')} style={styles.row}><VimaGlyph name="info" color={theme.roles.location} /><VimaText variant="caption" accessibilityLiveRegion="polite">
-          {flow.originStatus === 'loading' || flow.locationLoading ? 'Obteniendo tu ubicación...' : 'No se pudo obtener tu ubicación'}</VimaText></Pressable></Animated.View></ElementEntrance> : null}
+          {flow.originStatus === 'loading' || flow.locationLoading ? 'Obteniendo tu ubicación...' :
+            flow.locationIssue === 'permission' ? 'Activa el permiso de ubicación o elige en el mapa' :
+            flow.locationIssue === 'services' ? 'Activa el GPS o elige en el mapa' :
+            flow.locationIssue === 'accuracy' ? 'Señal imprecisa · Elige tu recogida' :
+            flow.locationIssue === 'timeout' ? 'Sin señal GPS · Elige tu recogida' : 'No se pudo obtener tu ubicación'}</VimaText></Pressable></Animated.View></ElementEntrance> : null}
       {mapFailed ? <View style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><VimaGlyph name="warning" color={theme.roles.warning} />
         <VimaText variant="caption">No se pudo cargar el mapa</VimaText></View> : null}
     </View>
@@ -1221,7 +1235,7 @@ function QuickPlace({ label, icon, onPress, onLongPress, raised = false }: {
     accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress} accessibilityHint={onLongPress ? "Mantén pulsado para editar tus lugares" : undefined}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.quickPlace, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
-    <VimaGlyph name={icon} color={icon==='star'?(theme.name==='dark'?'#FFD25C':'#B77A06'):icon==='work'?(theme.name==='dark'?'#94BFFF':'#365DA7'):theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
+    <VimaGlyph name={icon} color={icon === 'star' ? theme.roles.savedStar : icon === 'work' ? theme.roles.savedWork : theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
   </Pressable></Animated.View></ElementEntrance>;
 }
 function Metric({ icon, value, label, emphasis = false }: { icon: VimaGlyphName; value: string; label: string; emphasis?: boolean }) {

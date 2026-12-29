@@ -78,3 +78,14 @@ test('a recent accurate cached fix can win while the GPS watch is starting', asy
   assert.deepEqual((await locate() as {coordinate:number[]}).coordinate, [-99.8, 19.8]);
   assert.equal(stopped, 1);
 });
+
+test('a GPS watch failure does not discard a pending valid cached fix', async () => {
+  let resolveCached!: (fix: unknown) => void;
+  const cached = new Promise(resolve => { resolveCached = resolve; });
+  const locate = loadLocation({ Accuracy: { High: 4 }, getForegroundPermissionsAsync: async () => ({ granted: true }),
+    getLastKnownPositionAsync: () => cached, watchPositionAsync: async () => { throw new Error('unavailable'); } });
+  const result = locate();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  resolveCached({ timestamp: Date.now(), coords: { accuracy: 10, longitude: -99.8, latitude: 19.8 } });
+  assert.deepEqual((await result as {coordinate:number[]}).coordinate, [-99.8, 19.8]);
+});

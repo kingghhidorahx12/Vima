@@ -1,3 +1,4 @@
+import { distanceMeters } from '../../services/geospatial/placeIdentity';
 import { PickupAreaLayer } from '../../map/PickupAreaLayer';
 import { useRemainingRoute } from '../../map/useRemainingRoute';
 import { LocalLandmarks } from '../../map/LocalLandmarks';
@@ -29,10 +30,10 @@ export interface PassengerMapConfig {
 }
 const followMotion = { duration: 520, easing: 'ease' } as const;
 
-export function PassengerMap({ pointCategories, placingPoint, onPointPress, personalPoints, quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
+export function PassengerMap({ nearby, pointCategories, placingPoint, onPointPress, personalPoints, quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
   cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, adjustment, config, onIncidentSelect,
   locationsOnly = false, controlsRail, bearing = 0 }: {
-  pointCategories?:readonly string[]; placingPoint?: boolean; onPointPress?:(place:Place)=>void; personalPoints?: readonly Place[]; quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
+  nearby?: boolean; pointCategories?:readonly string[]; placingPoint?: boolean; onPointPress?:(place:Place)=>void; personalPoints?: readonly Place[]; quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
   ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean;
   locationsOnly?: boolean; controlsRail?: MapControlRail; bearing?: number;
   centerRouteInViewport?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
@@ -134,6 +135,9 @@ export function PassengerMap({ pointCategories, placingPoint, onPointPress, pers
   const manualOrigin = manualSelection?.kind === 'origin' ? manualSelection.coordinate : null;
   const samePosition = (coordinate: Place['coordinate']) => currentLocation?.coordinate[0] === coordinate[0]
     && currentLocation.coordinate[1] === coordinate[1];
+  // A fresh vehicle at pickup already marks the meeting point. Never move either coordinate.
+  const meeting = pickupPhase && visibleOrigin && freshCoordinate &&
+    distanceMeters(visibleOrigin.coordinate, freshCoordinate) <= 12;
   const showCurrentLocation = !!currentLocation && !(visibleOrigin && samePosition(visibleOrigin.coordinate))
     && !(manualOrigin && samePosition(manualOrigin));
   return <>
@@ -153,8 +157,8 @@ export function PassengerMap({ pointCategories, placingPoint, onPointPress, pers
       activeTone="accentBlue" state="active" appearance={config.route} active={active} /> : null}
 
     {showCurrentLocation ? <PassengerUserLocation place={currentLocation!} active={active} /> : null}
-    {visibleOrigin ? <PassengerMapPin place={visibleOrigin} kind="origin" /> : null}
-    {!searchPresentationActive && (quote?.destination ?? destination) ? <PassengerMapPin place={(quote?.destination ?? destination)!} kind="destination" /> : null}
+    {visibleOrigin && !meeting ? <PassengerMapPin place={visibleOrigin} kind="origin" /> : null}
+    {!searchPresentationActive && (quote?.destination ?? destination) ? <PassengerMapPin place={(quote?.destination ?? destination)!} kind="destination" nearby={nearby} /> : null}
     {manualSelection ? <PassengerMapPin place={{ id: 'manual-selection', name: '', address: '', coordinate: manualSelection.coordinate }}
       kind={manualSelection.kind} /> : null}
   </>;

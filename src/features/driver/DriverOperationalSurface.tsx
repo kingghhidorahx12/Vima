@@ -145,6 +145,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     return () => { clearTimeout(initial); clearInterval(timer); };
   }, [expiresAt]);
   const data = state.data; const offer = data?.offer;
+  const unavailable = !!offer && actions.unavailableOffer.current === offer.id;
   const [accountFrame, setAccountFrame] = useState({ phase: '', open: false });
   const closeAccount = useCallback(() => setAccountFrame(current => ({ ...current, open: false })), []);
   const [frameHeight, setFrameHeight] = useState(0);
@@ -175,8 +176,8 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       onVisibleHeightChange: reportVisibleHeight,
       header: <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.positiveStrong }]} /></View> }}
       renderPhase={() => offer ? <View onLayout={event => reportMinimum(event.nativeEvent.layout.height)}>
-    <DriverOffer offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current}
-      error={error} retryAvailable={!!pending.current} retryDisabled={busy}
+    <DriverOffer offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current || unavailable}
+      error={unavailable ? 'Esta oferta ya no está disponible.' : error} retryAvailable={!!pending.current} retryDisabled={busy}
       onAccept={() => { void actions.startDriverAction({ kind: 'offer_accept', offerId: offer.id, requestId: offer.requestId }); }}
       onReject={() => { void actions.startDriverAction({ kind: 'offer_reject', offerId: offer.id, requestId: offer.requestId }); }}
       onRetry={() => { void actions.retryPendingDriverAction(); }} /></View>

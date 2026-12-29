@@ -37,7 +37,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
           <VimaText variant="h3" style={[styles.timerNumber, { color: expired ? theme.roles.danger : theme.roles.textPrimary }]}>{seconds} s</VimaText>
         </View>
       </View>
-      <View accessible accessibilityLabel={`Recogida: ${offer.pickup.name}. ${offer.pickup.address}. A ${offer.etaMinutes} minutos.`}
+      <View accessible accessibilityLabel={`Recogida: ${offer.pickup.name === 'Tu ubicación actual' ? 'Punto del pasajero' : offer.pickup.name}. ${offer.pickup.address}. A ${offer.etaMinutes} minutos.`}
         accessibilityHint={offer.preview ? summary(offer.preview) : undefined} style={[styles.pickup, { backgroundColor: theme.roles.locationWash,
           ...elevationStyle('level1', theme.roles.shadow) }]}>
         <View style={styles.pickupCopy}>
@@ -45,7 +45,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
             <PinArt small origin />
             <View style={{flex:1}}>
               <VimaText variant="caption" style={{color:theme.roles.positiveStrong}}>Recogida · A {offer.etaMinutes} min</VimaText>
-              <VimaText variant="bodyMedium" numberOfLines={1}>{offer.pickup.name}</VimaText>
+              <VimaText variant="bodyMedium" numberOfLines={1}>{offer.pickup.name === 'Tu ubicación actual' ? 'Punto del pasajero' : offer.pickup.name}</VimaText>
               <VimaText variant="bodySmall" numberOfLines={offer.preview ? 1 : 2} style={{color:theme.roles.textSecondary}}>{offer.pickup.address}</VimaText>
             </View>
           </View>

@@ -146,9 +146,8 @@ function MapControl({ label, icon, onPress, disabled = false, active = false, ex
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
-  const dark=theme.name==='dark';
-  const accent = icon==='place' ? (dark?'#FFB587':'#B45125') : icon==='layers' ? (dark?'#B7A5FF':'#6456A8')
-    : icon==='recenter' ? (dark?'#85CAFF':'#206CAB') : theme.roles.locationStrong;
+  const accent = icon === 'place' ? theme.roles.mapPlaces : icon === 'layers' ? theme.roles.mapLayers
+    : icon === 'recenter' ? theme.roles.mapRecenter : theme.roles.locationStrong;
   return <Animated.View style={feedback.style}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       accessibilityState={{ disabled, busy, expanded: icon === 'layers' ? expanded : undefined }}

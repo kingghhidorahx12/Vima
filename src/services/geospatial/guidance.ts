@@ -52,7 +52,7 @@ export function readTurns(value: unknown): Step[] {
 }
 
 // Require a unique corridor, forward motion and a maneuver on this segment of the route.
-export function nextTurn(path: number[][], steps: Step[], before: Coordinate, now: Coordinate) {
+export function nextTurn(path: number[][], steps: Step[], before: Coordinate, now: Coordinate, speedKmh?: number) {
   const moved = distanceMeters(before, now);
   if (moved < 5 || moved > 220) return;
   let along = 0;
@@ -74,7 +74,8 @@ export function nextTurn(path: number[][], steps: Step[], before: Coordinate, no
   }
   if (progress === undefined) return;
   const at = progress;
-  const step = steps.find(s => s.offset > at + 15 && s.offset <= at + 180);
+  const advance = speedKmh && Number.isFinite(speedKmh) ? Math.min(350, Math.max(180, speedKmh * 3)) : 180;
+  const step = steps.find(s => s.offset > at + 15 && s.offset <= at + advance);
   if (!step || distanceMeters(now, step.point) > step.offset - at + 15 ||
     distanceMeters(now, step.point) >= distanceMeters(before, step.point)) return;
   return describeStep(steps,step,at);

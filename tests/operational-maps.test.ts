@@ -198,3 +198,57 @@ test('camera preserves street context for tiny fits, including date line, withou
   const far = [[-99,19],[-98,19]] as const;
   assert.deepEqual(cameraBounds(far),rawBounds(far));
 });
+
+test('arrival requires remaining route and actual target proximity, not an adjacent street', () => {
+  const h = createMapHarness();
+  const { approachMeters } = h.load('src/map/useApproach.ts');
+  const goal = [-99.88,19.79];
+  assert.ok(approachMeters(route,[-99.88014,19.79014],goal) <= 30);
+  assert.equal(approachMeters(route,[-99.89,19.8],[-99.89,19.8]), undefined);
+  assert.equal(approachMeters(route,goal,[-99.89,19.8]), undefined);
+  assert.equal(approachMeters(route,[-99.88,19.7905],goal), undefined);
+});
+
+test('driver arrival uses two cues once, expires on stale GPS and honors final turn', async () => {
+  const said:string[]=[];
+  const h=createMapHarness({reduced:true,externalOverrides:{'expo-speech':{
+    speak:(message:string)=>said.push(message),stop:async()=>{},
+  }}});
+  const {VoiceGuide}=h.load('src/features/driver/VoiceGuide.tsx');
+  const element=(meters:number,age=0,turn=false)=>{
+    const snapshot=state('IN_PROGRESS');
+    snapshot.location={coordinate:[-99.88014,19.79014],receivedAt:Date.now()-age};
+    const feature=turn ? {...route,properties:{vimaTurns:JSON.stringify([{offset:2045,point:[-99.88,19.79],turn:'turnRight'}])}} : route;
+    return React.createElement(VoiceGuide,{state:snapshot,route:feature,active:true,enabled:true,setEnabled:()=>{},approaching:meters});
+  };
+  const tree:ReactTestRenderer=await h.render(element(66));
+  try {
+    await h.flush();
+    for(const m of [55,22,21]) await h.act(async()=>tree.update(element(m)));
+    assert.equal(said.length,2);
+    assert.match(said[1]!,/Destino cercano/);
+    assert.match(JSON.stringify(tree.toJSON()),/Destino cerca/);
+    await h.act(async()=>tree.update(element(22,11000)));
+    assert.match(JSON.stringify(tree.toJSON()),/Esperando GPS/);
+    await h.act(async()=>tree.update(element(22,0,true)));
+    assert.match(JSON.stringify(tree.toJSON()),/Gira a la derecha/);
+  } finally { await h.act(async()=>tree.unmount()); }
+});
+
+test('arrival pin stays anchored with a static beacon when motion is reduced',async()=>{
+  for (const reduced of [true,false]) {
+    const h=createMapHarness({reduced});
+    const {MapPlacePin}=h.load('src/map/MapPlacePin.tsx');
+    const element=(nearby:boolean)=>React.createElement(MapPlacePin,{nearby,kind:'destination',place:{coordinate:[-99.88,19.79]}});
+    const tree:ReactTestRenderer=await h.render(element(false));
+    try {
+      assert.equal(tree.root.findAllByProps({testID:'arrival-beacon'}).length,0);
+      await h.act(async()=>tree.update(element(true)));
+      const marker=tree.root.findByType('MapLibreMarker' as never);
+      assert.deepEqual(marker.props.lngLat,[-99.88,19.79]);
+      assert.equal(marker.props.anchor,'bottom');
+      assert.ok(tree.root.findByProps({testID:'arrival-beacon'}));
+      assert.equal(tree.root.findAllByProps({testID:'arrival-pulse'}).length>0,!reduced);
+    } finally {await h.act(async()=>tree.unmount());}
+  }
+});

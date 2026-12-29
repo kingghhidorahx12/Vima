@@ -1,3 +1,4 @@
+import { useApproach, useNavigationFix } from '../../map/useApproach';
 import { driveView, roadAhead } from './travelDisplay';
 import { useSharedPoints } from '../../services/storage/sharedPoints';
 import { useArrivalEstimate } from './useArrivalEstimate';
@@ -78,6 +79,10 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const estimate = useArrivalEstimate(leg, guidance.route,
     tracking && usable && !guidance.status ? content.location?.coordinate : undefined,
     content.location?.receivedAt, guidance.seconds);
+  const approaching = useApproach(guidance.route, tracking && usable && !guidance.status ? content.location?.coordinate : undefined,
+    content.location?.receivedAt, (content.destination ?? content.pickup)?.coordinate);
+  const navigationFresh = useNavigationFix(tracking ? content.location?.receivedAt : undefined);
+  const nearEnd = approaching !== undefined && approaching <= 30;
   const height=viewport?.height ?? 0;
   const northUp=northLock===leg;
   const fast=live?.speed !== undefined && live.speed>65;
@@ -98,21 +103,21 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
       appearance={{ width: tracking ? 6 : 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
-    {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" id="driver-pickup" /> : null}
-    {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
+    {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" nearby={nearEnd} id="driver-pickup" /> : null}
+    {content.destination ? <MapPlacePin place={content.destination} kind="destination" nearby={nearEnd} id="driver-destination" /> : null}
 
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     {pinned && <View pointerEvents="none" style={{position:'absolute',top:carY-40,left:0,right:0,alignItems:'center'}}>
       <Image testID="driver-camera-car" source={drivingArtwork(state?.profile?.vehicle?.color)} resizeMode="contain"
         fadeDuration={0} style={{width:65,height:80}} />
     </View>}
-    {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} nearEnd={estimate?.minutes === 0} /> : null}
-    {tracking && usable && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
-      (estimate || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
+    {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} approaching={approaching} speed={live?.speed} /> : null}
+    {tracking && usable && navigationFresh && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
+      ((estimate && approaching === undefined && fresh) || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
         bottom:(viewport?.sheetHeight ?? 0)+14, alignItems:'flex-start'}}>
         <VimaText variant="bodyMedium" style={{backgroundColor:'#064C42', color:'#FFFFFF', fontWeight:'700', paddingHorizontal:14, paddingVertical:10, borderRadius:16, overflow:'hidden'}}>
-          {[live?.speed !== undefined ? live?.speed + ' km/h' : '', estimate?.minutes === 0 ? (content.destination ? "Destino cerca" : "Recogida cerca") : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
-            (estimate.meters/1000).toFixed(1) + ' km' : '', estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
+          {[live?.speed !== undefined ? live?.speed + ' km/h' : '', approaching !== undefined ? "" : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
+            (estimate.meters/1000).toFixed(1) + ' km' : '', approaching === undefined && estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
         </VimaText>
       </View> : null}
     <View pointerEvents="box-none" style={styles.theme}>

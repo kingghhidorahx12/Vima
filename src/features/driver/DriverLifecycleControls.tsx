@@ -34,7 +34,9 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
       {secondary ? <VimaText variant="caption">Disponible a los 5 minutos de confirmar la llegada.</VimaText> : null}
     </> : null}
     {state === 'IN_PROGRESS' ? <>
-      {primary ? <VimaText variant="bodySmall">Recorrido · {((life.meter?.distanceMeters ?? 0)/1000).toFixed(2)} km</VimaText> : null}
+      {primary ? <VimaText variant="bodySmall" style={{textAlign:'center', fontVariant:['tabular-nums']}}>
+        {finishing ? 'Confirmando el cierre…' : 'Recorrido · ' + ((life.meter?.distanceMeters ?? 0)/1000).toFixed(2) + ' km' + (queued ? ' · Sincronizando…' : '')}
+      </VimaText> : null}
       {secondary && pendingStops.length ? <VimaText variant="caption">{pendingStops.length} paradas pendientes de confirmar.</VimaText> : null}
       {primary && assignment.stops[nextStop] ? <VimaButton secondary label={`Completar parada: ${assignment.stops[nextStop]!.name}`}
         disabled={busy || finishing} onPress={() => onCommand({ name: 'complete_stop', stopIndex: nextStop })} /> : null}
@@ -42,8 +44,8 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         label={`Registrar extra: ${code}`} disabled={busy || finishing || pendingCommands.some(c => c.name === 'incur_addition' && c.code === code)} onPress={() => onCommand({ name: 'incur_addition', code })} />) : null}
       {primary && !confirmFinish ? <VimaButton label="Finalizar viaje" disabled={busy || finishing}
         onPress={() => setConfirmFinish(true)} /> : null}
-      {primary && confirmFinish ? <>
-        <VimaText variant="bodyMedium">¿Llegaste al destino acordado?</VimaText>
+      {primary && confirmFinish && !finishing ? <>
+        <VimaText variant="bodyMedium" style={{textAlign:'center'}}>¿Llegaste al destino acordado?</VimaText>
         <VimaText variant="bodySmall">El cierre anticipado calcula el importe según el recorrido y la tarifa mínima.</VimaText>
         <VimaButton label="Sí, llegué al destino" disabled={busy || finishing || nextStop !== assignment.stops.length}
           onPress={() => onCommand({ name: 'finish', kind: 'normal', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} />
@@ -61,7 +63,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
       {primary ? <VimaButton label="Efectivo recibido" disabled={busy || queued > 0 || !life.settlement} onPress={() => onCommand({ name: 'cash_received' })} /> : null}
       {secondary ? <VimaButton secondary label="Problema con el pago" disabled={busy || queued > 0} onPress={() => onCommand({ name: 'cash_problem' })} /> : null}
     </> : null}
-    {primary && queued > 0 ? <VimaText variant="caption">{finishing ? 'Confirmando el cierre…' : 'Sincronización pendiente…'}</VimaText> : null}
+    {primary && state !== 'IN_PROGRESS' && queued > 0 ? <VimaText variant="caption">{finishing ? 'Confirmando el cierre…' : 'Sincronización pendiente…'}</VimaText> : null}
     {secondary ? <VimaButton secondary label="Sincronizar viaje" disabled={busy} onPress={onSync} /> : null}
   </View>;
 }

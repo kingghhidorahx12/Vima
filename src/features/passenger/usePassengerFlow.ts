@@ -1,6 +1,6 @@
 import { samePickup, withinPickupArea } from '../../services/geospatial/pickup';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useCriticalTripCommand, tripKey, tripQueryOptions } from '../trip/queries';
 import { canRequest, isMatching, passengerPhase, passengerTrip, validDraft, validPlace, type OriginStatus, type PassengerGateway, type PassengerTrip, type Place, type RideQuote } from './model';
 import { requestPassengerRide } from './requests';
@@ -31,6 +31,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const [draftRevision, setDraftRevision] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const locked = useRef(false);
+  const [checkingPickup, setCheckingPickup] = useState(false);
   const [tripId, updateTripId] = useState<string>();
   const [identity] = useState(() => createPassengerIdentity(client, gateway, updateTripId));
   useEffect(() => { identity.resume(); return () => identity.dispose(); }, [identity]);
@@ -47,7 +48,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     void gateway.activeRequest!(controller.signal, { epoch: fence.epoch, expectedId: fence.expectedTripId }).then(incoming => {
       if (controller.signal.aborted || !identity.isCurrent(fence)) return;
       const active = identity.adoptTripIdentity(incoming, 'active_request_seed', fence);
-      if (active) { locked.current = false; setEditing(false); setConfirming(false); }
+      if (active) { setCheckingPickup(false); locked.current = false; setEditing(false); setConfirming(false); }
       bootstrapComplete.current = true; setActiveReady(true); setActiveError(undefined);
     }).catch(error => {
       if (!controller.signal.aborted && identity.isCurrent(fence)) { setActiveReady(false); setActiveError(error instanceof Error ? error : new Error('active_request_unavailable')); }
@@ -69,7 +70,13 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const selection = useRef<AbortController | undefined>(undefined);
   const [selectionError, setSelectionError] = useState<Error>();
   const [resolving, setResolving] = useState(false);
-  const location = useQuery({ queryKey: ['passenger', gateway.scope, 'location'], queryFn: async ({ signal }) => { try { return await gateway.locate(signal); } catch (e) { if (signal.aborted) throw e; return null; } }, retry: false,
+  const [locationIssue, setLocationIssue] = useState<'permission' | 'services' | 'accuracy' | 'timeout'>();
+  const location = useQuery({ queryKey: ['passenger', gateway.scope, 'location'], queryFn: async ({ signal }) => { try {
+      let issue: typeof locationIssue;
+      const result = await gateway.locate(signal, reason => { issue = reason; });
+      if (!signal.aborted) setLocationIssue(result ? undefined : issue);
+      return result;
+    } catch (e) { if (signal.aborted) throw e; setLocationIssue(undefined); return null; } }, retry: false,
     staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const recents = useQuery({ queryKey: ['passenger', gateway.scope, 'recents'], queryFn: ({ signal }) => gateway.recentPlaces(signal), retry: false });
   const favorites = useQuery({ queryKey: ['passenger', gateway.scope, 'favorites'],
@@ -169,7 +176,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const command = useCriticalTripCommand(gateway);
   const commandCurrent = command.variables?.reconciliation?.isCurrent() ?? false;
   const commandPending = commandCurrent && command.isPending;
-  const pending = requestPending || commandPending || resolving;
+  const pending = checkingPickup || requestPending || commandPending || resolving;
   const phase = useMatchingProjection(trip.data, passengerPhase(trip.data, editing, confirming, requestPending), gateway.source === 'server');
   const quoteGroupId = quote.data?.id;
   const routeChoices = useMemo(() => quote.data ? [quote.data, ...(quote.data.alternatives ?? [])] : [], [quote.data]);
@@ -307,16 +314,28 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       if (selection.current === controller) { selection.current = undefined; setResolving(false); }
     }
   };
+  // A refetch can outlive the route picker or a quote renewal.
+  const submitContext = useRef<string | undefined>(undefined);
+  const context = JSON.stringify([phase, draftRevision, selectedQuote?.id, field, connection]);
+  useLayoutEffect(() => {
+    submitContext.current = context;
+    return () => { submitContext.current = undefined; };
+  }, [context]);
   const submit = async () => {
     if (!activeReady || locked.current || phase !== 'confirm' || (ambiguousRequest ? connection !== 'online' || pending : !canRequest(selectedQuote, connection, pending, gateway))) return;
-    if (!ambiguousRequest && automatic && (location.isFetching || Date.now() - location.dataUpdatedAt > 30000)) {
-      const refreshed = await refreshLocation();
-      return refreshed.isError || !refreshed.data ? "gps-error" : "gps-updated";
-    }
     locked.current = true;
-    requestId.current ??= operationId(); // Keep on ambiguous failure/retry.
     const fence = identity.capture();
     try {
+      if (!ambiguousRequest && automatic && (location.isFetching || Date.now() - location.dataUpdatedAt > 30000)) {
+        setCheckingPickup(true);
+        const refreshed = await refreshLocation();
+        if (!identity.isCurrent(fence) || submitContext.current !== context) return;
+        setCheckingPickup(false);
+        if (refreshed.isError || !refreshed.data) return 'gps-error';
+        if (!origin || !samePickup(origin.coordinate, refreshed.data.coordinate)) return 'gps-updated';
+        if (!canRequest(selectedQuote, connection, false, gateway)) return;
+      }
+      requestId.current ??= operationId(); // Keep on ambiguous failure/retry.
       const confirmed = await request.mutateAsync({ snapshot: ambiguousRequest ? request.variables!.snapshot : selectedQuote!, fence, id: requestId.current });
       if (!identity.isCurrent(fence)) return;
       identity.adoptTripIdentity(confirmed.receipt, confirmed.origin, fence);
@@ -328,7 +347,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.code !== 'active_request_exists') requestId.current = null;
       // Ambiguous failures retain the original quote and request ID for reconciliation.
     }
-    finally { if (identity.isCurrent(fence)) locked.current = false; }
+    finally { if (identity.isCurrent(fence)) { locked.current = false; setCheckingPickup(false); } }
   };
   const preserveDraft = (previous: RideQuote | undefined) => {
     if (!previous) return;
@@ -405,7 +424,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     [...(geography.data ?? []), ...(recents.data ?? [])],
     currentFollowUp?.results ?? places.data,
     currentFollowUp || !places.isPlaceholderData ? search : undefined, searchBias) : [];
-  return { activeReady, activeError, phase, connection, quoteExpired, origin: displayOrigin, referenceOrigin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
+  return { locationIssue, checkingPickup, activeReady, activeError, phase, connection, quoteExpired, origin: displayOrigin, referenceOrigin, currentLocation: location.data ?? null, originStatus, destination, draftRevision, quote: activeQuote, quoteGroupId, routeChoices, chooseRoute, canChooseRoute, trip: trip.data, pending,
     refreshLocation, chooseFreshLocation, locationUpdatedAt: location.dataUpdatedAt, locationAvailable: !!location.data, locationLoading: location.isFetching, canUseCurrentLocation: validPlace(location.data),
     savedPicker, useCurrentLocationForSavedSlot, field, search, setSearch: (value: string) => {
       cancelSelection(); setFollowUpResults(undefined);

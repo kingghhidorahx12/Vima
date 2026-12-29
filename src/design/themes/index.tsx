@@ -18,6 +18,11 @@ export interface VimaThemeRoles {
   readonly disabledText: string;
   readonly positive: string;
   readonly positiveStrong: string;
+  readonly savedStar: string;
+  readonly savedWork: string;
+  readonly mapPlaces: string;
+  readonly mapLayers: string;
+  readonly mapRecenter: string;
   readonly positiveWash: string;
   readonly homeCardBacking: string;
   readonly passengerCanvas: string;

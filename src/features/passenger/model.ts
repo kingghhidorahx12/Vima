@@ -65,7 +65,7 @@ export interface PassengerGateway extends TripGateway, RealtimeTransport {
   readonly paymentReady?: boolean;
   readonly tripRequestAvailable?: boolean;
   readonly resolvePlaceMedia?: PlaceMediaResolver;
-  locate(signal?: AbortSignal): Promise<Place | null>;
+  locate(signal?: AbortSignal, unavailable?: (reason: 'permission' | 'services' | 'accuracy' | 'timeout') => void): Promise<Place | null>;
   recentPlaces(signal?: AbortSignal): Promise<readonly Place[]>;
   favoritePlaces?(signal?: AbortSignal): Promise<readonly Place[]>;
   saveFavorite?(place: Place, replaceId?: string): Promise<void>;

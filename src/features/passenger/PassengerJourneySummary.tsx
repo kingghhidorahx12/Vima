@@ -1,3 +1,4 @@
+import { ElementEntrance } from '../../motion/ElementEntrance';
 import { useEffect, useState } from 'react';
 import { useArrivalEstimate } from '../driver/useArrivalEstimate';
 import { StyleSheet, View } from 'react-native';
@@ -20,7 +21,7 @@ export function DestinationSummary({ place, resolveMedia }: { place: Place; reso
   </View>;
 }
 
-export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
+export function JourneyStatus({ trip, approaching }: { trip: PassengerTrip; approaching?: number }) {
   const theme = useVimaTheme(); const state = trip.requestState;
   const eta = trip.assignment?.etaMinutes;
   const [now, setNow] = useState(Date.now);
@@ -34,14 +35,27 @@ export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
   const estimate = useArrivalEstimate(trip.quote.id, trip.quote.route,
     state === 'IN_PROGRESS' && age !== undefined && age < 20 ? sample?.coordinate : undefined,
     sample?.capturedAt, trip.quote.durationMinutes*60);
-  const title = state === 'IN_PROGRESS' ? 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
+  const settlement = trip.lifecycle?.settlement;
+  const near = approaching !== undefined && approaching <= 30;
+  const title = state === 'IN_PROGRESS' ? near ? 'Destino cerca' : approaching !== undefined ? 'Ya casi llegas' : 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
     : state === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : 'Tu conductor va en camino';
-  return <View testID="passenger-journey-status" style={styles.heading} accessibilityLiveRegion="polite">
-    <VimaText variant="h3" style={styles.center}>{title}</VimaText>
-    {state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
+  return <ElementEntrance testID="passenger-journey-status"><View style={styles.heading} accessibilityLiveRegion="polite">
+    <ElementEntrance key={title} style={{alignItems:'center'}}>
+      {near && <VimaGlyph name="place" size={26} color={theme.roles.positiveStrong} />}
+      <VimaText variant="h3" style={styles.center}>{title}</VimaText>
+    </ElementEntrance>
+    {settlement && <View style={{paddingVertical:10,borderRadius:18,backgroundColor:theme.roles.positiveWash,alignItems:'center'}}>
+      <VimaText variant="caption">{settlement.kind === 'early' ? 'Cierre anticipado · Efectivo' : 'Total en efectivo · MXN'}</VimaText>
+      <VimaText variant="h2" style={{color:theme.roles.positiveStrong}}>
+        {new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(settlement.price.totalMinor / 100)}
+      </VimaText>
+    </View>}
+    {approaching !== undefined ? <VimaText variant="bodyMedium" style={[styles.center,{color:theme.roles.positiveStrong}]}>
+      {approaching < 5 ? 'A unos pasos' : 'A ' + approaching + ' m'}
+    </VimaText> : state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
       <VimaText variant="bodySmall" style={styles.center}>Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
       : estimate && <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign: 'center'}}>
-        {estimate.minutes === 0 ? 'Destino cerca' : [estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
+        {[estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
       </VimaText>}
     <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
       {state === 'IN_PROGRESS' ? `Hacia ${trip.quote.destination.name}` : state === 'PAYMENT_PENDING'
@@ -49,7 +63,7 @@ export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
           ? 'Comparte tu código al encontrarte con el conductor.' : eta === undefined ? 'Esperando información del conductor.'
             : eta > 0 ? `Tiempo estimado de recogida: ${eta} min` : 'El conductor está cerca del punto de recogida.'}
     </VimaText>
-  </View>;
+  </View></ElementEntrance>;
 }
 
 export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: () => void }) {

@@ -126,7 +126,7 @@ test('map controls use approved size, elevation, pressed surface and semantic ac
       const flat = (pressed: boolean) => Object.assign({}, ...control.props.style({ pressed }).filter(Boolean));
       assert.equal(flat(false).width, 44); assert.equal(flat(false).height, 44);
       assert.equal(flat(false).backgroundColor, '#FFFFFF');
-      assert.equal(flat(false).borderColor, '#00D68F');
+      assert.equal(flat(false).borderColor, '#6456A8');
       assert.deepEqual(flat(false).boxShadow, [{ offsetX: 0, offsetY: 8, blurRadius: 24,
         spreadDistance: 0, color: 'rgba(11, 15, 14, 0.1)' }]);
       assert.equal(flat(true).backgroundColor, '#F7F8F7');
@@ -232,4 +232,20 @@ test('QA release gate restores SecureStore and validates role without DevMenu; p
   await h.act(async()=>tree.unmount());h.client.clear();Reflect.set(globalThis,'__DEV__',true);
   if(previous === undefined) delete process.env.EXPO_PUBLIC_VIMA_VARIANT; else process.env.EXPO_PUBLIC_VIMA_VARIANT=previous;
  }
+});
+
+test('production map layer glyph keeps its own day and night accent', async () => {
+  for (const [themeName, expected] of [['light','#6456A8'],['dark','#B7A5FF']]) {
+    const h = createHarness({}, { themeName });
+    const { MapControls } = h.load('src/features/passenger/MapControls.tsx');
+    let tree!: renderer.ReactTestRenderer;
+    await h.act(async () => { tree = renderer.create(React.createElement(MapControls, {
+      available: true, roundedSquare: true, layers: { traffic: true, incidents: false }, open: false,
+      onOpen: () => {}, onToggle: () => {},
+    })); });
+    try {
+      const button = tree.root.findByProps({ accessibilityLabel: 'Capas del mapa' });
+      assert.equal(button.findByType('Image' as never).props.style.tintColor,expected);
+    } finally { await h.act(async () => tree.unmount()); }
+  }
 });

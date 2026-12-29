@@ -1339,3 +1339,31 @@ test('tapping a map landmark opens details and routes to the entrance instead of
     assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.destination.coordinate,point.entrance.coordinate);
   }finally{await h.act(async()=>tree.unmount());h.client.clear();fixture.controls.dispose();}
 });
+
+test('automatic pickup renewal submits once only when the confirmed coordinates still match', async () => {
+  for (const moved of [false,true]) {
+    let fixes=0, requests=0;
+    const gps={...fixturePlaces[0]!,id:'current-location:here'};
+    const fixture=createPassengerFixtureGateway(clock,{locate:async()=> ++fixes>1 && moved ? fixturePlaces[2]! : gps});
+    const gateway: PassengerGateway={...fixture.gateway,request:async(...args)=>{
+      requests++;
+      return fixture.gateway.request(...args);
+    }};
+    const h=createHarness();
+    const tree: ReactTestRenderer=await h.render(gateway);
+    const original=Date.now;
+    try {
+      await settle(h);
+      await h.act(async()=>press(tree,fixturePlaces[1]!.name+', '+fixturePlaces[1]!.address));
+      await settle(h);
+      await h.act(async()=>press(tree,'Confirmar ubicaciones'));
+      await settle(h);
+      Date.now=()=>original()+31000;
+      await h.act(async()=>press(tree,'Solicitar viaje'));
+      await settle(h);
+      assert.equal(fixes,2);
+      assert.equal(requests,moved ? 0 : 1);
+      assert.equal(h.mounted.alerts.length,moved ? 1 : 0);
+    } finally { Date.now=original; await h.act(async()=>tree.unmount()); fixture.controls.dispose(); }
+  }
+});

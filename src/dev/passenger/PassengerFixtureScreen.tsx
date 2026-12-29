@@ -14,7 +14,7 @@ import { useVimaTheme } from '../../design/themes';
 
 export default function PassengerFixtureScreen() {
   if (!__DEV__) throw new Error('Passenger fixtures are development-only');
-  const [fixture] = useState(() => createPassengerFixtureGateway(undefined, { locate: locateCurrentPlace }));
+  const [fixture] = useState(() => createPassengerFixtureGateway(undefined, { locate: signal => locateCurrentPlace(signal) }));
   const [expanded, setExpanded] = useState(false);
   const [outcome, setOutcome] = useState<FixtureOutcome>('prolonged');
   const [notice, setNotice] = useState('');

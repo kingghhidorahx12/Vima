@@ -19,6 +19,8 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
   const mounted = { map: 0, unmountedMap: 0, sheet: 0, haptics: [], keyboardDismiss: 0, blur: 0, inputFocused: false };
   const root = path.resolve(__dirname, '../..');
   const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'Image', 'ActivityIndicator', 'Modal'].map((name) => [name, name]));
+  mounted.alerts = [];
+  native.Alert = { alert: (title, message) => mounted.alerts.push({ title, message }) };
   native.useWindowDimensions = () => ({ width: 393, height: 852, scale: 3, fontScale: 1 });
   native.StyleSheet = { create: (styles) => styles, hairlineWidth: 1 / 3,
     absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } };

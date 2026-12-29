@@ -2,7 +2,20 @@
 
 Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recibo, sin reiniciar ni requerir instrucciones externas. Escala de referencia de diseño: 100 pasajeros y 10 conductores, sin afirmar capacidad probada.
 
+## Prueba de dos teléfonos del 29 de diciembre · A2, A4, A5, A6 y B3
+
+- A2. El aviso del pasajero a 02:53 era una renovación de GPS que siempre exigía otra pulsación. Se distingue permiso, servicio apagado y señal insuficiente. Se conserva la carrera entre la lectura reciente y el GPS. Al revisar puntos se renueva una lectura automática antigua. Tras 30 s la solicitud vuelve a comprobarla y solo continúa con coordenadas idénticas, borrador vigente y tarifa válida. Se conservan el pin manual y los reintentos de una solicitud incierta.
+- A4. Tras el rechazo de la primera acción a 01:49 seguían visibles controles activos. Una oferta declarada inactiva o inexistente queda bloqueada por ID. No se pudo atribuir el rechazo original a una causa del servidor. El texto de recogida ya distingue al pasajero.
+- A5 y B3. Menos altura variable durante la marcha, nombre del destino en Opciones, avisos de maniobras encadenadas y distancia de anticipación ajustada por velocidad. La guía solo describe continuidad recta cuando hay una indicación lejana y el tramo siguiente la respalda.
+- Llegada. Hasta 80 m se muestra aproximación. Hasta 30 m se destaca el pin con un pulso breve y un halo estático, sin pulso con movimiento reducido. Exige GPS de menos de 10 s, avance inequívoco y proximidad tanto por ruta como al pin. La voz respeta el giro pendiente. El aviso no confirma llegada, no altera los 150 m de recogida y no liquida el viaje.
+- A6. Un título por estado y total de la liquidación junto al aviso de efectivo. Conservar confirmación del conductor y recibo del servidor.
+- Validación local. Suite completa inicial 537/539. Se centralizaron los acentos de mapa y guardados y se actualizó la expectativa de borde de Capas al morado ya publicado. Las dos regresiones quedaron en verde al repetir los archivos afectados, 23/23 de tema, acciones y mapas y 8/8 de presentación con caso adicional día/noche. TypeScript, lint, worklets, splash, aislamiento Android y diff-check correctos. Exportación Hermes 0.0.4 con Gateway productivo. Sin cambios en el servidor.
+- Validación física pendiente. Probar en dos Android con permisos y GPS desactivados y recuperados, solicitud con ubicación idéntica y cambiada, oferta caducada y nueva, último giro, calle paralela, pérdida de GPS, llegada y cierre con efectivo. Comparar día, noche y movimiento reducido. Verificar desfase del coche con video y muestras sincronizadas antes de atribuirlo a la cámara.
+
 ## Punto de partida · 29 diciembre 2026
+
+- OTA 01a2c291-8873 (e78c097): la adquisición de ubicación acepta una lectura en caché de hasta 5 s con precisión válida mientras espera GPS. Prueba física pendiente. El endpoint /ready respondió en 6.4 s y después en 0.31 s desde la computadora; esto no identifica la causa de la espera de sesión en Android.
+- La suite completa y la prueba física se reservan para el cierre de la etapa. Mantener verificaciones específicas para cambios que afecten cuentas, ubicación, viajes o cobros antes de publicar.
 
 - Última versión revisada: 4cc5a3e, OTA 01a2c27e-0f28, runtime 0.0.4. Arte de apertura publicado, 86 pruebas focales aprobadas en esa entrega. El usuario aprobó el rumbo visual. No se ha verificado la apertura nocturna en el video.
 - SVID_20261229_095332_1.mp4, tiempos de grabación aproximados: 06–12 s verificando cuenta, 17–20 s recuperando viaje, 22 s mapa sin posición, 30 s aviso de fallo, 35 s nuevo intento, 41 s punto visible, 59 s buscador. No hay evidencia de la causa de red ni de la exactitud del punto.
