@@ -24,9 +24,10 @@ const artwork = {
   'vima-mall': require('../../assets/vima-mobility/mall.png'),
 };
 
-export function LocalLandmarks({ onSelect, personal = [] }: { center?: Coordinate; onSelect?:(place:Place)=>void; personal?: readonly Place[] }) {
+export function LocalLandmarks({ categories, onSelect, personal = [] }: { categories?:readonly string[]; center?: Coordinate; onSelect?:(place:Place)=>void; personal?: readonly Place[] }) {
   const places = [...personal,...approvedLocalPlaces];
   const features = places.flatMap(place => {
+    if(categories && !categories.includes(place.category ?? 'other')) return [];
     const icon = place.category === 'fuel' ? 'vima-fuel' : place.category === 'place_of_worship' ? 'vima-sanctuary' :
       place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' :
       Object.hasOwn(artwork,'vima-'+place.category) ? 'vima-'+place.category : null;

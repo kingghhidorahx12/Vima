@@ -712,3 +712,26 @@ test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coor
       p.geometry.coordinates[0] === -99.87296 && p.geometry.coordinates[1] === 19.79821));
   } finally { await h.act(async () => tree.unmount()); }
 });
+
+test('placing a point keeps existing icons visible without intercepting the pin gesture',async()=>{
+  const h=createMapHarness();
+  const {PassengerMap}=h.load('src/features/passenger/PassengerMap.tsx');
+  const bank={id:'bank',category:'bank',name:'Banco',address:'Centro',coordinate:[-99,19]};
+  const scene=(placingPoint:boolean,pointCategories?:string[])=>React.createElement(PassengerMap,{
+    pointCategories,placingPoint,personalPoints:[bank],onPointPress:()=>{},home:false,ready:true,searchPresentationActive:true,
+    origin:null,destination:null,sheetHeight:220,config:{viewport:()=>({center:bank.coordinate,zoom:12})}
+  });
+  const tree:ReactTestRenderer=await h.render(scene(true));
+  const landmarks=()=>tree.root.findAllByType('MapLibreSource' as never).filter(n=>n.props.id==='vima-landmarks');
+  try {
+    const source=landmarks()[0]!;
+    assert.equal(source.props.onPress,undefined);
+    assert.ok(JSON.parse(source.props.data).features.some((f:{properties:{placeId:string}})=>f.properties.placeId===bank.id));
+    await h.act(async()=>tree.update(scene(true,['bank'])));
+    assert.deepEqual(JSON.parse(landmarks()[0]!.props.data).features.map((f:{properties:{placeId:string}})=>f.properties.placeId),['bank']);
+    await h.act(async()=>tree.update(scene(true,[])));
+    assert.equal(landmarks().length,0);
+    await h.act(async()=>tree.update(scene(false)));
+    assert.equal(landmarks().length,0);
+  } finally {await h.act(async()=>tree.unmount());}
+});

@@ -1257,6 +1257,14 @@ test('personal map point can be selected directly and does not submit a public c
     await harness.act(async () => press(tree,'Agregar punto de interés'));
     await settle(harness);
     assert.ok(tree.root.findByProps({testID:'passenger-fixed-pin'}));
+    await harness.act(async()=>press(tree,'Filtrar lugares'));
+    await harness.act(async()=>press(tree,'Ninguno'));
+    await harness.act(async()=>tree.root.findByProps({accessibilityLabel:'Banco'}).props.onPress());
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.pointCategories,['bank']);
+    await harness.act(async()=>press(tree,'Todos'));
+    await harness.act(async()=>press(tree,'Ver mapa'));
+    assert.ok(nativeNode(tree,'PassengerMapContent').props.pointCategories.length>1);
+    assert.equal(nativeNode(tree,'PassengerMapContent').props.placingPoint,true);
     await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onPress({nativeEvent:{lngLat:[-99.82,19.82]}}));
     await harness.act(async () => press(tree,'Continuar'));
     await harness.act(async () => press(tree,'Gasolinera  ▾'));
@@ -1265,6 +1273,7 @@ test('personal map point can be selected directly and does not submit a public c
     harness.projection.unproject=()=>[-99.821,19.82];
     await harness.act(async()=>press(tree,'Marcar acceso vehicular'));
     await settle(harness);
+    assert.equal(nativeNode(tree,'PassengerMapContent').props.placingPoint,true);
     assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,[-99.82,19.82]);
     await harness.act(async()=>press(tree,'Continuar'));
     assert.equal(nativeNodes(tree,'TextInput').some(n=>n.props.accessibilityLabel==='Calle de acceso'),false);

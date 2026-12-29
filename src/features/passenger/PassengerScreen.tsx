@@ -144,8 +144,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
   const personal = usePersonalPoints(gateway.scope.startsWith('vima-geospatial-live:') ? gateway.scope.slice('vima-geospatial-live:'.length) : undefined);
   const catalog = usePublishPoints(personal.points);
+  const [pointCategories,setPointCategories]=useState(()=>Object.keys(pointTypes));
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const pointQuery=pointSearch(flow.search);
-  const visiblePoints=catalog.points.filter(p=>pointSearch([p.name,p.address,pointTypes[p.category]].join(' ')).includes(pointQuery)).slice(0,pointQuery?20:3);
+  const visiblePoints=catalog.points.filter(p=>pointCategories.includes(p.category) && pointSearch([p.name,p.address,pointTypes[p.category]].join(' ')).includes(pointQuery)).slice(0,pointQuery?20:3);
   const [chooseCategory,setChooseCategory] = useState(false);
   const [building,setBuilding]=useState<Coordinate>();
   const [entrance,setEntrance]=useState<Coordinate>();
@@ -907,11 +909,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             width={mapWidth} top={topChromeOcclusion} onHeightChange={reportRouteCardsHeight} /> : null}
-        mapContent={<PassengerMap onPointPress={homeFloatingSearch && !flow.pending ? setDetail : undefined} personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
+        mapContent={<PassengerMap pointCategories={pointCategories} onPointPress={homeFloatingSearch && !flow.pending ? setDetail : undefined} personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
           alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
-          ready={mapReady} searchPresentationActive={flow.field !== null}
+          ready={mapReady} placingPoint={!!flow.field && searchAction === 'contribute-map'} searchPresentationActive={flow.field !== null}
           recenter={recenter} fitRoute={routeFit} northRequest={northRequest} layers={mapLayers} displayKeyAvailable={hasDisplayKey} active={focused}
           adjustment={adjusting ? {reference:adjusting.coordinate, meters:pickupAdjustmentMaxMeters, outside} : undefined}
           manualSelection={placingEntrance && building && searchAction==='contribute-map' ? {coordinate:building,kind:'origin'} : !privatePoint && searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
@@ -956,6 +958,41 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             onPressIn={backPress.onPressIn} onPressOut={backPress.onPressOut} onPress={goBack}
             style={({ pressed }) => [styles.headerSide, { backgroundColor: theme.roles.elevatedSurface },
               pressed && presentation.pressed]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable></Animated.View> : null}
+        {(homeFloatingSearch || (!!flow.field && searchAction==='contribute-map')) && <Pressable
+          accessibilityRole="button" accessibilityLabel="Filtrar lugares" onPress={()=>setFiltersOpen(true)}
+          style={[presentation.floating,{flexShrink:1,marginHorizontal:8,minHeight:44,borderRadius:22,paddingHorizontal:14,
+            backgroundColor:theme.roles.elevatedSurface,justifyContent:'center'}]}>
+          <VimaText variant="bodySmall" style={{color:theme.roles.positiveStrong,textAlign:'center'}}>
+            {pointCategories.length===Object.keys(pointTypes).length?'Lugares':'Lugares · '+pointCategories.length}
+          </VimaText>
+        </Pressable>}
+        {filtersOpen && <Modal transparent animationType="none" onRequestClose={()=>setFiltersOpen(false)}>
+          <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,30,35,0.32)',padding:16,paddingBottom:bottomInset+16}}>
+            <Pressable accessibilityLabel="Cerrar filtros" style={StyleSheet.absoluteFill} onPress={()=>setFiltersOpen(false)}/>
+            <View style={{maxHeight:'82%',padding:16,gap:12,borderRadius:26,backgroundColor:theme.roles.elevatedSurface}}>
+              <VimaText variant="h3" style={styles.center}>Lugares en el mapa</VimaText>
+              <View style={{flexDirection:'row',gap:10}}>
+                <VimaButton style={styles.fill} compact secondary label="Todos" onPress={()=>setPointCategories(Object.keys(pointTypes))}/>
+                <VimaButton style={styles.fill} compact secondary label="Ninguno" onPress={()=>setPointCategories([])}/>
+              </View>
+              <ScrollView style={{flexShrink:1}}>
+                {Object.entries(pointTypes).map(([key,label])=>{
+                  const checked=pointCategories.includes(key);
+                  return <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{checked}}
+                    onPress={()=>setPointCategories(current=>current.includes(key)?current.filter(k=>k!==key):[...current,key])}
+                    style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:8}}>
+                    <View style={{width:24,height:24,borderRadius:8,borderWidth:1,borderColor:checked?theme.roles.positiveStrong:theme.roles.textSecondary,
+                      backgroundColor:checked?theme.roles.locationWash:'transparent',alignItems:'center',justifyContent:'center'}}>
+                      {checked && <VimaGlyph name="check" size={16} color={theme.roles.positiveStrong}/>}
+                    </View>
+                    <VimaText variant="bodyMedium" style={styles.fill}>{label}</VimaText>
+                  </Pressable>;
+                })}
+              </ScrollView>
+              <VimaButton label="Ver mapa" onPress={()=>setFiltersOpen(false)}/>
+            </View>
+          </View>
+        </Modal>}
         <View style={styles.themeToggle}><VimaThemeToggle segmented touchSize={44} /></View>
       </View>
       {confirmationPillVisible || assignment ? <FloatingScreenTitle
