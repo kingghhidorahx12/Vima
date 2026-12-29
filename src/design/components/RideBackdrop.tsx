@@ -1,12 +1,15 @@
 import { Image, View, StyleSheet } from 'react-native';
 import { useVimaTheme } from '../themes';
 
+export const panelGeometry = { inset: 12, rise: 34, backingHeight: 84, crownHeight: 58, overlap: 8 } as const;
+const crownTop = -12;
+
 export function RideBackdrop({bottom=0}:{bottom?:number}) {
   const theme=useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image testID="ride-panel-backing" accessible={false} fadeDuration={0}
       source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
-      style={{position:'absolute',top:-32,left:'5%',width:'90%',height:62,tintColor:theme.roles.homeCardBacking}}/>
+      style={{position:'absolute',top:crownTop-panelGeometry.rise,left:panelGeometry.inset,right:panelGeometry.inset,width:undefined,height:panelGeometry.backingHeight,tintColor:theme.roles.homeCardBacking}}/>
     <View testID="ride-card" style={[styles.body,{bottom,backgroundColor:theme.roles.passengerPanel}]} />
     <Image testID="ride-panel-crown" accessible={false} fadeDuration={0}
       source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"
@@ -15,7 +18,7 @@ export function RideBackdrop({bottom=0}:{bottom?:number}) {
 }
 
 const styles=StyleSheet.create({
-  crown: { position:'absolute',top:-12,left:0,width:'100%',height:46 },
-  body: { position:'absolute',left:0,right:0,top:26,borderRadius:26,borderTopLeftRadius:0,borderTopRightRadius:0,
+  crown: { position:'absolute',top:crownTop,left:0,width:'100%',height:panelGeometry.crownHeight },
+  body: { position:'absolute',left:0,right:0,top:crownTop+panelGeometry.crownHeight-panelGeometry.overlap,borderRadius:26,borderTopLeftRadius:0,borderTopRightRadius:0,
     boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 14, color: 'rgba(7,50,50,0.24)' }] },
 });

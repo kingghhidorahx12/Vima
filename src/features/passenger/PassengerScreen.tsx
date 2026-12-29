@@ -1,5 +1,5 @@
 import { landmarkArtwork } from '../../map/landmarkArtwork';
-import { RideBackdrop } from '../../design/components/RideBackdrop';
+import { RideBackdrop, panelGeometry } from '../../design/components/RideBackdrop';
 import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
 import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
 import { usePublishPoints } from '../../services/storage/sharedPoints';
@@ -82,10 +82,10 @@ const confirmationPillHeight = 40;
 const homeSearchHeight = 44;
 const passengerPanelTopRadius = 40;
 const homeCardInset = 10;
-const homeBackingInset = homeCardInset + 12;
+const homeBackingInset = homeCardInset + panelGeometry.inset;
 const homeCardBottomGap = 20;
 const homeCardCrownTop = 40;
-const homeCardCrownHeight = 58;
+const homeCardCrownHeight = panelGeometry.crownHeight;
 const homeShortcutSize = 44;
 
 export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }: PassengerScreenProps) {
@@ -1269,12 +1269,12 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homeBacking: { position: 'absolute', top: 6, left: homeBackingInset, right: homeBackingInset },
-  homeBackingImage: { width: '100%', height: 84 },
+  homeBacking: { position: 'absolute', top: homeCardCrownTop - panelGeometry.rise, left: homeBackingInset, right: homeBackingInset },
+  homeBackingImage: { width: '100%', height: panelGeometry.backingHeight },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
   // The crown reaches vertical sides at 50 dp and overlaps the body by 8 dp.
-  homePanelBackground: { position: 'absolute', top: homeCardCrownTop + homeCardCrownHeight - 8,
+  homePanelBackground: { position: 'absolute', top: homeCardCrownTop + homeCardCrownHeight - panelGeometry.overlap,
     left: homeCardInset, right: homeCardInset, bottom: homeCardBottomGap,
     borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
     boxShadow: [

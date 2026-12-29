@@ -544,7 +544,9 @@ test('review and confirmation put one green address panel first in the sheet con
     await settle(); await press(tree, '¿A dónde vamos?');
     await press(tree, `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`);
     checkAddresses();
-    assert.equal(style(id(tree, 'ride-panel-crown')).top, -12);
+    const crown=style(id(tree, 'ride-panel-crown'));
+    const backing=style(id(tree, 'ride-panel-backing'));
+    assert.deepEqual([crown.top,crown.height,crown.top-backing.top,backing.height,backing.left,backing.right],[-12,58,34,84,12,12]);
     assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     assert.equal(style(id(tree, 'ride-card')).bottom, 10);
     assert.equal(style(host(tree, 'SheetBoundary')).borderBottomLeftRadius ?? 0, 0);
