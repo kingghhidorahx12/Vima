@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react';
+import { RideBackdrop } from './RideBackdrop';
 import { StyleSheet, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -126,8 +127,8 @@ export function VimaRideSheet({ children, style, floating = false, interaction, 
         style={[theme.surfaces.sheet, interaction?.height ? [styles.overlay, { height: fixedViewport ? restHeight : interaction.height }] : null,
           style, floating && styles.frame, (!interaction?.height && (!open || waitForGeometry) || fixedViewport && !open) ? { display: 'none' } : null, animatedStyle]}>
         <Animated.View testID="vima-ride-sheet-viewport" pointerEvents={contentOnly ? 'box-none' : 'auto'}
-          style={floating === 'passenger' ? [styles.passenger, viewportStyle] : floating ? [styles.card, { backgroundColor: theme.roles.passengerPanel }, viewportStyle] : viewportStyle}>
-          {backdrop}
+          style={floating === 'passenger' ? [styles.passenger, viewportStyle] : floating ? [styles.card, viewportStyle] : viewportStyle}>
+          {backdrop ?? (floating ? <RideBackdrop /> : null)}
           {header ? <GestureDetector gesture={pan}><Animated.View testID="vima-ride-sheet-header-slot"
             pointerEvents={contentOnly ? 'box-none' : 'auto'} accessible={canAdjust || undefined}
             accessibilityRole={canAdjust ? 'adjustable' : undefined} accessibilityLabel={canAdjust ? adjustableHeaderLabel : undefined}
@@ -142,6 +143,5 @@ export function VimaRideSheet({ children, style, floating = false, interaction, 
 const styles = StyleSheet.create({
   passenger: { marginHorizontal: 10 },
   frame: { overflow: 'visible', backgroundColor: 'transparent', borderWidth: 0, boxShadow: [], elevation: 0 },
-  card: { marginHorizontal: 10, borderRadius: 26, overflow: 'hidden',
-    boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 14, color: 'rgba(7,50,50,0.24)' }] },
+  card: { marginHorizontal: 10, borderRadius: 26, overflow: 'visible' },
   overlay: { position: 'absolute', bottom: 0, left: 0, right: 0 } });

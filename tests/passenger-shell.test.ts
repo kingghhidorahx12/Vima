@@ -535,8 +535,8 @@ test('review and confirmation put one green address panel first in the sheet con
       assert.notEqual(row.props.disabled, true);
       assert.equal(typeof row.props.onPress, 'function');
     }
-    assert.match(origin.findByType('Image' as never).props.source, /pickup.png$/);
-    assert.match(destination.findByType('Image' as never).props.source, /arrival.png$/);
+    assert.equal(style(origin.findByProps({testID:'vima-pin-head'})).backgroundColor,'#111416');
+    assert.equal(style(destination.findByProps({testID:'vima-pin-head'})).backgroundColor,'#008861');
     assert.match(origin.props.accessibilityLabel, /^Origen/);
     assert.match(destination.props.accessibilityLabel, /^Destino /);
   };
@@ -544,6 +544,7 @@ test('review and confirmation put one green address panel first in the sheet con
     await settle(); await press(tree, '¿A dónde vamos?');
     await press(tree, `${fixturePlaces[1]!.name}, ${fixturePlaces[1]!.address}`);
     checkAddresses();
+    assert.equal(style(id(tree, 'ride-panel-crown')).top, -12);
     assert.equal(style(id(tree, 'ride-card')).borderRadius, 26);
     assert.equal(style(id(tree, 'ride-card')).bottom, 10);
     assert.equal(style(host(tree, 'SheetBoundary')).borderBottomLeftRadius ?? 0, 0);
@@ -967,7 +968,9 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(id(tree, 'passenger-sheet-content').findAll(n => n.props.testID === 'passenger-home-search').length, 0);
       assert.equal(style(host(tree, 'SheetBoundary')).overflow, 'visible');
       assert.equal(style(host(tree, 'SheetBoundary')).backgroundColor, 'transparent');
-      const themeButton = chrome.findByType('Pressable' as never);
+      const buttons = chrome.findAllByType('Pressable' as never);
+      assert.ok(buttons.some(n=>n.props.accessibilityLabel==='Filtrar lugares'));
+      const themeButton = buttons.find(n=>n.props.accessibilityLabel==='Cambiar a modo oscuro')!;
       assert.equal(themeButton.props.accessibilityLabel, 'Cambiar a modo oscuro');
       assert.equal(restingStyle(themeButton).width, 78); assert.equal(restingStyle(themeButton).height, 44);
       const themeTrack = style(id(tree, 'vima-theme-track'));

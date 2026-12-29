@@ -55,6 +55,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     return () => controller.abort();
   }, [identity, gateway, needsBootstrap, connection, bootstrapAttempt]);
   const [field, setField] = useState<'origin' | 'destination' | null>(null);
+  const [replaceFavorite,setReplaceFavorite]=useState<string>();
   const [savedPicker, setSavedPicker] = useState<SavedSlot | 'favorite' | null>(null);
   const [search, setSearch] = useState('');
   const [searchCoordinator] = useState(() => createSearchCoordinator(approvedLocalPlaces));
@@ -206,7 +207,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     try {
       if (savedPicker === 'favorite') {
         if (!gateway.saveFavorite) throw new Error('favorites_unavailable');
-        await gateway.saveFavorite(value);
+        await gateway.saveFavorite(value,replaceFavorite);
         await client.invalidateQueries({ queryKey: ['passenger', gateway.scope, 'favorites'] });
       } else {
         if (!gateway.saveSavedSlot) throw new Error('saved_slots_unavailable');
@@ -435,10 +436,10 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       cancelSelection(); gateway.closePlaces?.(); searchCoordinator.clear(); setFollowUpResults(undefined); setField(target); setSearch('');
       setSavedPicker(null);
     },
-    openSavedPicker: (target: SavedSlot | 'favorite') => {
+    openSavedPicker: (target: SavedSlot | 'favorite', replaceId?: string) => {
       if (pending || ambiguousRequest || isMatching(phase) || phase === 'assigned') return;
       cancelSelection(); gateway.closePlaces?.(); searchCoordinator.clear(); setFollowUpResults(undefined);
-      setSavedPicker(target); setField('destination'); setSearch('');
+      setReplaceFavorite(replaceId); setSavedPicker(target); setField('destination'); setSearch('');
     },
     closeField: () => { cancelSelection(); gateway.closePlaces?.(); searchCoordinator.clear(); setField(null); setSavedPicker(null); },
     retry: () => { if (activeError) { setBootstrapAttempt(value => value + 1); return; }

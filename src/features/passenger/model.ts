@@ -68,7 +68,7 @@ export interface PassengerGateway extends TripGateway, RealtimeTransport {
   locate(signal?: AbortSignal): Promise<Place | null>;
   recentPlaces(signal?: AbortSignal): Promise<readonly Place[]>;
   favoritePlaces?(signal?: AbortSignal): Promise<readonly Place[]>;
-  saveFavorite?(place: Place): Promise<void>;
+  saveFavorite?(place: Place, replaceId?: string): Promise<void>;
   removeFavorite?(canonicalId: string): Promise<void>;
   recordConfirmedDestination?(place: Place): Promise<void>;
   savedSlots?(signal?: AbortSignal): Promise<{ home: Place | null; work: Place | null }>;

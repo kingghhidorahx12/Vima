@@ -1,3 +1,4 @@
+import { RideBackdrop } from '../../design/components/RideBackdrop';
 import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
 import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
 import { usePublishPoints } from '../../services/storage/sharedPoints';
@@ -435,10 +436,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     const draft = await flow.schedule();
     if (draft) { setReviewedDraft(undefined); boundaries.schedule(draft); }
   };
-  const openSavedPicker = (target: 'home' | 'work' | 'favorite') => {
+  const openSavedPicker = (target: 'home' | 'work' | 'favorite', replaceId?:string) => {
     dismissKeyboard(); setRouteFitRequestId(undefined); setIncident(null);
     setMapUserControlled(false);
-    setSearchAction('results'); setSelectedCoordinate(null); flow.openSavedPicker(target);
+    setSearchAction('results'); setSelectedCoordinate(null); flow.openSavedPicker(target,replaceId);
   };
   const toggleMapLayer = (layer: keyof TrafficLayerPreferences) => {
     const next = { ...mapLayers, [layer]: !mapLayers[layer] };
@@ -529,9 +530,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         style={[styles.detachedPanelBackground,
           { height: headerHeight, backgroundColor: theme.roles.passengerPanel }]} /> : null}
       {homeFloatingSearch ? <View testID="passenger-saved-place-buttons" style={styles.quickRow}>
-        <QuickPlace label="Casa" icon="home"
+        <QuickPlace label="Casa" onLongPress={()=>setHomePanel('favorites')} icon="home"
           onPress={() => flow.savedSlots.home ? choosePlace(flow.savedSlots.home, 'destination') : openSavedPicker('home')} />
-        <QuickPlace label="Trabajo" icon="work" raised
+        <QuickPlace label="Trabajo" onLongPress={()=>setHomePanel('favorites')} icon="work" raised
           onPress={() => flow.savedSlots.work ? choosePlace(flow.savedSlots.work, 'destination') : openSavedPicker('work')} />
         <QuickPlace label="Favoritos" icon="star" onPress={() => setHomePanel('favorites')} />
       </View> : null}
@@ -751,16 +752,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           }} />
       </> : flow.phase === 'home' && homePanel === 'favorites' ? <>
         <TextAction label="Volver" onPress={() => setHomePanel('home')} />
-        {flow.favorites.map(place => <View key={place.id}>
-          <PlaceRow place={place} resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place, 'destination')} />
-          <TextAction danger label={`Eliminar ${place.name}`} onPress={() => { void flow.removeFavorite(place.canonicalId ?? place.id); }} />
-        </View>)}
-        <VimaButton secondary label="Agregar favorito" onPress={() => openSavedPicker('favorite')} />
         <VimaText variant="bodyMedium" accessibilityRole="header">Lugares guardados</VimaText>
         <SavedSlotEntry label="Casa" place={flow.savedSlots.home} onChange={() => openSavedPicker('home')}
           onRemove={() => { void flow.removeSavedSlot('home'); }} />
         <SavedSlotEntry label="Trabajo" place={flow.savedSlots.work} onChange={() => openSavedPicker('work')}
           onRemove={() => { void flow.removeSavedSlot('work'); }} />
+        {flow.favorites.map(place => <View key={place.id}>
+          <PlaceRow place={place} resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place, 'destination')} />
+          <TextAction label="Cambiar ubicación" onPress={()=>openSavedPicker('favorite',place.canonicalId ?? place.id)} />
+          <TextAction danger label={`Eliminar ${place.name}`} onPress={() => { void flow.removeFavorite(place.canonicalId ?? place.id); }} />
+        </View>)}
+        <VimaButton secondary label="Agregar favorito" onPress={() => openSavedPicker('favorite')} />
       </> : flow.phase === 'home' && homePanel === 'recents' ? <>
         <TextAction label="Volver" onPress={() => setHomePanel('home')} />
         {flow.recents.map(place => <PlaceRow key={place.id} place={place} rich presentation="list" resolveMedia={gateway.resolvePlaceMedia}
@@ -927,8 +929,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
           sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
         sheet={{ interaction, header, floating: homeFloatingSearch ? false : 'passenger',
-          backdrop: homeFloatingSearch ? <HomeBackdrop /> : <View pointerEvents="none" testID="ride-card"
-            style={[styles.rideCard, { backgroundColor: theme.roles.passengerPanel }]} />,
+          backdrop: homeFloatingSearch ? <HomeBackdrop /> : <RideBackdrop bottom={10} />,
           onSnap: homeFloatingSearch ? settleHome : undefined,
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
           style: styles.detachedSheet, onVisibleHeightChange: reportVisibleSheetHeight }}
@@ -1157,13 +1158,13 @@ function SavedSlotEntry({ label, place, onChange, onRemove }: { label: string; p
       {place ? <TextAction danger label="Eliminar" onPress={onRemove} /> : null}</View>
   </View>;
 }
-function QuickPlace({ label, icon, onPress, raised = false }: {
-  label: string; icon: VimaGlyphName; onPress: () => void; raised?: boolean;
+function QuickPlace({ label, icon, onPress, onLongPress, raised = false }: {
+  label: string; icon: VimaGlyphName; onPress: () => void; onLongPress?:()=>void; raised?: boolean;
 }) {
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   return <ElementEntrance style={[styles.quickItem, raised && styles.raisedQuickItem]}><Animated.View style={feedback.style}><Pressable
-    accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress} accessibilityHint={onLongPress ? "Mantén pulsado para editar tus lugares" : undefined}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.quickPlace, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
     <VimaGlyph name={icon} color={theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
@@ -1209,8 +1210,6 @@ const styles = StyleSheet.create({
     textAlign: 'center' },
 
   rideViewport: { marginHorizontal: 1, paddingBottom: 10, overflow: 'hidden', borderRadius: 24 },
-  rideCard: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 10, borderRadius: 26,
-    boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 14, color: 'rgba(7,50,50,0.24)' }] },
   detachedSheet: { overflow: 'visible', backgroundColor: 'transparent', borderWidth: 0, boxShadow: [] },
   detachedPanelHeader: { paddingBottom: sm },
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,

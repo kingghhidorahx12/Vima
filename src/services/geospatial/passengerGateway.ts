@@ -23,7 +23,7 @@ export function createPassengerLiveGateway(client: GeospatialClient, locate: Pas
     paymentReady: true, tripRequestAvailable: live?.available === true,
     recentPlaces: async () => (await personal?.recents() ?? []).map(toPlace),
     favoritePlaces: async () => (await personal?.favorites() ?? []).map(toPlace),
-    saveFavorite: personal ? place => personal.saveFavorite(place) : undefined,
+    saveFavorite: personal ? (place,replaceId) => personal.saveFavorite(place,replaceId) : undefined,
     removeFavorite: personal ? id => personal.removeFavorite(id) : undefined,
     recordConfirmedDestination: personal ? place => personal.recordConfirmedDestination(place) : undefined,
     savedSlots: personal ? async () => {

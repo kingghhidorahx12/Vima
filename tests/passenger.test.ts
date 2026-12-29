@@ -1209,7 +1209,7 @@ test('saved-place management changes and deletes slots, manages real favorites, 
     saveSavedSlot: async (slot, place) => { slots = { ...slots, [slot]: place }; },
     removeSavedSlot: async slot => { slots = { ...slots, [slot]: null }; },
     favoritePlaces: async () => favorites,
-    saveFavorite: async place => { favorites = [place, ...favorites]; },
+    saveFavorite: async (place,replaceId) => { favorites = [place, ...favorites.filter(p=>(p.canonicalId??p.id)!==replaceId)]; },
     removeFavorite: async id => { favorites = favorites.filter(place => (place.canonicalId ?? place.id) !== id); },
   };
   const tree: ReactTestRenderer = await h.render(gateway);
@@ -1221,7 +1221,10 @@ test('saved-place management changes and deletes slots, manages real favorites, 
     await h.act(async () => press(tree, `${fixturePlaces[2]!.name}, ${fixturePlaces[2]!.address}`)); await settle(h);
     assert.equal(favorites[0]?.id, fixturePlaces[2]!.id);
     assert.equal(nativeNode(tree, 'PassengerMapContent').props.destination, null);
-    await h.act(async () => press(tree, `Eliminar ${fixturePlaces[2]!.name}`)); await settle(h);
+    await h.act(async()=>press(tree,'Cambiar ubicación')); await settle(h);
+    await h.act(async()=>press(tree,fixturePlaces[1]!.name+', '+fixturePlaces[1]!.address)); await settle(h);
+    assert.deepEqual(favorites.map(p=>p.id),[fixturePlaces[1]!.id]);
+    await h.act(async () => press(tree, 'Eliminar '+fixturePlaces[1]!.name)); await settle(h);
     assert.deepEqual(favorites, []);
     await h.act(async () => h.back()); await settle(h);
     await h.act(async () => press(tree, 'Favoritos')); await settle(h);

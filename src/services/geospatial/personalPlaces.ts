@@ -80,9 +80,11 @@ export function createPersonalPlaces(store: PersonalPlaceStore, now = Date.now) 
       const current = await slots();
       await writeSlots({ ...current, [slot]: null });
     },
-    async saveFavorite(place: ResolvedPlace) {
+    async saveFavorite(place: ResolvedPlace, replaceId?: string) {
       const item = fromPlace(place, now()); const current = await read(keys.favorites, 100);
-      await write(keys.favorites, [item, ...current.filter(saved => saved.canonicalId !== item.canonicalId)].slice(0, 100));
+      if (replaceId && !current.some(saved=>saved.canonicalId===replaceId)) throw new Error('favorite_not_found');
+      await write(keys.favorites, [item, ...current.filter(saved =>
+        saved.canonicalId !== item.canonicalId && saved.canonicalId !== replaceId)].slice(0, 100));
     },
     async removeFavorite(id: string) { await write(keys.favorites, (await read(keys.favorites, 100)).filter(place => place.canonicalId !== id)); },
     async recordConfirmedDestination(place: ResolvedPlace) {

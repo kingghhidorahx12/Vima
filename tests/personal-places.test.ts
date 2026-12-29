@@ -44,6 +44,10 @@ test('favorites and confirmed destinations are versioned, bounded, private and s
   await repository.saveFavorite(place('a'));
   assert.equal((await repository.favorites()).length, 1);
   assert.equal((await createPersonalPlaces(store).favorites())[0]?.canonicalId, 'canonical:a');
+  await repository.saveFavorite(place('b'),'canonical:a');
+  assert.deepEqual((await createPersonalPlaces(store).favorites()).map(p=>p.canonicalId),['canonical:b']);
+  await assert.rejects(repository.saveFavorite(place('c'),'canonical:a'));
+  await repository.saveFavorite(place('a'),'canonical:b');
   for (let index = 0; index < RECENT_PLACE_LIMIT + 4; index++)
     await repository.recordConfirmedDestination(place(String(index)));
   assert.equal((await repository.recents()).length, RECENT_PLACE_LIMIT);
