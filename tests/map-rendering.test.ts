@@ -466,8 +466,9 @@ test('launch surface uses approved image and exits when map is ready', async () 
   const h = createMapHarness({ reduced: true });
   const { VimaLaunchSurface } = h.load('src/motion/VimaLaunchSurface.tsx');
   const tree: ReactTestRenderer = await h.render(React.createElement(VimaLaunchSurface, { ready: false }));
-  assert.equal(tree.root.findAllByType('Image' as never).length, 1);
-  assert.equal(tree.root.findByType('Image' as never).props.accessibilityLabel, 'Vima');
+  const images = tree.root.findAllByType('Image' as never);
+  assert.equal(images.filter(n => n.props.accessibilityLabel === 'Vima').length, 1);
+  assert.equal(images.find(n => n.props.testID === 'journey-landscape')?.props.accessible, false);
   await h.act(async () => tree.update(React.createElement(VimaLaunchSurface, { ready: true })));
   assert.equal(tree.root.findAllByType('View' as never)[0]!.props.pointerEvents, 'none');
   await h.act(async () => tree.unmount());

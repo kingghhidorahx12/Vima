@@ -95,3 +95,11 @@ En ASSIGNED e IN_PROGRESS la guía visual identifica el tramo desde el inicio. S
 - El botón de lugares está en la columna del mapa. Categorías en orden alfabético con ilustraciones. La elección de destino omite Mi ubicación. Se mantiene el fondo verde en los paneles y se distinguen los controles por color.
 - Passenger espera hasta 12 s por una lectura de hasta 30 s y 50 m de precisión, libera el observador y reintenta tras 10 s en primer plano si no hay lectura y el flujo lo permite. El permiso denegado requiere habilitarlo en Android. El ajuste manual se conserva.
 - Despliegue Gateway antes de Android. Validar en dos teléfonos la aprobación y el rechazo, el GPS en interiores y al volver de segundo plano, y el espacio de controles en pantalla compacta.
+
+## Apertura ilustrada
+JourneyHorizon comparte un paisaje original de carretera entre la recuperación de sesión y la preparación del mapa. Las dos ilustraciones generadas para Vima se incluyen localmente en JPEG. El tema elige día o noche. No se añade espera ni se modifica el splash nativo. Se omite el paisaje en horizontal, con menos de 500 dp de altura o texto superior a 1.6x. Errores y cierre de sesión mantienen su presentación. Revisar en Android el arranque frío y caliente, errores, cambio de modo y movimiento reducido.
+
+Continuidad del piloto por orden de riesgo
+- Viaje en dos teléfonos. GPS, seguimiento, audio de ambos tramos, recuperación tras bloqueo y pérdida de red, cancelación y conciliación del efectivo.
+- Experiencia. Revisar Driver y Passenger por etapa, legibilidad en movimiento, avisos, seguridad y accesibilidad. Reservar el arte para superficies que no compitan con la conducción.
+- Operación. Comprobar restauración de respaldos, administración de vehículos, conductores e incidencias antes de ampliar el piloto.

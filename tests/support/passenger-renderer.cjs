@@ -89,7 +89,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
       : load(path.join(root, 'src/design/themes/light.ts')).lightTheme,
       useVimaThemeControl: () => ({ name: themeName, toggleTheme() {} }) };
     if (resolved.endsWith('.json')) return JSON.parse(fs.readFileSync(resolved, 'utf8'));
-    if (resolved.endsWith('.png') || resolved.endsWith('.webp')) return resolved;
+    if (resolved.endsWith('.png') || resolved.endsWith('.webp') || resolved.endsWith('.jpg')) return resolved;
     const module = { exports: {} };
     modules.set(resolved, module);
     const transformed = compileUI(resolved);

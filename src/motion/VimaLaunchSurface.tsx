@@ -1,3 +1,4 @@
+import { JourneyHorizon, useHorizonHeight } from './JourneyHorizon';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
@@ -13,6 +14,7 @@ import { VimaText } from '../design/primitives';
 /** App-owned bridge from native splash to a ready map; never waits for decorative motion. */
 export function VimaLaunchSurface({ ready: contentReady, active = true }: { ready: boolean; active?: boolean }) {
   const theme = useVimaTheme();
+  const horizon = useHorizonHeight();
   const { reducedMotion } = useMotionPolicy();
   const running = useMotionActive(active);
   const [released, setReleased] = useState(contentReady);
@@ -23,6 +25,12 @@ export function VimaLaunchSurface({ ready: contentReady, active = true }: { read
     if (ready) return;
     const timer = setTimeout(() => setStalled(true), 10_000);
     return () => clearTimeout(timer);
+  }, [ready]);
+  const [showArt, setShowArt] = useState(!ready);
+  useEffect(() => {
+    if (!ready) return;
+    const release = setTimeout(() => setShowArt(false), mapPersonality.launch.duration + 50);
+    return () => clearTimeout(release);
   }, [ready]);
   const opacity = useSharedValue(1);
   const scale = useSharedValue(1);
@@ -40,7 +48,8 @@ export function VimaLaunchSurface({ ready: contentReady, active = true }: { read
   const surfaceStyle = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: reducedMotion ? 0 : -(1 - opacity.get()) * t.spacing.scalePx[1]! }] }));
   const brandStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return <Animated.View testID="vima-launch-surface" pointerEvents={ready ? 'none' : 'auto'} accessibilityElementsHidden={ready}
-    style={[styles.surface, { backgroundColor: theme.roles.background }, surfaceStyle]}>
+    style={[styles.surface, { paddingBottom: horizon * 0.65, backgroundColor: theme.roles.background }, surfaceStyle]}>
+    {showArt && <JourneyHorizon height={horizon} />}
     <Animated.View style={[styles.brand, brandStyle]}>
       <Image source={theme.name === 'dark' ? require('../../assets/brand/vima_app_icon_final_1024.png')
         : require('../../assets/brand/vima_header_lockup_final.png')} style={theme.name === 'dark' ? styles.darkLogo : styles.symbol}

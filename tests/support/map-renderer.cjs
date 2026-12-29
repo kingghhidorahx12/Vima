@@ -78,7 +78,7 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
       "Promise.resolve().then(() => require('expo-speech'))");
     const localRequire = id => {
       if (overrides[id]) return overrides[id];
-      if (id.endsWith('.png')) return 1;
+      if (id.endsWith('.png') || id.endsWith('.jpg')) return 1;
       if (!id.startsWith('.')) return require(id);
       const base = path.resolve(path.dirname(absolute), id);
       const target = [base, base + '.ts', base + '.tsx', path.join(base, 'index.ts'), path.join(base, 'index.tsx')]
