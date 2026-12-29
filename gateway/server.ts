@@ -1,3 +1,4 @@
+import { pointCatalog } from './pointCatalog.ts';
 import { createServer, type IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { GeospatialError, type GeospatialErrorCode } from '../src/services/geospatial/contracts.ts';
@@ -38,7 +39,7 @@ async function readBody(request: IncomingMessage, maximum: number): Promise<unkn
 export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, options: {
   now?: () => number; logger?: (entry: GatewayLog) => void; localPlaces?: readonly VimaLocalPlace[]; configured?: boolean;
   pricing?: PricingConfiguration; media?: PlaceMediaCatalog; auth?: AuthConfig; matchingClock?: MatchingClock; matchingTrace?: MatchingServerTrace;
-  productAuth?: ReturnType<typeof createProductAuth>;
+  pointPublisherId?: string; productAuth?: ReturnType<typeof createProductAuth>;
 } = {}) {
   // QA continues to use createAuthConfig/LiveAccountGate only. Product sessions
   // are a separate auth authority and are unavailable on QA deployments.
@@ -46,6 +47,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const legacyAuth = productAuth ? undefined : options.auth;
   const now = options.now ?? Date.now;
   const state = createGatewayState(config, now);
+  const catalog = pointCatalog(config.runtimeDir ?? '.runtime',options.pointPublisherId);
   const contributions = createContributionRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
   const popularity = createPopularityRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
   const quotes = createQuoteService(adapter, config, options.pricing ?? { status: 'pricing_not_configured' }, now);
@@ -110,6 +112,13 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
       await matchingReady;
       if (productAuth && await productAuth.handle(request, path, () => readBody(request, config.maxBodyBytes), reply)) {
         endpoint = 'product-auth'; count = 1; return;
+      }
+      if (productAuth && path==='/v1/geospatial/catalog-points' && (request.method==='GET' || request.method==='POST')) {
+        endpoint='catalog-points';
+        const {accountId}=productAuth.authConfig.authenticate(request.headers.authorization);
+        const result=request.method==='GET' ? await catalog.list(accountId)
+          : await catalog.publish(accountId,await readBody(request,config.maxBodyBytes));
+        reply(200,result); return;
       }
       if (await matchingHttp(request, path, auth, matching, () => readBody(request, config.maxBodyBytes), controller.signal, reply)) {
         endpoint = 'matching'; count = 1; return;

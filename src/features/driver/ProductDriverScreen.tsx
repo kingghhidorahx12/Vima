@@ -1,3 +1,4 @@
+import { SharedPoints } from '../../services/storage/sharedPoints';
 import { createGeospatialClient } from '../../services/geospatial/client';
 import { geospatialClientConfig } from '../../services/geospatial/config';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -102,11 +103,11 @@ export function ProductDriverScreen() {
     <VimaButton label="Reintentar" onPress={() => retry(n => n + 1)} />
     {denied ? <VimaButton secondary label="Volver a modo pasajero" onPress={() => { void leave(); }} /> : null}
   </AccessFrame>;
-  return <QueryClientProvider client={session.cache}><View style={styles.fill}>
+  return <QueryClientProvider client={session.cache}><SharedPoints api={session.scope.api}><View style={styles.fill}>
     <DriverSurface navigate={restricted ? undefined : session.navigate} product restricted={restricted} client={session.matching} accountId={session.id} available
       onLeave={() => { void leave(); }} onSession={() => { void leave('/account'); }} />
     {error ? <View style={styles.notice}><AccessNotice>{error}</AccessNotice><VimaButton secondary label="Entendido" onPress={() => setError('')} /></View> : null}
     {leaving ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><RestorationSurface stage={leaving} /></View> : null}
-  </View></QueryClientProvider>;
+  </View></SharedPoints></QueryClientProvider>;
 }
 const styles = StyleSheet.create({ fill: { flex: 1 }, notice: { position: 'absolute', top: 60, left: 16, right: 16 } });

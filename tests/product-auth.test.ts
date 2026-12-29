@@ -140,6 +140,10 @@ test('only exact product auth methods are routed publicly; matching remains bear
     const registered = await call('/v1/auth/register', 'POST', { registrationToken: verified.body.registrationToken, name: 'Pasajera QA' });
     assert.equal(registered.status, 201); const access = registered.body.session.accessToken as string;
     assert.equal((await call('/v1/auth/me', 'GET', undefined, access)).body.capabilities[0], 'passenger');
+    const catalogPath='/v1/geospatial/catalog-points';
+    assert.equal((await call(catalogPath)).status,401);
+    assert.deepEqual((await call(catalogPath,'GET',undefined,access)).body,{canPublish:false,points:[]});
+    assert.equal((await call(catalogPath,'POST',{canPublish:true},access)).status,403);
     assert.equal((await call('/v1/auth/refresh', 'GET')).status, 404);
     const rotated = await call('/v1/auth/refresh', 'POST', { refreshToken: registered.body.session.refreshToken });
     assert.equal(rotated.status, 200);

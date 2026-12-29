@@ -1,9 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useState } from 'react';
 import { normalizeCoordinate } from '../../map/models';
-import type { Place } from '../../features/passenger/model';
+import type { CatalogPoint as Place } from '../geospatial/pointCatalog';
 
-export const pointTypes = {fuel:'Gasolinera',place_of_worship:'Iglesia',university:'Escuela',mall:'Centro comercial'};
+import { pointTypes } from '../geospatial/pointCatalog';
+export { pointTypes };
 type Category = keyof typeof pointTypes;
 export function usePersonalPoints(account?: string) {
   const key = account ? 'vima.personalPoints.v1.' + account : undefined;

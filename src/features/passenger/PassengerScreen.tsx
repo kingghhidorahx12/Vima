@@ -1,3 +1,5 @@
+import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
+import { usePublishPoints } from '../../services/storage/sharedPoints';
 import { usePersonalPoints, pointTypes } from '../../services/storage/personalPoints';
 import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
 import { PinArt } from '../../map/PinArt';
@@ -140,6 +142,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [adjustFrom, setAdjustFrom] = useState<NonNullable<typeof flow.origin>>();
   const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate | null>(null);
   const personal = usePersonalPoints(gateway.scope.startsWith('vima-geospatial-live:') ? gateway.scope.slice('vima-geospatial-live:'.length) : undefined);
+  const catalog = usePublishPoints(personal.points);
+  const pointQuery=pointSearch(flow.search);
+  const visiblePoints=catalog.points.filter(p=>pointSearch([p.name,p.address,pointTypes[p.category]].join(' ')).includes(pointQuery)).slice(0,pointQuery?20:3);
+  const [chooseCategory,setChooseCategory] = useState(false);
   const [privatePoint,setPrivatePoint] = useState(false);
   const [category,setCategory] = useState<keyof typeof pointTypes>('fuel');
   const [savingPoint,setSavingPoint] = useState(false);
@@ -309,21 +315,22 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const pinRevision = useRef(0);
   const moving = useRef(false);
   const [pinFailed, setPinFailed] = useState(false);
+  const fixedPin = searchAction === 'map' || (privatePoint && searchAction === 'contribute-map');
   const capturePin = useCallback(() => {
     const rev = ++pinRevision.current;
-    if (searchAction !== 'map' || moving.current || !mapReady || mapFailed || !nativeMap.current ||
+    if (!fixedPin || moving.current || !mapReady || mapFailed || !nativeMap.current ||
         mapWidth <= 2 * passengerMapInset || usefulHeight <= topOcclusion) return;
     setPinFailed(false);
     void nativeMap.current.unproject([mapWidth / 2 - passengerMapInset, pinY]).then(point => {
       if (rev === pinRevision.current && !moving.current) setSelectedCoordinate(normalizeCoordinate(point));
     }).catch(() => { if (rev === pinRevision.current) setPinFailed(true); });
-  }, [mapFailed, mapReady, mapWidth, pinY, searchAction, topOcclusion, usefulHeight]);
+  }, [mapFailed, mapReady, mapWidth, pinY, fixedPin, topOcclusion, usefulHeight]);
   useLayoutEffect(() => {
-    if (searchAction !== 'map') return;
+    if (!fixedPin) return;
     const invalidate = () => { pinRevision.current++; };
     const frame = setTimeout(capturePin, 0);
     return () => { clearTimeout(frame); invalidate(); };
-  }, [capturePin, searchAction]);
+  }, [capturePin, fixedPin]);
   const refreshGps = useRef(() => {});
   useLayoutEffect(() => {
     refreshGps.current = () => {
@@ -568,7 +575,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         !homeFloatingSearch && { paddingBottom: Math.max(4, base - 10) + (navVisible ? 0 : bottomInset) }]}
         onLayout={(event) => { if (currentMeasureKey.current === measureKey) setContentMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
       {flow.field && pickingMap ? <>
-        <VimaText variant="bodySmall" style={styles.center}>{searchAction !== 'map' ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : 'Mueve el mapa para colocar el pin'}</VimaText>
+        <VimaText variant="bodySmall" style={styles.center}>{!fixedPin ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : 'Mueve el mapa para colocar el pin'}</VimaText>
         <VimaButton label={searchAction === 'map' ? 'Confirmar ubicación' : 'Continuar'}
           disabled={outside || !selectedCoordinate || flow.pending || mapFailed || !mapReady} onPress={() => { if (searchAction === 'map') confirmMapSelection();
             else setSearchAction('contribute-form'); }} />
@@ -576,25 +583,27 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       </> : flow.field && searchAction === 'contribute-form' ? <>
         {privatePoint ? <>
           <VimaText variant="bodyMedium">Tipo de lugar</VimaText>
+          <VimaButton secondary compact label={pointTypes[category] + (chooseCategory ? '  ▴' : '  ▾')} onPress={()=>{dismissKeyboard();setChooseCategory(v=>!v);}} />
+          {chooseCategory ?
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
             {(Object.keys(pointTypes) as (keyof typeof pointTypes)[]).map(key =>
-              <VimaButton key={key} compact secondary={category !== key} label={pointTypes[key]} onPress={()=>setCategory(key)} />)}
-          </View>
-          <TextAction label="Ajustar pin" onPress={()=>{dismissKeyboard();setSearchAction('contribute-map');}} />
+              <VimaButton key={key} compact secondary={category !== key} label={pointTypes[key]} onPress={()=>{setCategory(key);setChooseCategory(false);}} />)}
+          </View> : null}
+          <TextAction label="Ajustar pin" onPress={()=>{dismissKeyboard();moving.current=false;setSearchAction('contribute-map');}} />
         </> : null}
         <VimaText variant="bodySmall">Nombre del lugar *</VimaText>
-        <TextInput accessibilityLabel="Nombre del lugar" value={contributionName} onChangeText={setContributionName}
+        <TextInput placeholder="Ej. Café del Centro" placeholderTextColor={theme.roles.textSecondary} accessibilityLabel="Nombre del lugar" value={contributionName} onChangeText={setContributionName}
           style={[styles.contributionInput, presentation.field, { color: theme.roles.textPrimary }]} maxLength={120} />
         <VimaText variant="bodySmall">Referencia o características (opcional)</VimaText>
-        <TextInput accessibilityLabel="Referencia" value={contributionReference} onChangeText={setContributionReference}
+        <TextInput placeholder="Calle, entrada u horario" placeholderTextColor={theme.roles.textSecondary} accessibilityLabel="Referencia" value={contributionReference} onChangeText={setContributionReference}
           style={[styles.contributionInput, presentation.field, { color: theme.roles.textPrimary }]} maxLength={240} />
-        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{privatePoint ? pointError || 'Visible en tu mapa en este teléfono.' : 'Este lugar quedará pendiente de validación pública.'}</VimaText>
-        <VimaButton label="Guardar" disabled={savingPoint || !contributionName.trim() || flow.pending}
+        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{privatePoint ? pointError || (catalog.waiting ? 'Sin verificar permisos. Si eres administrador se publicará al reconectar.' : catalog.canPublish ? 'Se publicará para todos en Vima. Incluye solo información pública.' : 'Visible en tu mapa en este teléfono.') : 'Este lugar quedará pendiente de validación pública.'}</VimaText>
+        <VimaButton label={privatePoint && catalog.canPublish ? "Guardar y publicar" : "Guardar"} disabled={savingPoint || !contributionName.trim() || flow.pending}
           onPress={() => { void submitContribution(); }} />
       </> : flow.field && searchAction === 'contribute-done' ? <>
         <View style={[styles.successIcon, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="check" color={theme.roles.positiveStrong} /></View>
         <VimaText variant="h3" style={styles.center}>Lugar agregado</VimaText>
-        <VimaText variant="bodySmall" style={styles.center}>{privatePoint ? 'Guardado en Mis puntos de interés.' : 'Ya puedes usar este lugar como destino.'}</VimaText>
+        <VimaText variant="bodySmall" style={styles.center}>{privatePoint ? (catalog.waiting ? 'Guardado localmente. Sincronización pendiente.' : catalog.canPublish ? catalog.pending ? 'Guardado en el teléfono. Publicación pendiente.' : 'Publicado en Vima.' : 'Guardado en Mis puntos de interés.') : 'Ya puedes usar este lugar como destino.'}</VimaText>
         {privatePoint ? <VimaButton label="Volver al mapa" onPress={()=>{setSearchAction('results');flow.closeField();}} /> : null}
         <VimaButton label="Usar ahora" disabled={!contributedPlace} onPress={() => { if (contributedPlace) choosePlace(contributedPlace); }} />
         <VimaButton secondary label="Agregar otro lugar" onPress={() => {
@@ -611,11 +620,15 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         </View>
         {personal.points && !flow.savedPicker ? <>
           <TextAction label="Agregar punto de interés" onPress={()=>{
-            dismissKeyboard();setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
+            dismissKeyboard();moving.current=false;setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
             setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
           }} />
-          {personal.points.length ? <VimaText variant="bodyMedium">Mis puntos de interés</VimaText> : null}
-          {personal.points.filter(p=>p.name.toLowerCase().includes(flow.search.trim().toLowerCase())).map(p=>
+          {visiblePoints.length ? <VimaText variant="bodyMedium">Puntos de interés</VimaText> : null}
+          {catalog.canPublish && personal.points.length > 0 ? <VimaText variant="caption" style={styles.center}>
+            {catalog.pending ? 'Pendiente de sincronizar' : 'Tus puntos están publicados en Vima'}
+          </VimaText> : null}
+          {catalog.failed ? <TextAction label="Reintentar publicación" onPress={catalog.retry} /> : null}
+          {visiblePoints.map(p=>
             <PlaceRow key={p.id} place={p} presentation="list" onPress={()=>choosePlace(p)} />)}
         </> : personal.error ? <VimaText variant="caption">No se pudieron leer tus puntos.</VimaText> : null}
         {flow.field === 'origin' && flow.origin && !flow.savedPicker && gateway.source === 'server' ?
@@ -814,13 +827,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         } : undefined,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
           onRegionWillChange: event => {
-            if (searchAction === 'map') { moving.current = true; pinRevision.current++; setSelectedCoordinate(null); }
+            if (fixedPin) { moving.current = true; pinRevision.current++; setSelectedCoordinate(null); }
             locationVisibility.start();
             if ((reviewLocationsOnly || followTrip) && event.nativeEvent.userInteraction) setMapUserControlled(true);
             if (compactConfirmation) setSettledCamera(undefined);
           }, onRegionDidChange: event => {
             moving.current = false;
-            if (searchAction === 'map') capturePin();
+            if (fixedPin) capturePin();
             if (compactConfirmation) setSettledCamera(++cameraRevision.current);
           if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing);
           locationVisibility.settled();
@@ -831,22 +844,22 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           }
         }, onTouchStart: () => { pendingCenter.current = null; setRecentering(false); dismissKeyboard();
           if (!reviewLocationsOnly && !followTrip) setMapUserControlled(true); },
-          onPress: event => { setIncident(null); if (searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
+          onPress: event => { setIncident(null); if (!privatePoint && searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
-        mapOverlay={searchAction === 'map' && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
+        mapOverlay={fixedPin && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
           style={{ position: 'absolute', left: mapWidth / 2 - 15, top: pinY - 36, width: 30, height: 36, alignItems: 'center' }}>
           <PinArt origin={!outside && flow.field === 'origin'} />
         </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             width={mapWidth} top={topChromeOcclusion} onHeightChange={reportRouteCardsHeight} /> : null}
-        mapContent={<PassengerMap personalPoints={personal.points} quote={reviewLocationsOnly ? undefined : flow.quote}
+        mapContent={<PassengerMap personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
           alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
           ready={mapReady} searchPresentationActive={flow.field !== null}
           recenter={recenter} fitRoute={routeFit} northRequest={northRequest} layers={mapLayers} displayKeyAvailable={hasDisplayKey} active={focused}
           adjustment={adjusting ? {reference:adjusting.coordinate, meters:pickupAdjustmentMaxMeters, outside} : undefined}
-          manualSelection={searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
+          manualSelection={!privatePoint && searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
             kind: 'destination' } : null}
           cameraMode={routeViewportActive || mapUserControlled ? 'user-controlled' : 'automatic'} config={mapConfig}
           topOcclusion={topOcclusion}

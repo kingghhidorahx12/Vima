@@ -1,3 +1,4 @@
+import { useSharedPoints } from '../../services/storage/sharedPoints';
 import { useArrivalEstimate } from './useArrivalEstimate';
 import { type MotionReading } from './travelDisplay';
 import { useNavigationRoute } from './useNavigationRoute';
@@ -27,6 +28,7 @@ import type { VimaMapProps } from '../../map/VimaMap';
 const followMotion = { duration: 520, easing: 'ease' } as const;
 
 export function useDriverMap(state: DriverState | undefined, online: boolean, viewport?: { height: number; sheetHeight: number }, navigate?: import('../../services/geospatial/client').GeospatialClient['route'], motion?: MotionReading, localGPS = false) {
+  const shared = useSharedPoints();
   const theme = useVimaTheme();
   const [controlledTarget, setControlledTarget] = useState<CameraTarget>();
   const [recenter, setRecenter] = useState<RecenterIntent>();
@@ -79,7 +81,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
       recenter={ready ? recenter : undefined} recenterPadding={target.padding} northRequest={ready ? north : undefined} />
-    {ready && !state?.offer && !state?.assignment ? <LocalLandmarks center={content.location?.coordinate} /> : null}
+    {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
     <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
     {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}

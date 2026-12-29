@@ -1,3 +1,4 @@
+import { SharedPoints } from '../../services/storage/sharedPoints';
 import { tripSummary } from './tripShare';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -106,7 +107,7 @@ function ProductSessionBoundary({ session }: { session: ProductPassengerSession 
       : state.reason === 'storage' ? '/auth?notice=session_storage' : '/auth') as Href);
   }, [valid, state.status, state.reason, router, cache]);
   useEffect(() => () => { void cache.cancelQueries(); cache.clear(); }, [cache]);
-  return valid ? <QueryClientProvider client={cache}><AuthenticatedPassenger session={session} /></QueryClientProvider>
+  return valid ? <QueryClientProvider client={cache}><SharedPoints api={session.api}><AuthenticatedPassenger session={session} /></SharedPoints></QueryClientProvider>
     : <RestorationSurface closing={state.reason === 'logout'} />;
 }
 

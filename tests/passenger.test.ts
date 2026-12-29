@@ -1245,15 +1245,21 @@ test('personal map point can be selected directly and does not submit a public c
   const fixture = createPassengerFixtureGateway(clock);
   const harness = createHarness();
   let sent = false;
-  const tree = await harness.render({...fixture.gateway,scope:'vima-geospatial-live:personal-test',
+  const tree: ReactTestRenderer = await harness.render({...fixture.gateway,scope:'vima-geospatial-live:personal-test',
     contributePlace: async () => {sent=true; throw new Error();}});
   try {
     await settle(harness);
     await harness.act(async () => press(tree,'¿A dónde vamos?'));
     await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onDidFinishLoadingMap());
+    const layout=tree.root.findAllByType('View' as never).find(node=>node.props.onLayout && node.props.style?.flex===1)!;
+    await harness.act(async()=>layout.props.onLayout({nativeEvent:{layout:{width:390,height:800}}}));
+    harness.projection.unproject=()=>[-99.82,19.82];
     await harness.act(async () => press(tree,'Agregar punto de interés'));
+    await settle(harness);
+    assert.ok(tree.root.findByProps({testID:'passenger-fixed-pin'}));
     await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onPress({nativeEvent:{lngLat:[-99.82,19.82]}}));
     await harness.act(async () => press(tree,'Continuar'));
+    await harness.act(async () => press(tree,'Gasolinera  ▾'));
     await harness.act(async () => press(tree,'Iglesia'));
     await harness.act(async () => nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Nombre del lugar')!.props.onChangeText('Templo'));
     await harness.act(async () => press(tree,'Guardar'));
@@ -1263,4 +1269,37 @@ test('personal map point can be selected directly and does not submit a public c
     await harness.act(async () => press(tree,'Usar ahora'));
     assert.equal(nativeNode(tree,'PassengerMapContent').props.destination.name,'Templo');
   } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
+});
+
+test('pilot synchronizes pre-existing device points once and a second account only reads',async()=>{
+  const React=require('react'); const renderer=require('react-test-renderer');
+  const h=createHarness();
+  const {SharedPoints,usePublishPoints}=h.load('src/services/storage/sharedPoints.tsx');
+  const {usePersonalPoints}=h.load('src/services/storage/personalPoints.ts');
+  const point={id:'personal-1700000000001',name:'Terminal',address:'Zona centro',coordinate:[-99.87,19.8],category:'terminal'};
+  const published:unknown[]=[];
+  for(const account of ['pilot','reader']) {
+    const own=account==='pilot'?point:{...point,id:'personal-1700000000002',name:'Privado'};
+    h.kv.set('vima.personalPoints.v1.'+account,JSON.stringify([own]));
+    let visible:unknown[]=[];
+    function Probe() {
+      const local=usePersonalPoints(account);
+      visible=usePublishPoints(local.points).points;
+      return null;
+    }
+    const api={request:async({method,body,decode}:{method:string;body:unknown;decode:(v:unknown)=>unknown})=>{
+      if(method==='POST'){published.push(body);return decode(body);}
+      return decode({canPublish:account==='pilot',points:[...published]});
+    }};
+    let tree!:ReactTestRenderer;
+    await h.act(async()=>{tree=renderer.create(React.createElement(SharedPoints,{api},React.createElement(Probe)));});
+    try {
+      await settle(h);
+      await h.act(async()=>h.setAppState('active'));
+      await settle(h);
+      assert.deepEqual(published,[point]);
+      assert.deepEqual(visible,account==='pilot'?[point]:[own,point]);
+    } finally {await h.act(async()=>tree.unmount());}
+  }
+  h.client.clear();
 });

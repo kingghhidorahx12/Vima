@@ -32,7 +32,7 @@ const server = createGateway(config, createTomTomAdapter(key, config), {
   pricing,
   // Enabling product auth removes the QA-token authority from production.
   auth: productAuthEnabled ? undefined : loadAuthConfig(process.env.VIMA_AUTH_CONFIG_PATH),
-  productAuth,
+  productAuth, pointPublisherId: pilotAccountId,
   media: await loadPlaceMediaCatalog(process.env.VIMA_PLACE_MEDIA_DIR, localPlaces),
   configured: Boolean(key?.trim()), localPlaces,
   logger: entry => process.stdout.write(JSON.stringify(entry) + '\n'),
