@@ -1,3 +1,4 @@
+import { trafficWidth } from '../src/map/trafficWidth.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultTrafficLayers, displayKeyAvailable, parseTrafficLayers, trafficTileUrls } from '../src/map/traffic.ts';
@@ -24,4 +25,14 @@ test('pin entrance uses only approved timing and removes translation under Reduc
   assert.equal(reduced.fromY, 0);
   assert.equal(reduced.settleY, 0);
   assert.equal(reduced.fade.duration, motionTimings.press.duration);
+});
+
+test('traffic keeps a capped motorway, avenue and street hierarchy at every zoom stop', () => {
+  for (let i = 4; i < trafficWidth.length; i += 2) {
+    const stop = trafficWidth[i] as unknown[];
+    for (const width of stop.slice(2) as number[][]) {
+      assert.ok(width[3] !== undefined && width[5] !== undefined && width[6] !== undefined);
+      assert.ok(width[3] <= 4 && width[3] > width[5] && width[5] > width[6]);
+    }
+  }
 });
