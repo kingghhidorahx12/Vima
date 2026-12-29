@@ -61,3 +61,9 @@ Cotejar acceso y posibles duplicados en Oyamel. Las dos primeras se infieren de 
 - Cinco referencias aproximadas de combustible por zona. Verificar físicamente ubicación y acceso antes de atribuir marcas o entradas.
 - Solicitudes nuevas con earlyCeiling quote-v1 cobran en cierre anticipado el menor entre medición y tarifa acordada. Las anteriores mantienen su regla. Tras la primera escritura nueva, cualquier reversión debe conservar el lector y cálculo compatibles. Respaldo previo de matching en el volumen, sin reemplazar recibos.
 - 516/516 pruebas, worklets, splash y aislamiento del export Android aprobados. Prueba física pendiente.
+
+## Catálogo compartido y navegación Driver
+- El Gateway permite leer puntos con sesión productiva. Sólo el titular configurado en VIMA_DRIVER_PILOT_ACCOUNT_ID publica. El catálogo se guarda en public-points.v1.json del volumen mediante escritura serializada y reemplazo atómico. Incluirlo en respaldos antes de sustituir el volumen.
+- En Passenger, abrir el mapa con la cuenta piloto en el teléfono original sincroniza los puntos personales existentes. Los demás conservan los suyos en privado. Actualización al abrir, volver al primer plano y cada dos minutos.
+- El pin fijo marca el establecimiento. El segundo pin opcional y la calle identifican un acceso por lugar. Se puede completar una entrada faltante, sin sobrescribir otra existente. El acceso se utiliza al seleccionar el punto desde el catálogo. No se reescriben viajes ni favoritos anteriores. Confirmar el acceso en campo.
+- Driver sigue con perspectiva durante recogida y trayecto. Norte arriba restaura vista plana. Modelo paramétrico original en scripts/render-navigation-car.cjs, render previo para Metro con 15 pinturas. Gris por defecto. Probar en Android rumbo, maniobras lentas, controles y vista nocturna.

@@ -94,6 +94,8 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     await h.act(async () => tree.update(element(state('ASSIGNED', 3), 180)));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     assert.equal(stops().at(-1)[1].padding.bottom, 220);
+    assert.equal(stops().at(-1)[1].pitch,51);
+    assert.equal(stops().at(-1)[1].duration,0);
     const moving = state('IN_PROGRESS', 4);
     await h.act(async () => tree.update(element(moving, 180)));
     assert.deepEqual(stops().at(-1)[1].center, moving.location!.coordinate);

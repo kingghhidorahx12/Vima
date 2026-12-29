@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import type { ApiClient } from '../api/client';
 import { parsePoint, samePoint, type CatalogPoint } from '../geospatial/pointCatalog';
 
+const synced=(p:CatalogPoint,q:CatalogPoint)=>samePoint(p,q) && (!p.entrance ||
+  (q.entrance && p.entrance.street===q.entrance.street && p.entrance.coordinate.every((n,i)=>q.entrance?.coordinate[i]===n)));
 const path='/v1/geospatial/catalog-points';
 type Catalog={points:CatalogPoint[];canPublish:boolean};
 const empty:Catalog={points:[],canPublish:false};
@@ -32,7 +34,7 @@ export function usePublishPoints(local?:CatalogPoint[]) {
   const {api,points,canPublish,refresh}=useSharedPoints();
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
-  const missing=(p:CatalogPoint)=>!points.some(q=>samePoint(p,q));
+  const missing=(p:CatalogPoint)=>!points.some(q=>synced(p,q));
   const unpublished=local?.filter(missing) ?? [];
   useEffect(()=>{
     if(!api || !canPublish || !local) return;
@@ -48,9 +50,9 @@ export function usePublishPoints(local?:CatalogPoint[]) {
         if(pending.length) refresh?.();
       }
     }
-    void publish(api,local.filter(p=>!points.some(q=>samePoint(p,q)))).catch(()=>{if(!signal.aborted)setFailed(true);});
+    void publish(api,local.filter(p=>!points.some(q=>synced(p,q)))).catch(()=>{if(!signal.aborted)setFailed(true);});
     return ()=>controller.abort();
   },[api,canPublish,local,points,attempt,refresh]);
-  return {canPublish,waiting:!!api && points===empty.points,points:[...unpublished,...points],pending:canPublish && unpublished.length>0,
+  return {canPublish,waiting:!!api && points===empty.points,points:[...unpublished,...points.filter(q=>!unpublished.some(p=>samePoint(p,q)))],pending:canPublish && unpublished.length>0,
     failed,retry:()=>setAttempt(n=>n+1)};
 }

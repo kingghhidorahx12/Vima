@@ -1,3 +1,4 @@
+import { vehiclePaint } from './vehiclePaint';
 import { GeoJSONSource, Images, Layer } from '@maplibre/maplibre-react-native';
 import { useEffect, useRef } from 'react';
 import Animated, { cancelAnimation, useAnimatedProps, useSharedValue } from 'react-native-reanimated';
@@ -12,20 +13,36 @@ import { useFreshVehicleLocation } from './useFreshVehicleLocation';
 
 const AnimatedSource = Animated.createAnimatedComponent(GeoJSONSource);
 const approvedVehicle = require('../../assets/driver/vehicle-approved.png');
-const images = { 'vima-driver-light': approvedVehicle, 'vima-driver-dark': approvedVehicle };
+const images = {
+  'vima-drive-blue': require('../../assets/driver/navigation-sedan.png'),
+  'vima-drive-white': require('../../assets/driver/navigation-sedan-white.png'),
+  'vima-drive-black': require('../../assets/driver/navigation-sedan-black.png'),
+  'vima-drive-gray': require('../../assets/driver/navigation-sedan-gray.png'),
+  'vima-drive-silver': require('../../assets/driver/navigation-sedan-silver.png'),
+  'vima-drive-red': require('../../assets/driver/navigation-sedan-red.png'),
+  'vima-drive-wine': require('../../assets/driver/navigation-sedan-wine.png'),
+  'vima-drive-green': require('../../assets/driver/navigation-sedan-green.png'),
+  'vima-drive-yellow': require('../../assets/driver/navigation-sedan-yellow.png'),
+  'vima-drive-orange': require('../../assets/driver/navigation-sedan-orange.png'),
+  'vima-drive-brown': require('../../assets/driver/navigation-sedan-brown.png'),
+  'vima-drive-gold': require('../../assets/driver/navigation-sedan-gold.png'),
+  'vima-drive-violet': require('../../assets/driver/navigation-sedan-violet.png'),
+  'vima-drive-pink': require('../../assets/driver/navigation-sedan-pink.png'),
+  'vima-drive-cyan': require('../../assets/driver/navigation-sedan-cyan.png'),
+  'vima-driver-light': approvedVehicle, 'vima-driver-dark': approvedVehicle };
 const motion = createVehicleMotion(() => { 'worklet'; return false; });
 const empty = JSON.stringify({ type: 'FeatureCollection', features: [] });
 
 /** Native GeoJSON updates at the existing vehicle cadence; no React frame updates. */
-export function DriverVehicleMarker({ location, sequence, online = true }: {
-  location?: DriverState['location']; sequence: number; online?: boolean;
+export function DriverVehicleMarker({ color, driving, location, sequence, online = true }: {
+  color?: string; driving?: boolean; location?: DriverState['location']; sequence: number; online?: boolean;
 }) {
-  return <VehicleMarker location={location} sequence={sequence} online={online} essential />;
+  return <VehicleMarker color={color} driving={driving} location={location} sequence={sequence} online={online} essential />;
 }
 
 /** Approved north-facing PNG: 30×50 canvas, ~21×46 silhouette without distortion; Metro @2x/@3x. */
-export function VehicleMarker({ location: incoming, sequence, online = true, essential = false, id = 'driver-vehicle' }: {
-  location?: DriverState['location']; sequence: number; online?: boolean; essential?: boolean; id?: string;
+export function VehicleMarker({ color, driving, location: incoming, sequence, online = true, essential = false, id = 'driver-vehicle' }: {
+  location?: DriverState['location']; sequence: number; online?: boolean; driving?: boolean; essential?: boolean; color?: string; id?: string;
 }) {
   const location = useFreshVehicleLocation(incoming);
   const theme = useVimaTheme(); const { reducedMotion } = useMotionPolicy();
@@ -61,11 +78,11 @@ export function VehicleMarker({ location: incoming, sequence, online = true, ess
       'circle-color': theme.roles.positive,
       'circle-opacity': ['interpolate', ['linear'], ['get', 'acquisition'], 0, 0.05, 1, 0],
     }} />
-    <Layer id={id} type="symbol" filter={['!=', ['get', 'heading'], null]} layout={{ 'icon-image': `vima-driver-${theme.name}`, 'icon-size': 1,
+    <Layer id={id} type="symbol" filter={['!=', ['get', 'heading'], null]} layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': 1,
       'icon-anchor': 'center', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-      'icon-rotation-alignment': 'map', 'icon-rotate': ['get', 'heading'] }} />
+      'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': driving ? 'viewport' : 'map', 'icon-rotate': driving ? 0 : ['get', 'heading'] }} />
     <Layer id={`${id}-unoriented`} type="symbol" filter={['==', ['get', 'heading'], null]}
-      layout={{ 'icon-image': `vima-driver-${theme.name}`, 'icon-size': 1, 'icon-anchor': 'center', 'icon-allow-overlap': true,
+      layout={{ 'icon-image': driving ? 'vima-drive-'+vehiclePaint(color) : `vima-driver-${theme.name}`, 'icon-size': 1, 'icon-anchor': 'center', 'icon-allow-overlap': true,
         'icon-ignore-placement': true, 'icon-rotation-alignment': 'viewport' }} />
   </AnimatedSource></>;
 }

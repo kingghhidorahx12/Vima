@@ -1262,12 +1262,19 @@ test('personal map point can be selected directly and does not submit a public c
     await harness.act(async () => press(tree,'Gasolinera  ▾'));
     await harness.act(async () => press(tree,'Iglesia'));
     await harness.act(async () => nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Nombre del lugar')!.props.onChangeText('Templo'));
+    harness.projection.unproject=()=>[-99.821,19.82];
+    await harness.act(async()=>press(tree,'Marcar acceso vehicular'));
+    await settle(harness);
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,[-99.82,19.82]);
+    await harness.act(async()=>press(tree,'Continuar'));
+    await harness.act(async()=>nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Calle de acceso')!.props.onChangeText('Calle principal'));
     await harness.act(async () => press(tree,'Guardar'));
     await settle(harness);
     assert.equal(sent,false);
     assert.equal(nativeNode(tree,'PassengerMapContent').props.personalPoints[0].category,'place_of_worship');
     await harness.act(async () => press(tree,'Usar ahora'));
     assert.equal(nativeNode(tree,'PassengerMapContent').props.destination.name,'Templo');
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.destination.coordinate,[-99.821,19.82]);
   } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
 });
 

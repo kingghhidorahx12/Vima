@@ -28,13 +28,19 @@ export function pointCatalog(directory:string, owner?:string) {
         const existing=points.find(p=>p.id===point.id);
         if (existing && !samePoint(existing,point)) throw new MatchingError(409,'point_conflict');
         const duplicate=existing ?? points.find(p=>samePoint(p,point));
-        if (duplicate) return duplicate;
-        if (points.length>=2000) throw new MatchingError(409,'catalog_full');
+        if (duplicate && (!point.entrance || duplicate.entrance)) {
+          if (point.entrance && JSON.stringify(point.entrance)!==JSON.stringify(duplicate.entrance))
+            throw new MatchingError(409,'entrance_conflict');
+          return duplicate;
+        }
+        if (!duplicate && points.length>=2000) throw new MatchingError(409,'catalog_full');
+        const saved=duplicate ? {...duplicate,entrance:point.entrance!} : point;
+        const updated=duplicate ? points.map(p=>p===duplicate?saved:p) : [saved,...points];
         await mkdir(directory,{recursive:true});
         const temp=path+'.'+randomUUID()+'.tmp';
-        await writeFile(temp,JSON.stringify({version:1,points:[point,...points]}),{flag:'wx',mode:0o600});
+        await writeFile(temp,JSON.stringify({version:1,points:updated}),{flag:'wx',mode:0o600});
         await rename(temp,path);
-        return point;
+        return saved;
       });
       tail=op.then(()=>{},()=>{});
       return op;

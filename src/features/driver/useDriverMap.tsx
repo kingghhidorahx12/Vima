@@ -1,3 +1,4 @@
+import { driveView } from './travelDisplay';
 import { useSharedPoints } from '../../services/storage/sharedPoints';
 import { useArrivalEstimate } from './useArrivalEstimate';
 import { type MotionReading } from './travelDisplay';
@@ -40,7 +41,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     setCamera({ state, intent });
   }
   const viewportSheetHeight = viewport?.sheetHeight;
-  const target = useMemo(() => ({ ...intent.target, padding: viewportSheetHeight !== undefined
+  const target = useMemo(() => ({ ...intent.target, pitch:0, bearing:0, padding: viewportSheetHeight !== undefined
     ? { top: 112, bottom: viewportSheetHeight + 40, left: 32, right: 76 } : intent.target.padding }),
     [intent.target, viewportSheetHeight]);
   const [layers, setLayers] = useState(defaultTrafficLayers);
@@ -74,19 +75,22 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const estimate = useArrivalEstimate(leg, guidance.route,
     tracking && usable && !guidance.status ? content.location?.coordinate : undefined,
     content.location?.receivedAt, guidance.seconds);
+  const height=viewport?.height ?? 0;
+  const northUp=northLock===leg;
+  const fast=live?.speed !== undefined && live.speed>65;
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
-    center: [x, y], bearing: course, zoom: locationRecenterZoom, padding: target.padding,
-  }, [x, y, target.padding, course]);
+    center: [x, y], bearing: course, ...driveView(height,viewportSheetHeight ?? 0,northUp,fast),
+  }, [x, y, height, viewportSheetHeight, course, northUp, fast]);
   return { map, mapContent: <>
     <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
-      recenter={ready ? recenter : undefined} recenterPadding={target.padding} northRequest={ready ? north : undefined} />
+      recenter={ready ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
-    <DriverVehicleMarker key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+    <DriverVehicleMarker color={state?.profile?.vehicle?.color} driving={!!follow && !northUp && controlledTarget !== intent.target && course !== undefined} key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
     {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
-      appearance={{ width: 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
+      appearance={{ width: tracking ? 6 : 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
     {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" id="driver-pickup" /> : null}
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" id="driver-destination" /> : null}
 
@@ -110,7 +114,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
         lock(undefined);
         if (follow && controlledTarget === intent.target) { setControlledTarget(undefined); return; }
         const coordinate = content.location?.coordinate;
-        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: locationRecenterZoom }));
+        if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: follow?.zoom ?? locationRecenterZoom }));
       } }}
       onOpen={() => setOpen(value => !value)} onToggle={layer => {
         if (!capabilities[layer]) return;

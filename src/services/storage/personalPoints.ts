@@ -1,9 +1,9 @@
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useState } from 'react';
 import { normalizeCoordinate } from '../../map/models';
-import type { CatalogPoint as Place } from '../geospatial/pointCatalog';
 
-import { pointTypes } from '../geospatial/pointCatalog';
+
+import { parsePoint, pointTypes, type CatalogPoint as Place, type Entrance } from '../geospatial/pointCatalog';
 export { pointTypes };
 type Category = keyof typeof pointTypes;
 export function usePersonalPoints(account?: string) {
@@ -18,16 +18,16 @@ export function usePersonalPoints(account?: string) {
       if (!Array.isArray(points) || points.some(p => typeof p.name !== 'string' ||
         typeof p.address !== 'string' || typeof p.id !== 'string' || !Object.hasOwn(pointTypes,p.category ?? '') ||
         !normalizeCoordinate(p.coordinate))) throw new Error('invalid_points');
-      if (active) { setError(false); setData({key,points}); }
+      if (active) { setError(false); setData({key,points:points.map(parsePoint)}); }
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
   },[key]);
   const points = data && data.key === key ? data.points : undefined;
-  const save = async (name:string, category:Category, coordinate:Place['coordinate'], reference:string) => {
+  const save = async (name:string, category:Category, coordinate:Place['coordinate'], reference:string, entrance?:Entrance, existingId?:string) => {
     if (!key || !points || !name.trim()) return;
-    const place = {id:'personal-'+Date.now(),name:name.trim(),category,coordinate:normalizeCoordinate(coordinate),
-      address:reference.trim() || pointTypes[category]};
-    const updated = [place,...points];
+    const place = parsePoint({...(entrance?{entrance}:{}),id:existingId ?? 'personal-'+Date.now(),name:name.trim(),category,coordinate:normalizeCoordinate(coordinate),
+      address:reference.trim() || pointTypes[category]});
+    const updated = [place,...points.filter(p=>p.id!==place.id)];
     await Storage.setItem(key, JSON.stringify(updated));
     setData({key,points:updated});
     return place;

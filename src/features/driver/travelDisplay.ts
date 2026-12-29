@@ -26,3 +26,15 @@ export function guidancePath(geometry: RouteFeature['geometry']) {
   }
   return path;
 }
+
+// MapLibre centers the GPS fix in the padded viewport. Leave the road ahead visible.
+export function driveView(height:number, sheet:number, north:boolean, fast:boolean) {
+  const visible=Math.max(0,height-sheet);
+  const bottom=Math.max(0,sheet)+Math.min(40,visible*0.15);
+  const top=Math.round(visible*(north ? 0.18 : 0.53));
+  return {
+    padding:{top,bottom,left:0,right:0},
+    pitch:north ? 0 : visible<310 ? 36 : 51,
+    zoom:north ? 16 : fast ? 16 : 16.9,
+  };
+}
