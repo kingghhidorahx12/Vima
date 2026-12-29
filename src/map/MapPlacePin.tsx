@@ -32,10 +32,10 @@ export function MapPlacePin({ place, kind, id = `passenger-${kind}-pin` }: {
   }, [accent, longitude, latitude, reducedMotion, entrance, opacity, translateY]);
   const animated = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: translateY.get() }] }));
   const halo = useAnimatedStyle(() => locationRingFrame(accent.get(), !reducedMotion));
-  return <MapMarker id={id} coordinate={place.coordinate} anchor="bottom">
+  return <MapMarker id={id} coordinate={place.coordinate} anchor={kind === 'origin' ? 'center' : 'bottom'}>
     <Animated.View accessible={false} style={[styles.footprint, animated]}>
       <PinArt origin={kind === 'origin'} />
-      <Animated.View pointerEvents="none" style={[styles.pinHalo, { borderColor: color }, halo]} />
+      <Animated.View pointerEvents="none" style={[styles.pinHalo, { borderColor: color, bottom:kind==='origin'?14:0 }, halo]} />
     </Animated.View>
   </MapMarker>;
 }

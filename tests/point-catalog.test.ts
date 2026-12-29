@@ -25,7 +25,7 @@ test('only publisher can add points, retries converge, other accounts read after
     const updated=(await pointCatalog(dir,'owner').list('reader')).points[0]!;
     assert.deepEqual(updated.coordinate,point.coordinate);
     assert.deepEqual(stopForPoint(updated).coordinate,entrance.coordinate);
-    assert.equal(stopForPoint(updated).address,'Acceso · Calle 1');
+    assert.equal(stopForPoint(updated).address,'Calle 1');
     await assert.rejects(catalog.publish('owner',{...point,name:'Otro'}),/point_conflict/);
     await Promise.all(Object.keys(pointTypes).map((category,i)=>catalog.publish('owner',{...point,id:'personal-'+(1800000000000+i),name:category,category})));
     assert.equal((await catalog.list('reader')).points.length,Object.keys(pointTypes).length+1);
@@ -47,7 +47,10 @@ test('only the owner may edit and retire shared points, even after a restart or 
     await assert.rejects(db.publish('owner',{operation:'delete',expected}),/point_conflict/);
     const current=(await db.list('reader')).points[0]!;
     assert.deepEqual(stopForPoint(current).coordinate,replacement.entrance.coordinate);
-    assert.equal(stopForPoint(current).address,'Acceso vehicular');
+    assert.equal(stopForPoint(current).address,'Centro');
+    const legacy=stopForPoint({...current,entrance:{...current.entrance!,street:'.'}});
+    assert.equal(legacy.address,'Centro');
+    assert.deepEqual(legacy.coordinate,current.entrance!.coordinate);
     const remove={operation:'delete',expected:current};
     await assert.rejects(db.publish('reader',remove),/forbidden/);
     await db.publish('owner',remove);

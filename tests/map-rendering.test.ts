@@ -84,13 +84,15 @@ test('MapLibre owns one persistent map, camera fit, Vima pins and route layers',
       pitch: undefined, bearing: undefined, duration: 0 });
   const pins = tree.root.findAllByType('MapLibreMarker' as never);
   assert.equal(pins.length, 3);
-  assert.equal(pins[0]!.props.anchor, 'bottom');
+  assert.equal(pins[0]!.props.anchor, 'center');
+  assert.equal(pins[1]!.props.anchor, 'bottom');
   assert.deepEqual(pins[0]!.props.lngLat, [-99, 19]);
   for (const [index, pin] of pins.slice(0,2).entries()) {
     const art = pin.findByProps({testID:'vima-pin-art'});
     const head=pin.findByProps({testID:'vima-pin-head'}).props.style;
-    assert.equal(head.width,24);
-    assert.equal(head.backgroundColor,index===0?'#4359CF':'#008861');
+    assert.equal(head.width,22);
+    assert.equal(head.borderBottomRightRadius,index===0?11:2);
+    assert.equal(head.backgroundColor,index===0?'#111416':'#008861');
     assert.equal(art.props.style.height, 36);
     assert.equal(pin.find(n => typeof n.type === 'function' && n.type.name === 'PinArt').props.origin, index === 0);
   }

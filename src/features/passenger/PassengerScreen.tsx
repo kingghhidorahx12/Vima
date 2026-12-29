@@ -902,7 +902,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           onPress: event => { setIncident(null); if (!privatePoint && searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
         mapOverlay={fixedPin && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
-          style={{ position: 'absolute', left: mapWidth / 2 - 15, top: pinY - 36, width: 30, height: 36, alignItems: 'center' }}>
+          style={{ position: 'absolute', left: mapWidth / 2 - 15, top: pinY - (flow.field === 'origin' ? 18 : 36), width: 30, height: 36, alignItems: 'center' }}>
           <PinArt invalid={outside} origin={flow.field === 'origin'} />
         </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
@@ -1078,6 +1078,9 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
   const theme = useVimaTheme();
   const presentationStyles = usePassengerPresentation();
   const shortcut = presentation === 'shortcut';
+  const subtitle = place.id.startsWith('personal-')
+    ? place.address.replace(/^Acceso(?: vehicular$| · )/i,'').trim() : place.address;
+  const showSubtitle = /[a-z0-9áéíóúüñ]/i.test(subtitle);
   const distance = exit && typeof place.distanceMeters === 'number'
     ? place.distanceMeters < 1000 ? `${Math.round(place.distanceMeters / 10) * 10} m`
       : `${(place.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`
@@ -1086,7 +1089,7 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
     timing={animateEntry ? motionTimings.listEnter : undefined} distance={animateEntry ? motionDistances.listEnterY : 0}
     staggerIndex={animateEntry ? staggerIndex : undefined} enter={animateEntry} exit={exit}><Animated.View style={feedback.style}><Pressable
     testID={shortcut ? 'passenger-recent-shortcut' : undefined}
-    accessibilityRole="button" accessibilityLabel={`${place.name}, ${place.address}`}
+    accessibilityRole="button" accessibilityLabel={showSubtitle ? place.name+', '+subtitle : place.name}
     accessibilityHint={distance ? `A ${distance}` : undefined} onPress={onPress}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [presentation === 'card' ? styles.recent : styles.listRow,
@@ -1100,8 +1103,8 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
       : <PlaceThumbnail place={place} resolveMedia={resolveMedia} size={rich ? 64 : 48} />}
     <View style={styles.fill}><VimaText variant="bodyMedium" numberOfLines={shortcut ? 1 : undefined}>{place.name}</VimaText>
       {shortcut && !disambiguate ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Reciente</VimaText> : null}
-      {!shortcut || disambiguate ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}
-        numberOfLines={rich || disambiguate || distance ? 2 : 1}>{place.address}</VimaText> : null}</View>
+      {showSubtitle && (!shortcut || disambiguate) ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}
+        numberOfLines={rich || disambiguate || distance ? 2 : 1}>{subtitle}</VimaText> : null}</View>
     {distance ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{distance}</VimaText> : null}
     <VimaGlyph name="chevron" color={theme.roles.controlMuted} />
   </Pressable></Animated.View></ElementEntrance>;

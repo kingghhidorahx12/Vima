@@ -34,7 +34,9 @@ export function samePoint(a:CatalogPoint,b:CatalogPoint) {
 
 // Keep the building on the map. Only the actual stopping point enters a trip.
 export function stopForPoint(p:CatalogPoint) {
+  const street=p.entrance?.street.trim();
+  const reference=street && street!==accessLabel && /[a-z0-9áéíóúüñ]/i.test(street) ? street : p.address;
   return {id:p.id,name:p.name,category:p.category,
     coordinate:p.entrance?.coordinate ?? p.coordinate,
-    address:p.entrance ? (p.entrance.street===accessLabel ? accessLabel : 'Acceso · '+p.entrance.street) : p.address};
+    address:/[a-z0-9áéíóúüñ]/i.test(reference) ? reference : pointTypes[p.category]};
 }
