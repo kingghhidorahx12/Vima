@@ -87,7 +87,10 @@ test('MapLibre owns one persistent map, camera fit, Vima pins and route layers',
   assert.equal(pins[0]!.props.anchor, 'bottom');
   assert.deepEqual(pins[0]!.props.lngLat, [-99, 19]);
   for (const [index, pin] of pins.slice(0,2).entries()) {
-    const art = pin.findByType('Image' as never);
+    const art = pin.findByProps({testID:'vima-pin-art'});
+    const head=pin.findByProps({testID:'vima-pin-head'}).props.style;
+    assert.equal(head.width,24);
+    assert.equal(head.backgroundColor,index===0?'#4359CF':'#008861');
     assert.equal(art.props.style.height, 36);
     assert.equal(pin.find(n => typeof n.type === 'function' && n.type.name === 'PinArt').props.origin, index === 0);
   }
@@ -688,17 +691,21 @@ test('route cards stay at the top during pans and late projections', async () =>
 test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coordinates', async () => {
   const h = createMapHarness();
   const { LocalLandmarks } = h.load('src/map/LocalLandmarks.tsx');
-  const tree = await h.render(React.createElement(LocalLandmarks, {center: [-99.88, 19.79]}));
+  let selected='';
+  const tree = await h.render(React.createElement(LocalLandmarks, {center: [-100, 20],onSelect:(p:{name:string})=>{selected=p.name;}}));
   try {
     const layout = tree.root.findByType('MapLibreLayer' as never).props.layout;
     assert.equal(layout['icon-size'], 1);
-    assert.equal(tree.root.findByType('MapLibreLayer' as never).props.minzoom,14.5);
+    assert.equal(tree.root.findByType('MapLibreLayer' as never).props.minzoom,10);
     assert.equal(layout['icon-allow-overlap'],false);
     assert.equal(layout['icon-ignore-placement'],false);
     assert.equal(Object.hasOwn(layout, 'icon-padding'), false, 'Android MapLibre reads iconPadding with getFloatArray');
     assert.equal(layout['icon-pitch-alignment'], 'viewport');
     assert.equal(layout['icon-anchor'], 'bottom');
     const data = JSON.parse(tree.root.findByType('MapLibreSource' as never).props.data);
+    const church=data.features.find((p:{properties:{icon:string}})=>p.properties.icon==='vima-sanctuary');
+    tree.root.findByType('MapLibreSource' as never).props.onPress({nativeEvent:{features:[church]},stopPropagation(){}});
+    assert.match(selected,/Santuario/);
     assert.ok(data.features.some((p: {geometry: {coordinates:number[]}}) =>
       p.geometry.coordinates[0] === -99.87296 && p.geometry.coordinates[1] === 19.79821));
   } finally { await h.act(async () => tree.unmount()); }

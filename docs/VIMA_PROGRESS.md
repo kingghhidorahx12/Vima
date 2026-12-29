@@ -81,3 +81,11 @@ En ASSIGNED e IN_PROGRESS la guía visual identifica el tramo desde el inicio. S
 - Passenger Inicio y búsqueda. Mantener listas y direcciones a la izquierda. Investigar el aviso inicial si vuelve a aparecer con conexión estable.
 - Ubicaciones y alternativas. Conservar tarjetas superiores. Encuadres automáticos con contexto mínimo de 200 m para puntos muy cercanos, independiente de las reglas comerciales.
 - Recogida, viaje y pago. Centrar estado, ETA y ayuda. Verificar en Android el espacio libre inferior y sincronía del encabezado al pasar de llegada a viaje. No se ha reproducido una desincronización persistente.
+
+## Puntos de interés y lectura del viaje · Android
+- Símbolos desde zoom 10, tamaño constante y colisión nativa. El catálogo local verificado conserva sus coordenadas. La ficha en Inicio abre el flujo de destino normal, sin solicitar un viaje automáticamente.
+- Origen índigo circular, llegada verde con diamante. El estado fuera de zona conserva el rojo.
+- Edición y baja del catálogo compartido mediante POST autenticado con expected y replacement para edición. Solo el publicador puede modificar la versión actual. Los IDs retirados sobreviven a reinicios y se excluyen de la sincronización. Los puntos privados de otras cuentas siguen separados. No se cambian viajes ni recibos históricos.
+- La entrada vehicular se coloca con pin. El servidor normaliza la calle ausente a una etiqueta compatible con clientes anteriores. El icono permanece en el edificio. Publicar Gateway antes del cliente.
+- Revisión de los videos previos. El pasajero repite título en mapa y panel. A 89 s ambos ya indican viaje en curso. El origen tapa parte del coche detenido. En Driver, la confirmación de cierre reduce el espacio de guía. A 104 s figura cierre anticipado a 0 km por $50. Comprobar la tarifa mínima contra el recibo antes de inferir un error de cobro.
+- Validación física pendiente con mapa de ciudad, selección, edición y borrado entre dos cuentas, fuente grande y teclado.

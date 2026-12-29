@@ -1,11 +1,11 @@
-import { stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
+import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
 import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
 import { usePublishPoints } from '../../services/storage/sharedPoints';
 import { usePersonalPoints, pointTypes } from '../../services/storage/personalPoints';
 import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
 import { PinArt } from '../../map/PinArt';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { VimaMapRef } from '../../map/VimaMap';
 import type { RecenterIntent } from '../../map/Camera';
@@ -149,10 +149,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [chooseCategory,setChooseCategory] = useState(false);
   const [building,setBuilding]=useState<Coordinate>();
   const [entrance,setEntrance]=useState<Coordinate>();
-  const [street,setStreet]=useState('');
+  const [selection,setDetail]=useState<Place>();
+  const point=selection && catalog.points.find(p=>p.id===selection.id);
+  const detail=selection?.id.startsWith('personal-') ? point : selection;
+  const published=point && catalog.published.find(p=>p.id===point.id);
+  const manageable=point && (published ? catalog.canPublish : personal.points?.some(p=>p.id===point.id));
   const [editing,setEditing]=useState<CatalogPoint>();
   const [placingEntrance,setPlacingEntrance]=useState(false);
-  const resetPoint=()=>{setBuilding(undefined);setEntrance(undefined);setStreet('');setEditing(undefined);setPlacingEntrance(false);setPointError('');};
+  const resetPoint=()=>{setBuilding(undefined);setEntrance(undefined);setChooseCategory(false);setEditing(undefined);setPlacingEntrance(false);setPointError('');};
   const [privatePoint,setPrivatePoint] = useState(false);
   const [category,setCategory] = useState<keyof typeof pointTypes>('fuel');
   const [savingPoint,setSavingPoint] = useState(false);
@@ -386,7 +390,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setSearchAction('results'); setSelectedCoordinate(null); flow.openField(target);
   };
   const openSearch = (query = '') => { dismissKeyboard(); openField('destination'); flow.setSearch(query); };
-  const sheetTitle = flow.field ? pickingMap ? (placingEntrance && searchAction==='contribute-map' ? 'Acceso vehicular' : 'Elegir en el mapa') : searchAction === 'contribute-form' ? 'Agregar lugar' :
+  const sheetTitle = flow.field ? pickingMap ? (placingEntrance && searchAction==='contribute-map' ? 'Acceso vehicular' : 'Elegir en el mapa') : searchAction === 'contribute-form' ? editing?'Editar lugar':'Agregar lugar' :
     searchAction === 'contribute-done' ? '' : flow.field === 'origin' ? '¿Desde dónde?' : '¿A dónde vamos?'
     : assignment ? (flow.trip?.requestState && flow.trip.requestState !== 'ASSIGNED' ? undefined
       : assignment.etaMinutes > 0 ? `Llegará en ${assignment.etaMinutes} min` : 'Recogida cercana')
@@ -467,27 +471,48 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setSearchAction('results'); setMapUserControlled(false);
     void flow.chooseMapCoordinate(selectedCoordinate, flow.field ?? 'destination', adjusting);
   };
-  const markEntrance=(point?:CatalogPoint)=>{
-    const start=point?.coordinate ?? building;
-    if(!start) return;
+  const editPoint=(item:CatalogPoint)=>{
+    setDetail(undefined);
+    if(!flow.field) openField('destination');
+    resetPoint();setEditing(item);setBuilding(item.coordinate);setEntrance(item.entrance?.coordinate);
+    setContributionName(item.name);setCategory(item.category);setContributionReference(item.address);
+    setPrivatePoint(true);setSearchAction('contribute-form');
+  };
+  const deletePoint=(item:CatalogPoint, shared:boolean)=>{
+    Alert.alert('¿Eliminar '+item.name+'?', shared?'Dejará de aparecer para todos en Vima.':'Se eliminará de este teléfono.',[
+      {text:'Cancelar',style:'cancel'},
+      {text:'Eliminar',style:'destructive',onPress:async()=>{
+        setSavingPoint(true);
+        try {
+          if(shared) await catalog.change(item);
+          if(personal.points?.some(p=>p.id===item.id)) await personal.remove(item.id);
+          setDetail(undefined);
+        } catch {Alert.alert('No se pudo eliminar','Actualiza el catálogo y vuelve a intentarlo.');}
+        finally {setSavingPoint(false);}
+      }}
+    ]);
+  };
+  const adjustPoint=(access:boolean)=>{
+    if(!building) return;
     dismissKeyboard();moving.current=false;
-    if(point){
-      resetPoint();setEditing(point);setBuilding(start);setContributionName(point.name);
-      setCategory(point.category);setContributionReference(point.address);setPrivatePoint(true);
-    }
-    setRecenter(prev=>({coordinate:point?start:entrance??start,sequence:(prev?.sequence??0)+1,zoom:18}));
-    setSelectedCoordinate(null);setPlacingEntrance(true);setSearchAction('contribute-map');
+    setRecenter(prev=>({coordinate:access?entrance??building:building,sequence:(prev?.sequence??0)+1,zoom:18}));
+    setSelectedCoordinate(null);setPlacingEntrance(access);setSearchAction('contribute-map');
   };
   const submitContribution = async () => {
     if ((!privatePoint && !selectedCoordinate) || !contributionName.trim()) return;
     if (privatePoint) {
-      if (savingPoint || !building || (entrance && !street.trim())) return;
+      if (savingPoint || !building) return;
       setSavingPoint(true);
       try {
-        const saved = await personal.save(contributionName,category,building,contributionReference,entrance ? {coordinate:entrance,street} : undefined,editing?.id);
+        const access=entrance ? (editing?.entrance?.coordinate===entrance ? editing.entrance : {coordinate:entrance,street:accessLabel}) : undefined;
+        const saved = editing && catalog.canPublish
+          ? await catalog.change(editing,parsePoint({id:editing.id,name:contributionName,category,coordinate:building,
+            address:contributionReference.trim()||pointTypes[category],entrance:access}))
+          : await personal.save(contributionName,category,building,contributionReference,access,editing?.id);
         if (!saved) throw new Error();
+        if(editing && catalog.canPublish && personal.points?.some(p=>p.id===editing.id)) await personal.remove(editing.id).catch(()=>{});
         setContributedPlace(stopForPoint(saved)); setSearchAction('contribute-done');
-      } catch { setPointError('No se pudo guardar. Intenta de nuevo.'); }
+      } catch { setPointError(editing?'No se pudo actualizar. Reabre el lugar y revisa si cambió.':'No se pudo guardar. Intenta de nuevo.'); }
       finally { setSavingPoint(false); }
       return;
     }
@@ -602,41 +627,36 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               }
               setPlacingEntrance(false);setSearchAction('contribute-form');
             } }} />
-        <TextAction label="Cancelar" onPress={() => { setSearchAction(placingEntrance && !editing ? 'contribute-form' : 'results'); setPlacingEntrance(false); setSelectedCoordinate(null); }} />
+        <TextAction label="Cancelar" onPress={() => { setSearchAction(privatePoint && building ? 'contribute-form' : 'results'); setPlacingEntrance(false); setSelectedCoordinate(null); }} />
       </> : flow.field && searchAction === 'contribute-form' ? <>
-        {editing ? <VimaText variant="h3">{editing.name}</VimaText> : privatePoint ? <>
-          <VimaText variant="bodyMedium">Tipo de lugar</VimaText>
+        {privatePoint ? <>
+          <VimaText variant="bodyMedium" style={styles.center}>Tipo de lugar</VimaText>
           <VimaButton secondary compact label={pointTypes[category] + (chooseCategory ? '  ▴' : '  ▾')} onPress={()=>{dismissKeyboard();setChooseCategory(v=>!v);}} />
           {chooseCategory ?
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+          <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:8}}>
             {(Object.keys(pointTypes) as (keyof typeof pointTypes)[]).map(key =>
-              <VimaButton key={key} compact secondary={category !== key} label={pointTypes[key]} onPress={()=>{setCategory(key);setChooseCategory(false);}} />)}
+              <VimaButton key={key} style={{width:"49%",minHeight:52}} compact secondary={category !== key} label={pointTypes[key]} onPress={()=>{setCategory(key);setChooseCategory(false);}} />)}
           </View> : null}
-          <TextAction label="Ajustar pin" onPress={()=>{dismissKeyboard();moving.current=false;setSearchAction('contribute-map');}} />
         </> : null}
-        {!editing && <>
         <VimaText variant="bodySmall">Nombre del lugar *</VimaText>
         <TextInput placeholder="Ej. Café del Centro" placeholderTextColor={theme.roles.textSecondary} accessibilityLabel="Nombre del lugar" value={contributionName} onChangeText={setContributionName}
           style={[styles.contributionInput, presentation.field, { color: theme.roles.textPrimary }]} maxLength={120} />
         <VimaText variant="bodySmall">Referencia o características (opcional)</VimaText>
         <TextInput placeholder="Calle, entrada u horario" placeholderTextColor={theme.roles.textSecondary} accessibilityLabel="Referencia" value={contributionReference} onChangeText={setContributionReference}
           style={[styles.contributionInput, presentation.field, { color: theme.roles.textPrimary }]} maxLength={240} />
-        </>}
         {privatePoint && <>
-          <VimaButton secondary compact label={entrance?'Ajustar acceso vehicular':'Marcar acceso vehicular'} onPress={()=>markEntrance()} />
-          {entrance ? <>
-            <VimaText variant="bodySmall">Calle de entrada o descenso *</VimaText>
-            <TextInput accessibilityLabel="Calle de acceso" placeholder="Ej. Av. Isidro Fabela, lado norte" placeholderTextColor={theme.roles.textSecondary}
-              value={street} onChangeText={setStreet} maxLength={120} style={[styles.contributionInput,presentation.field,{color:theme.roles.textPrimary}]} />
-            <VimaText variant="caption">La ruta llegará a este acceso. El icono seguirá sobre el lugar.</VimaText>
-          </> : <VimaText variant="caption">Opcional. Si lo omites se usará el punto del lugar.</VimaText>}
+          <VimaText variant="bodyMedium" style={styles.center}>Ubicación y acceso</VimaText>
+          <VimaButton secondary compact label="Ajustar pin del lugar" onPress={()=>adjustPoint(false)} />
+          <VimaButton secondary compact label={entrance?'Ajustar acceso vehicular':'Marcar acceso vehicular'} onPress={()=>adjustPoint(true)} />
+          <VimaText variant="caption" style={styles.center}>{entrance?'La ruta llegará al acceso. El icono seguirá sobre el lugar.':'Sin acceso marcado, la ruta llegará al pin del lugar.'}</VimaText>
+          {entrance && <TextAction label="Quitar acceso" onPress={()=>setEntrance(undefined)} />}
         </>}
         <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{privatePoint ? pointError || (catalog.waiting ? 'Sin verificar permisos. Si eres administrador se publicará al reconectar.' : catalog.canPublish ? 'Se publicará para todos en Vima. Incluye solo información pública.' : 'Visible en tu mapa en este teléfono.') : 'Este lugar quedará pendiente de validación pública.'}</VimaText>
-        <VimaButton label={privatePoint && catalog.canPublish ? "Guardar y publicar" : "Guardar"} disabled={(privatePoint && !!entrance && !street.trim()) || savingPoint || !contributionName.trim() || flow.pending}
+        <VimaButton label={privatePoint && catalog.canPublish ? "Guardar y publicar" : "Guardar"} disabled={savingPoint || !contributionName.trim() || flow.pending}
           onPress={() => { void submitContribution(); }} />
       </> : flow.field && searchAction === 'contribute-done' ? <>
         <View style={[styles.successIcon, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="check" color={theme.roles.positiveStrong} /></View>
-        <VimaText variant="h3" style={styles.center}>Lugar agregado</VimaText>
+        <VimaText variant="h3" style={styles.center}>{editing?'Lugar actualizado':'Lugar agregado'}</VimaText>
         <VimaText variant="bodySmall" style={styles.center}>{privatePoint ? (catalog.waiting ? 'Guardado localmente. Sincronización pendiente.' : catalog.canPublish ? catalog.pending ? 'Guardado en el teléfono. Publicación pendiente.' : 'Publicado en Vima.' : 'Guardado en Mis puntos de interés.') : 'Ya puedes usar este lugar como destino.'}</VimaText>
         {privatePoint ? <VimaButton label="Volver al mapa" onPress={()=>{setSearchAction('results');flow.closeField();}} /> : null}
         <VimaButton label="Usar ahora" disabled={!contributedPlace} onPress={() => { if (contributedPlace) choosePlace(contributedPlace); }} />
@@ -664,7 +684,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           {catalog.failed ? <TextAction label="Reintentar publicación" onPress={catalog.retry} /> : null}
           {visiblePoints.map(p=>
             <Fragment key={p.id}><PlaceRow place={stopForPoint(p)} presentation="list" onPress={()=>choosePlace(stopForPoint(p))} />
-            {!p.entrance && (catalog.canPublish || personal.points?.some(item=>item.id===p.id)) && <TextAction label="Agregar acceso vehicular" onPress={()=>markEntrance(p)} />}</Fragment>)}
+            {(catalog.canPublish || personal.points?.some(item=>item.id===p.id)) && <TextAction label="Administrar lugar" onPress={()=>setDetail(p)} />}</Fragment>)}
         </> : personal.error ? <VimaText variant="caption">No se pudieron leer tus puntos.</VimaText> : null}
         {flow.field === 'origin' && flow.origin && !flow.savedPicker && gateway.source === 'server' ?
           <VimaButton secondary compact label={'Ajustar recogida · hasta ' + pickupAdjustmentMaxMeters + ' m'} disabled={flow.pending}
@@ -883,11 +903,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
         mapOverlay={fixedPin && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
           style={{ position: 'absolute', left: mapWidth / 2 - 15, top: pinY - 36, width: 30, height: 36, alignItems: 'center' }}>
-          <PinArt origin={!outside && flow.field === 'origin'} />
+          <PinArt invalid={outside} origin={flow.field === 'origin'} />
         </View> : compareRoutes && mapReady && !mapFailed && focused && mapRouteSelection
           ? <RouteMapOptions key={routeCardsKey} {...mapRouteSelection} map={nativeMap} cameraRevision={settledCamera}
             width={mapWidth} top={topChromeOcclusion} onHeightChange={reportRouteCardsHeight} /> : null}
-        mapContent={<PassengerMap personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
+        mapContent={<PassengerMap onPointPress={homeFloatingSearch && !flow.pending ? setDetail : undefined} personalPoints={catalog.points} quote={reviewLocationsOnly ? undefined : flow.quote}
           alternateRoutes={compareRoutes ? flow.routeChoices.filter(option => option.id !== flow.quote?.id) : undefined} assignment={assignment} requestState={flow.trip?.requestState} origin={flow.origin} destination={flow.destination}
           currentLocation={flow.currentLocation} onIncidentSelect={pickingMap ? undefined : setIncident}
           home={flow.phase === 'home' && !flow.destination}
@@ -911,6 +931,26 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
           style: styles.detachedSheet, onVisibleHeightChange: reportVisibleSheetHeight }}
         renderPhase={() => content} />
+      {detail && <Modal transparent animationType="none" onRequestClose={()=>setDetail(undefined)}>
+        <View style={{flex:1,justifyContent:'flex-end',padding:16,paddingBottom:bottomInset+16,backgroundColor:'rgba(6,30,35,0.32)'}}>
+          <Pressable accessibilityLabel="Cerrar" style={StyleSheet.absoluteFill} onPress={()=>setDetail(undefined)}/>
+          <ScrollView style={{flexGrow:0,maxHeight:'85%',borderRadius:28,backgroundColor:theme.roles.elevatedSurface}}
+            contentContainerStyle={{padding:20,gap:12}}>
+            <VimaText variant="bodySmall" style={{textAlign:'center',color:theme.roles.positiveStrong}}>{pointTypes[(point?.category ?? detail.category) as keyof typeof pointTypes]??'Punto de interés'}</VimaText>
+            <VimaText variant="h3" style={styles.center}>{point?.name ?? detail.name}</VimaText>
+            <VimaText variant="bodySmall" style={styles.center}>{point?.address ?? detail.address}</VimaText>
+            {point?.entrance && <VimaText variant="caption" style={styles.center}>Llegada por el acceso vehicular marcado</VimaText>}
+            {!flow.field && <VimaButton label="Viajar aquí" disabled={savingPoint || flow.pending} onPress={()=>{
+              setDetail(undefined);choosePlace(point?stopForPoint(point):detail,'destination');
+            }}/>}
+            {manageable && point && (published || !catalog.canPublish && !catalog.waiting) && <>
+              <VimaButton secondary compact label="Editar lugar" disabled={savingPoint} onPress={()=>editPoint(point)}/>
+              <TextAction label="Eliminar lugar" danger disabled={savingPoint} onPress={()=>deletePoint(point,!!published)} />
+            </>}
+            <TextAction label="Cerrar" onPress={()=>setDetail(undefined)}/>
+          </ScrollView>
+        </View>
+      </Modal>}
       <View testID="passenger-top-chrome" pointerEvents="box-none" style={[styles.topChrome, { top: topInset + 8 }]}>
           {!homeNormal && !matching && !assignment && flow.phase !== 'requesting' ? <Animated.View style={backPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Volver"
             onPressIn={backPress.onPressIn} onPressOut={backPress.onPressOut} onPress={goBack}

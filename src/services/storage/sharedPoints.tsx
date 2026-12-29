@@ -1,12 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { ApiClient } from '../api/client';
 import { parsePoint, samePoint, type CatalogPoint } from '../geospatial/pointCatalog';
 
-const synced=(p:CatalogPoint,q:CatalogPoint)=>samePoint(p,q) && (!p.entrance ||
-  (q.entrance && p.entrance.street===q.entrance.street && p.entrance.coordinate.every((n,i)=>q.entrance?.coordinate[i]===n)));
+const synced=(p:CatalogPoint,q:CatalogPoint)=>p.id===q.id || samePoint(p,q);
 const path='/v1/geospatial/catalog-points';
-type Catalog={points:CatalogPoint[];canPublish:boolean};
+type Catalog={retired?:string[];points:CatalogPoint[];canPublish:boolean};
 const empty:Catalog={points:[],canPublish:false};
 const Context=createContext<Catalog & {api?:ApiClient; refresh?:()=>void}> (empty);
 export const useSharedPoints=()=>useContext(Context);
@@ -20,7 +19,7 @@ export function SharedPoints({api,children}:{api:ApiClient;children:ReactNode}) 
     const signal=controller.signal;
     void api.request({path,method:'GET',signal,decode(raw){
       const result=raw as Catalog;
-      return {points:result.points.map(parsePoint),canPublish:result.canPublish===true};
+      return {retired:result.retired,points:result.points.map(parsePoint),canPublish:result.canPublish===true};
     }}).then(value=>{if (!signal.aborted) setCatalog(value);}).catch(()=>{});
 
     const sub=AppState.addEventListener?.('change',state=>{if(state==='active') refresh();});
@@ -31,11 +30,11 @@ export function SharedPoints({api,children}:{api:ApiClient;children:ReactNode}) 
 }
 
 export function usePublishPoints(local?:CatalogPoint[]) {
-  const {api,points,canPublish,refresh}=useSharedPoints();
+  const {api,points,canPublish,refresh,retired}=useSharedPoints();
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
-  const missing=(p:CatalogPoint)=>!points.some(q=>synced(p,q));
-  const unpublished=local?.filter(missing) ?? [];
+  const unpublished=useMemo(()=>local?.filter(p=>!retired?.includes(p.id) && !points.some(q=>synced(p,q))) ?? [],
+    [local,points,retired]);
   useEffect(()=>{
     if(!api || !canPublish || !local) return;
     const controller=new AbortController();
@@ -50,9 +49,15 @@ export function usePublishPoints(local?:CatalogPoint[]) {
         if(pending.length) refresh?.();
       }
     }
-    void publish(api,local.filter(p=>!points.some(q=>synced(p,q)))).catch(()=>{if(!signal.aborted)setFailed(true);});
+    void publish(api,unpublished).catch(()=>{if(!signal.aborted)setFailed(true);});
     return ()=>controller.abort();
-  },[api,canPublish,local,points,attempt,refresh]);
-  return {canPublish,waiting:!!api && points===empty.points,points:[...unpublished,...points.filter(q=>!unpublished.some(p=>samePoint(p,q)))],pending:canPublish && unpublished.length>0,
+  },[api,canPublish,local,unpublished,attempt,refresh]);
+  const change=async(expected:CatalogPoint,replacement?:CatalogPoint)=>{
+    if(!api || !canPublish) throw new Error('forbidden');
+    try {
+      return await api.request({path,method:'POST',body:{operation:replacement?'edit':'delete',expected,replacement},decode:parsePoint});
+    } finally {refresh?.();}
+  };
+  return {change, published:points,canPublish,waiting:!!api && points===empty.points,points:[...unpublished,...points.filter(q=>!unpublished.some(p=>samePoint(p,q)))],pending:canPublish && unpublished.length>0,
     failed,retry:()=>setAttempt(n=>n+1)};
 }

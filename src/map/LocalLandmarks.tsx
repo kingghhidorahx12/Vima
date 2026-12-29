@@ -1,6 +1,6 @@
 import { GeoJSONSource, Images, Layer } from '@maplibre/maplibre-react-native';
 import type { Coordinate } from './models';
-import { distanceMeters } from '../services/geospatial/placeIdentity';
+import type { Place } from '../features/passenger/model';
 import { approvedLocalPlaces } from '../services/geospatial/localPlaces';
 
 const artwork = {
@@ -24,19 +24,23 @@ const artwork = {
   'vima-mall': require('../../assets/vima-mobility/mall.png'),
 };
 
-export function LocalLandmarks({ center, personal = [] }: { center?: Coordinate; personal?: readonly {coordinate: Coordinate; category?: string}[] }) {
-  const features = [...personal,...approvedLocalPlaces].flatMap((place,index) => {
+export function LocalLandmarks({ onSelect, personal = [] }: { center?: Coordinate; onSelect?:(place:Place)=>void; personal?: readonly Place[] }) {
+  const places = [...personal,...approvedLocalPlaces];
+  const features = places.flatMap(place => {
     const icon = place.category === 'fuel' ? 'vima-fuel' : place.category === 'place_of_worship' ? 'vima-sanctuary' :
       place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' :
       Object.hasOwn(artwork,'vima-'+place.category) ? 'vima-'+place.category : null;
-    const meters = center ? distanceMeters(center, place.coordinate) : Infinity;
-    if (!icon || index >= personal.length && (meters <= 35 || meters >= 5000)) return [];
-    return [{ type: 'Feature', properties: { icon }, geometry: { type: 'Point', coordinates: place.coordinate } }];
+    if (!icon) return [];
+    return [{ type: 'Feature', properties: { icon, placeId:place.id }, geometry: { type: 'Point', coordinates: place.coordinate } }];
   });
   if (!features.length) return null;
   return <><Images images={artwork} />
-    <GeoJSONSource id="vima-landmarks" data={JSON.stringify({ type: 'FeatureCollection', features })}>
-      <Layer id="vima-landmark-symbols" type="symbol" minzoom={14.5} layout={{
+    <GeoJSONSource id="vima-landmarks" onPress={onSelect ? event=>{
+      const id=event.nativeEvent.features[0]?.properties?.placeId;
+      const place=places.find(p=>p.id===id);
+      if(place){event.stopPropagation();onSelect(place);}
+    }:undefined} data={JSON.stringify({ type: 'FeatureCollection', features })}>
+      <Layer id="vima-landmark-symbols" type="symbol" minzoom={10} layout={{
         'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-anchor': 'bottom',
         'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
         // Android reads iconPadding as a native array even though the style spec permits a scalar.

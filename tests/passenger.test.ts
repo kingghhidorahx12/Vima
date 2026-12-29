@@ -1267,7 +1267,7 @@ test('personal map point can be selected directly and does not submit a public c
     await settle(harness);
     assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,[-99.82,19.82]);
     await harness.act(async()=>press(tree,'Continuar'));
-    await harness.act(async()=>nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Calle de acceso')!.props.onChangeText('Calle principal'));
+    assert.equal(nativeNodes(tree,'TextInput').some(n=>n.props.accessibilityLabel==='Calle de acceso'),false);
     await harness.act(async () => press(tree,'Guardar'));
     await settle(harness);
     assert.equal(sent,false);
@@ -1309,4 +1309,20 @@ test('pilot synchronizes pre-existing device points once and a second account on
     } finally {await h.act(async()=>tree.unmount());}
   }
   h.client.clear();
+});
+
+test('tapping a map landmark opens details and routes to the entrance instead of the building',async()=>{
+  const fixture=createPassengerFixtureGateway(clock);
+  const h=createHarness();
+  const point={id:'personal-1777777777777',name:'Banco',category:'bank',address:'Centro',coordinate:[-99.82,19.82],
+    entrance:{street:'Acceso vehicular',coordinate:[-99.821,19.82]}};
+  h.kv.set('vima.personalPoints.v1.tap',JSON.stringify([point]));
+  const tree:ReactTestRenderer=await h.render({...fixture.gateway,scope:'vima-geospatial-live:tap'});
+  try {
+    await settle(h);
+    await h.act(async()=>nativeNode(tree,'PassengerMapContent').props.onPointPress(point));
+    await h.act(async()=>press(tree,'Viajar aquí'));
+    await settle(h);
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.destination.coordinate,point.entrance.coordinate);
+  }finally{await h.act(async()=>tree.unmount());h.client.clear();fixture.controls.dispose();}
 });

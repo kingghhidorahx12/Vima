@@ -32,5 +32,11 @@ export function usePersonalPoints(account?: string) {
     setData({key,points:updated});
     return place;
   };
-  return {points,error,save};
+  const remove=async(id:string)=>{
+    if(!key || !points) throw new Error('points_unavailable');
+    const updated=points.filter(p=>p.id!==id);
+    await Storage.setItem(key,JSON.stringify(updated));
+    setData({key,points:updated});
+  };
+  return {points,error,save,remove};
 }

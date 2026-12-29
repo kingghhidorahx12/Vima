@@ -7,6 +7,7 @@ export const pointTypes = {
   market:'Mercado', park:'Parque', restaurant:'Restaurante', hotel:'Hotel', other:'Otro',
 };
 export type PointCategory = keyof typeof pointTypes;
+export const accessLabel='Acceso vehicular';
 export interface Entrance {coordinate:Coordinate; street:string}
 export interface CatalogPoint {
   entrance?:Entrance;
@@ -21,10 +22,10 @@ export function parsePoint(raw:unknown):CatalogPoint {
     !p.coordinate.every(Number.isFinite) || Math.abs(p.coordinate[0])>180 || Math.abs(p.coordinate[1])>90)
     throw new Error('invalid_point');
   const e=p.entrance;
-  if(e!==undefined && (!e || !valid(e.street,120) || !Array.isArray(e.coordinate) ||
+  if(e!==undefined && (!e || (e.street!==undefined && !valid(e.street,120)) || !Array.isArray(e.coordinate) ||
     e.coordinate.length!==2 || !e.coordinate.every(Number.isFinite) ||
     Math.abs(e.coordinate[0])>180 || Math.abs(e.coordinate[1])>90)) throw new Error('invalid_entrance');
-  return {...(e?{entrance:{street:e.street.trim(),coordinate:e.coordinate}}:{}),id:p.id,category:p.category,name:p.name.trim(),address:p.address.trim(),coordinate:p.coordinate};
+  return {...(e?{entrance:{street:e.street?.trim() ?? accessLabel,coordinate:e.coordinate}}:{}),id:p.id,category:p.category,name:p.name.trim(),address:p.address.trim(),coordinate:p.coordinate};
 }
 export function samePoint(a:CatalogPoint,b:CatalogPoint) {
   return a.category===b.category && a.name.toLowerCase()===b.name.toLowerCase() &&
@@ -35,5 +36,5 @@ export function samePoint(a:CatalogPoint,b:CatalogPoint) {
 export function stopForPoint(p:CatalogPoint) {
   return {id:p.id,name:p.name,category:p.category,
     coordinate:p.entrance?.coordinate ?? p.coordinate,
-    address:p.entrance ? 'Acceso · '+p.entrance.street : p.address};
+    address:p.entrance ? (p.entrance.street===accessLabel ? accessLabel : 'Acceso · '+p.entrance.street) : p.address};
 }

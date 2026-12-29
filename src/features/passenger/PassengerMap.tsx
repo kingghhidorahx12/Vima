@@ -29,10 +29,10 @@ export interface PassengerMapConfig {
 }
 const followMotion = { duration: 520, easing: 'ease' } as const;
 
-export function PassengerMap({ personalPoints, quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
+export function PassengerMap({ onPointPress, personalPoints, quote, alternateRoutes, assignment, requestState, origin, destination, currentLocation, home, ready, sheetHeight, topOcclusion = 0, homeBottomOcclusion, mapControlsVisible = false, centerRouteInViewport = false, searchPresentationActive,
   cameraMode = 'automatic', recenter, fitRoute, northRequest, layers, displayKeyAvailable = false, active = true, manualSelection, adjustment, config, onIncidentSelect,
   locationsOnly = false, controlsRail, bearing = 0 }: {
-  personalPoints?: readonly Place[]; quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
+  onPointPress?:(place:Place)=>void; personalPoints?: readonly Place[]; quote?: RideQuote; alternateRoutes?: readonly RideQuote[]; assignment?: Assignment; requestState?: RequestState; origin: Place | null; destination: Place | null; currentLocation?: Place | null; home: boolean;
   ready: boolean; sheetHeight: number; topOcclusion?: number; homeBottomOcclusion?: number; mapControlsVisible?: boolean;
   locationsOnly?: boolean; controlsRail?: MapControlRail; bearing?: number;
   centerRouteInViewport?: boolean; searchPresentationActive?: boolean; cameraMode?: CameraMode;
@@ -141,7 +141,7 @@ export function PassengerMap({ personalPoints, quote, alternateRoutes, assignmen
       mode={searchPresentationActive ? 'search-locked' : cameraMode}
       recenter={ready ? recenter : undefined} fitRoute={ready && fitRoute && fitHasRoom ? { ...fitRoute, padding: fitPadding } : undefined} />
     {ready && adjustment ? <PickupAreaLayer {...adjustment} /> : null}
-    {ready && home && !searchPresentationActive ? <LocalLandmarks personal={personalPoints} center={currentLocation?.coordinate} /> : null}
+    {ready && home && !searchPresentationActive ? <LocalLandmarks onSelect={onPointPress} personal={personalPoints} center={currentLocation?.coordinate} /> : null}
     {displayKeyAvailable ? <TrafficFlowLayer enabled={!!layers?.traffic} /> : null}
     {displayKeyAvailable ? <IncidentLayer enabled={!!layers?.incidents} onSelect={onIncidentSelect} /> : null}
     {!searchPresentationActive ? alternateRoutes?.map(option => <AlternateRouteLayer key={option.id}

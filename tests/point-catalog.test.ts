@@ -33,3 +33,28 @@ test('only publisher can add points, retries converge, other accounts read after
     await assert.rejects(catalog.publish('owner',point),/catalog_unavailable/);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('only the owner may edit and retire shared points, even after a restart or stale device replay',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'catalog-edit-'));
+  try {
+    const db=pointCatalog(dir,'owner');
+    const expected=await db.publish('owner',{id:'personal-1777777777777',name:'Café',address:'Centro',category:'cafe',coordinate:[-99.88,19.79]});
+    const replacement={...expected,name:'Banco',category:'bank',entrance:{coordinate:[-99.881,19.79]}};
+    const edit={operation:'edit',expected,replacement};
+    await assert.rejects(db.publish('reader',edit),/forbidden/);
+    await db.publish('owner',edit);
+    await db.publish('owner',edit);
+    await assert.rejects(db.publish('owner',{operation:'delete',expected}),/point_conflict/);
+    const current=(await db.list('reader')).points[0]!;
+    assert.deepEqual(stopForPoint(current).coordinate,replacement.entrance.coordinate);
+    assert.equal(stopForPoint(current).address,'Acceso vehicular');
+    const remove={operation:'delete',expected:current};
+    await assert.rejects(db.publish('reader',remove),/forbidden/);
+    await db.publish('owner',remove);
+    const resumed=pointCatalog(dir,'owner');
+    await resumed.publish('owner',remove);
+    await assert.rejects(resumed.publish('owner',expected),/point_deleted/);
+    assert.deepEqual((await resumed.list('owner')).retired,[expected.id]);
+    assert.deepEqual(await resumed.list('reader'),{canPublish:false,points:[]});
+  } finally {await rm(dir,{recursive:true,force:true});}
+});

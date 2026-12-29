@@ -1,10 +1,9 @@
 import { MapMarker } from './MapMarker';
-import { PinArt } from './PinArt';
+import { PinArt, pinColor } from './PinArt';
 import { StyleSheet } from 'react-native';
 import { useEffect, useMemo } from 'react';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
-import { useVimaTheme } from '../design/themes';
 import { useMotionPolicy } from '../motion/ReducedMotion';
 import { fadeTo } from '../motion/helpers';
 import { motionTimings } from '../motion/timing';
@@ -18,7 +17,7 @@ import type { Coordinate } from './models';
 export function MapPlacePin({ place, kind, id = `passenger-${kind}-pin` }: {
   place: { coordinate: Coordinate; id?: string; name?: string; address?: string }; kind: 'origin' | 'destination'; id?: string;
 }) {
-  const theme = useVimaTheme(); const color = kind === 'origin' ? theme.roles.positive : theme.roles.danger;
+  const color = pinColor(kind === 'origin');
   const { reducedMotion } = useMotionPolicy();
   const entrance = useMemo(() => pinEntrance(reducedMotion), [reducedMotion]);
   const [longitude, latitude] = place.coordinate;
