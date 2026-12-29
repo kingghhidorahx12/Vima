@@ -34,6 +34,12 @@ export async function locateCoordinates(signal?: AbortSignal): Promise<Place | n
     const cancel=()=>finish(null);
     const timer=setTimeout(cancel,12000);
     signal?.addEventListener?.('abort',cancel);
+    // A very recent cached fix can avoid waiting for the first new GPS sample.
+    // Race it with the watcher and apply the same accuracy and coordinate checks.
+    if (Location.getLastKnownPositionAsync) {
+      void Location.getLastKnownPositionAsync({ maxAge: 5000, requiredAccuracy: 50 })
+        .then(fix => { if (acceptable(fix) && Date.now() - fix.timestamp <= 5000) finish(fix); }, () => {});
+    }
     if(!Location.watchPositionAsync){
       void Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High}).then(f=>finish(acceptable(f)?f:null),cancel);
       return;

@@ -69,3 +69,12 @@ test('cancelled GPS stops a late subscription without retaining the callback',as
   await assert.rejects(locate(abort.signal),{code:'cancelled'});
   assert.equal(stopped,1);
 });
+
+test('a recent accurate cached fix can win while the GPS watch is starting', async () => {
+  let stopped = 0;
+  const locate = loadLocation({ Accuracy: { High: 4 }, getForegroundPermissionsAsync: async () => ({ granted: true }),
+    getLastKnownPositionAsync: async () => ({ timestamp: Date.now(), coords: { accuracy: 10, longitude: -99.8, latitude: 19.8 } }),
+    watchPositionAsync: async () => ({ remove: () => { stopped++; } }) });
+  assert.deepEqual((await locate() as {coordinate:number[]}).coordinate, [-99.8, 19.8]);
+  assert.equal(stopped, 1);
+});
