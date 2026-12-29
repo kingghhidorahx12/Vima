@@ -1,4 +1,7 @@
 # Vima · Seguimiento
+
+[Prioridades, evidencia y siguiente acción](PLAN_VIMA.md) · El historial inferior conserva decisiones por fecha.
+
 ## 28 diciembre · Implementado en la ronda de navegación
 - GPS de precisión alta con límite de espera, antigüedad máxima de muestra de 30 s y error horizontal declarado de hasta 50 m. Nuevo control antes de solicitar con GPS automático. Una nueva lectura exige revisar y volver a pulsar. No garantiza una dirección correcta.
 - Selección por pin central en ambos campos y lectura del centro útil al asentarse el mapa. Aportaciones conservan su interacción propia.
