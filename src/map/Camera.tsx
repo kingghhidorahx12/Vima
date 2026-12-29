@@ -2,7 +2,7 @@ import { Camera as NativeCamera, type CameraRef } from '@maplibre/maplibre-react
 import { useEffect, useRef, useState } from 'react';
 import { useMotionPolicy } from '../motion/ReducedMotion';
 import { motionTimings } from '../motion/timing';
-import { fitBounds, type CameraTarget, type ApprovedCameraMotion, type MapPadding } from './models';
+import { cameraBounds, type CameraTarget, type ApprovedCameraMotion, type MapPadding } from './models';
 export type { CameraTarget, ApprovedCameraMotion } from './models';
 export type CameraMode = 'automatic' | 'search-locked' | 'user-controlled';
 export interface RecenterIntent {
@@ -28,7 +28,7 @@ export function Camera({ target, motion, mode = 'automatic', recenter, recenterP
     const options = { padding, zoom, pitch, bearing };
     const stop = target.center
       ? { ...options, center: [...target.center] as [number, number] }
-      : { ...options, bounds: fitBounds(target.bounds ? [target.bounds.southwest, target.bounds.northeast] : target.coordinates!) };
+      : { ...options, bounds: cameraBounds(target.bounds ? [target.bounds.southwest, target.bounds.northeast] : target.coordinates!) };
     void ref.current?.setStop({ ...stop, ...(allowCameraAnimation && motion ? motion : { duration: 0 }) });
   }, [target, motion, allowCameraAnimation, mode, ready]);
   useEffect(() => {
@@ -42,7 +42,7 @@ export function Camera({ target, motion, mode = 'automatic', recenter, recenterP
   useEffect(() => {
     if (!fitRoute || mode === 'search-locked' || fittedSequence.current === fitRoute.sequence) return;
     fittedSequence.current = fitRoute.sequence;
-    void ref.current?.setStop({ bounds: fitBounds(fitRoute.coordinates), padding: fitRoute.padding ?? target?.padding,
+    void ref.current?.setStop({ bounds: cameraBounds(fitRoute.coordinates), padding: fitRoute.padding ?? target?.padding,
       ...(allowCameraAnimation ? { duration: motionTimings.map.duration, easing: 'ease' as const } : { duration: 0 }) });
   }, [fitRoute, target, mode, allowCameraAnimation]);
   const appliedNorthRequest = useRef<number | undefined>(undefined);
@@ -56,6 +56,6 @@ export function Camera({ target, motion, mode = 'automatic', recenter, recenterP
   const [initial] = useState(() => initialTarget ? { padding: initialTarget.padding, zoom: initialTarget.zoom,
     pitch: initialTarget.pitch, bearing: initialTarget.bearing,
     ...(initialTarget.center ? { center: [...initialTarget.center] as [number, number] }
-      : { bounds: fitBounds(initialTarget.bounds ? [initialTarget.bounds.southwest, initialTarget.bounds.northeast] : initialTarget.coordinates!) }) } : undefined);
+      : { bounds: cameraBounds(initialTarget.bounds ? [initialTarget.bounds.southwest, initialTarget.bounds.northeast] : initialTarget.coordinates!) }) } : undefined);
   return <NativeCamera ref={ref} initialViewState={initial} />;
 }

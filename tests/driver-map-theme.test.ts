@@ -53,12 +53,12 @@ test('camera emits only acquisition and phase-entry intents; GPS/ticks/revisions
   assert.equal(offer.coordinates?.length, 2); assert.equal(camera(snapshot('OFFER', 4)), offer);
   const assigned = camera(snapshot('ASSIGNED', 5)); assert.notEqual(assigned, offer);
   assert.equal(assigned.coordinates?.length, 4); assert.equal(camera(snapshot('ASSIGNED', 6)), assigned);
-  assert.equal(camera(snapshot('ARRIVED_PICKUP', 7)), assigned);
+  assert.equal(camera(snapshot('ARRIVED_PICKUP', 7)).coordinates?.length, 2);
   const progress = camera(snapshot('IN_PROGRESS', 8)); assert.notEqual(progress, assigned);
   assert.ok(progress.coordinates?.includes(destination.coordinate));
   assert.equal(camera(snapshot('IN_PROGRESS', 9)), progress);
-  assert.equal(camera(snapshot('PAYMENT_PENDING', 10)), progress);
-  assert.equal(camera(snapshot('COMPLETED', 11)), progress);
+  assert.deepEqual(camera(snapshot('PAYMENT_PENDING', 10)).center, snapshot('PAYMENT_PENDING', 10).location!.coordinate);
+  assert.deepEqual(camera(snapshot('COMPLETED', 11)).center, snapshot('COMPLETED', 11).location!.coordinate);
 });
 
 test('theme authority, invalid values and read failure resolve without a bootstrap flash', async () => {
@@ -133,7 +133,7 @@ test('real RootProviders gates bootstrap; runtime theme/OFFER→ASSIGNED reuse m
     await h.act(async () => toggle.props.onPress());
     assert.equal(tree.root.findByType('StatusBar' as never).props.style, 'dark');
     assert.notDeepEqual(tree.root.findByType('MapLibreMap' as never).props.mapStyle, darkStyle);
-    assert.equal(tree.root.findByProps({ id: 'driver-vehicle' }).props.layout['icon-image'], 'vima-drive-white');
+    assert.equal(tree.root.findByProps({ id: 'driver-vehicle' }).props.layout['icon-image'], 'vima-driver-light');
     await h.act(async () => tree.update(h.element(snapshot('ASSIGNED', 2))));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     await h.act(async () => tree.update(h.element(snapshot('ARRIVED_PICKUP', 3))));
@@ -169,6 +169,11 @@ test('fonts gate productive UI independently; native Driver layers follow phases
       assert.deepEqual(acquisition.props.paint['circle-opacity'], ['interpolate', ['linear'], ['get', 'acquisition'], 0, 0.05, 1, 0]);
       assert.equal(vehicleLayers.find(n => n.props.id === 'driver-vehicle')!.props.layout['icon-anchor'], 'center');
       for(const layer of vehicleLayers.filter(n=>n.props.type==='symbol')){
+        if (phase !== 'ASSIGNED' && phase !== 'IN_PROGRESS') {
+          assert.match(layer.props.layout['icon-image'], /^vima-driver-(light|dark)$/);
+          if (layer.props.id === 'driver-vehicle') assert.deepEqual(layer.props.layout['icon-rotate'], ['get','heading']);
+          continue;
+        }
         assert.equal(layer.props.layout['icon-image'],'vima-drive-white');
         assert.equal(layer.props.layout['icon-rotation-alignment'],'viewport');
         assert.equal(layer.props.layout['icon-rotate'] ?? 0,0);

@@ -42,12 +42,12 @@ export function DriverStatePanel({ measureCompact, state, connection, configured
   };
   const context = <View testID="driver-state-context" style={[styles.context,compact && {flexShrink:0}]}>
       <View style={[styles.headingRow, { backgroundColor: theme.roles.locationWash }]}>
-        <View style={[styles.account,{backgroundColor:theme.roles.elevatedSurface,borderRadius:16}]}>
+        {onAccount && state && !assignment ? <View style={[styles.account,{backgroundColor:theme.roles.elevatedSurface,borderRadius:16}]}>
           <VimaGlyph name="car" color={theme.roles.positiveStrong} size={26} />
-        </View>
+        </View> : null}
         <View style={styles.headingCopy}>
-          <VimaText variant="h3">{presentation.title}</VimaText>
-          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'left' }}>{presentation.copy}</VimaText>
+          <VimaText variant="h3" style={{ textAlign: 'center' }}>{presentation.title}</VimaText>
+          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>{presentation.copy}</VimaText>
         </View>
         {onAccount && state && !assignment ? <Animated.View style={accountPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Mi cuenta y ajustes"
           onPress={onAccount} onPressIn={accountPress.onPressIn} onPressOut={accountPress.onPressOut}
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   actionZone: { gap: t.spacing.scalePx[1], paddingTop: t.spacing.scalePx[2], borderTopWidth: t.borders.standardWidthPx,
     flexShrink: 0 },
   headingRow: { padding: 12, borderRadius: 22, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  headingCopy: { flex: 1, alignItems: 'flex-start', gap: t.spacing.scalePx[1] },
+  headingCopy: { flex: 1, alignItems: 'stretch', gap: t.spacing.scalePx[1] },
   stateMark: { width: 6, minHeight: 52, borderRadius: t.radii.pillPx },
   statusRow: { justifyContent: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.scalePx[1] },
   status: { minHeight: 36, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[1],

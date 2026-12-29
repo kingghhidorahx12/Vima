@@ -72,3 +72,12 @@ Cotejar acceso y posibles duplicados en Oyamel. Las dos primeras se infieren de 
 El conductor conserva el sedán de su perfil incluso parado y sin rumbo. En seguimiento automático la vista trasera prerenderizada queda fija en la parte inferior del mapa útil y se oculta el símbolo duplicado. Cámara a 60 grados con rumbo GPS o, como referencia exclusivamente visual, el segmento de ruta cercano y no ambiguo. Al explorar se usa la coordenada del vehículo y al pulsar Seguir vehículo se recupera el seguimiento.
 En ASSIGNED e IN_PROGRESS la guía visual identifica el tramo desde el inicio. Se anuncia con voz habilitada al localizar el vehículo sobre la ruta. La vista previa de la próxima maniobra del proveedor funciona antes del umbral de aviso de 180 m. Sin GPS reciente o sin ruta se informa el estado. Ningún cálculo interviene en telemetría o cobro.
 55 pruebas focales, TypeScript, lint de archivos afectados y aislamiento Android aprobados. Voz simulada. Falta comprobar audio, cámara y fluidez en el teléfono.
+
+## Revisión Android · vistas por etapa
+
+- Driver disponible y oferta. Sedán blanco orientado por GPS y mapa plano. Título y estado centrados entre controles. Verificar títulos de dos líneas con fuente grande.
+- Recogida y trayecto. Cámara de seguimiento con sedán del color registrado. Al explorar manualmente se usa el marcador de mapa. Verificar reanudación de seguimiento y cambio de tema.
+- Llegada y cobro. Recuperar vista plana al salir de la navegación. Probar retorno a disponible sin arrastrar el encuadre previo.
+- Passenger Inicio y búsqueda. Mantener listas y direcciones a la izquierda. Investigar el aviso inicial si vuelve a aparecer con conexión estable.
+- Ubicaciones y alternativas. Conservar tarjetas superiores. Encuadres automáticos con contexto mínimo de 200 m para puntos muy cercanos, independiente de las reglas comerciales.
+- Recogida, viaje y pago. Centrar estado, ETA y ayuda. Verificar en Android el espacio libre inferior y sincronía del encabezado al pasar de llegada a viaje. No se ha reproducido una desincronización persistente.

@@ -43,7 +43,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   }
   const viewportSheetHeight = viewport?.sheetHeight;
   const target = useMemo(() => ({ ...intent.target, pitch:0, bearing:0, padding: viewportSheetHeight !== undefined
-    ? { top: 112, bottom: viewportSheetHeight + 40, left: 32, right: 76 } : intent.target.padding }),
+    ? { top: 112, bottom: viewportSheetHeight + 40, left: 32, right: intent.target.center ? 32 : 76 } : intent.target.padding }),
     [intent.target, viewportSheetHeight]);
   const [layers, setLayers] = useState(defaultTrafficLayers);
   const [open, setOpen] = useState(false); const [bearing, setBearing] = useState(0);
@@ -92,7 +92,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
       recenter={ready ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
-    <DriverVehicleMarker pinned={pinned} color={state?.profile?.vehicle?.color} driving key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
+    <DriverVehicleMarker pinned={pinned} color={state?.profile?.vehicle?.color} driving={tracking && !northUp && controlledTarget !== intent.target} key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
     {capabilities.traffic ? <TrafficFlowLayer beforeId="driver-vehicle-acquisition" enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
     {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"

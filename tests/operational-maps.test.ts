@@ -1,3 +1,4 @@
+import { cameraBounds, fitBounds as rawBounds } from '../src/map/models.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
@@ -184,4 +185,16 @@ test('Driver displays and speaks each leg on the first fix before moving', async
     assert.match(said[0]!,/recoger al pasajero.*Avenida Central/);
     assert.match(said[1]!,/Viaje iniciado.*Avenida Central/);
   }finally{await h.act(async()=>tree.unmount());}
+});
+
+test('camera preserves street context for tiny fits, including date line, without cropping long trips', () => {
+  for (const delta of [0, 0.0001]) {
+    const [w,s,e,n] = cameraBounds([[-99,19],[-99+delta,19]]);
+    assert.ok(e-w > 0.0018 && n-s > 0.0017);
+    assert.ok(Math.abs((w+e)/2+99-delta/2)<1e-8);
+  }
+  const [west,,east] = cameraBounds([[179.9999,0],[-179.9999,0]]);
+  assert.ok(west > 179 && east < -179);
+  const far = [[-99,19],[-98,19]] as const;
+  assert.deepEqual(cameraBounds(far),rawBounds(far));
 });

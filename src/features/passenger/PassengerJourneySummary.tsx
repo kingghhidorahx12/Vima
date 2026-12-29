@@ -37,13 +37,13 @@ export function JourneyStatus({ trip }: { trip: PassengerTrip }) {
   const title = state === 'IN_PROGRESS' ? 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
     : state === 'ARRIVED_PICKUP' ? 'Tu conductor llegó' : 'Tu conductor va en camino';
   return <View testID="passenger-journey-status" style={styles.heading} accessibilityLiveRegion="polite">
-    <VimaText variant="h3">{title}</VimaText>
+    <VimaText variant="h3" style={styles.center}>{title}</VimaText>
     {state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
-      <VimaText variant="bodySmall">Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
-      : estimate && <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong}}>
+      <VimaText variant="bodySmall" style={styles.center}>Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
+      : estimate && <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign: 'center'}}>
         {estimate.minutes === 0 ? 'Destino cerca' : [estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
       </VimaText>}
-    <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
+    <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
       {state === 'IN_PROGRESS' ? `Hacia ${trip.quote.destination.name}` : state === 'PAYMENT_PENDING'
         ? 'El conductor confirmará el pago en efectivo.' : state === 'ARRIVED_PICKUP'
           ? 'Comparte tu código al encontrarte con el conductor.' : eta === undefined ? 'Esperando información del conductor.'

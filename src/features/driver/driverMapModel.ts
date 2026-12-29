@@ -21,7 +21,7 @@ export function advanceDriverCamera(previous: typeof initialDriverCameraIntent, 
     const acquisition = !acquired && !!content.location;
     if (content.location) acquired = true;
     const entering = nextPhase !== phase; phase = nextPhase;
-    const contextEntry = entering && (!!state?.offer || a?.state === 'ASSIGNED' || !!content.destination);
+    const contextEntry = (entering || acquisition) && (!!state?.offer || a?.state === 'ASSIGNED' || a?.state === 'ARRIVED_PICKUP' || !!content.destination);
     if (contextEntry) {
       const points: Coordinate[] = [];
       if (content.location) points.push(content.location.coordinate);
@@ -34,8 +34,9 @@ export function advanceDriverCamera(previous: typeof initialDriverCameraIntent, 
       }
       if (points.length > 1) target = { coordinates: points, padding };
       else if (points[0]) target = { center: points[0], zoom: 14, padding };
-    } else if (content.location && (acquisition || entering && a?.state === 'IN_PROGRESS')) {
-      target = { center: content.location.coordinate, zoom: 14, padding };
+    } else if (acquisition || entering) {
+      acquired = !!content.location;
+      target = content.location ? { center: content.location.coordinate, zoom: 14, padding } : driverInitialCamera;
     }
     return { acquired, phase, target };
 }

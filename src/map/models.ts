@@ -45,3 +45,18 @@ export function fitBounds(points: readonly Coordinate[]): [number, number, numbe
   const east = longitudes[eastIndex]! > 180 ? longitudes[eastIndex]! - 360 : longitudes[eastIndex]!;
   return [west, Math.min(...latitudes), east, Math.max(...latitudes)];
 }
+
+// Keep street context for nearly coincident pins without changing the underlying geometry.
+export function cameraBounds(points: readonly Coordinate[]): ReturnType<typeof fitBounds> {
+  const bounds = fitBounds(points);
+  const [west, south, east, north] = bounds;
+  const span = east < west ? east + 360 - west : east - west;
+  const latitude = (south + north) / 2;
+  const halfHeight = 100 / 111195;
+  const halfWidth = halfHeight / Math.max(0.01, Math.cos(latitude * Math.PI / 180));
+  if (span >= 2 * halfWidth || north - south >= 2 * halfHeight) return bounds;
+  const center = west + span / 2;
+  const wrap = (longitude: number) => ((longitude + 540) % 360) - 180;
+  return [wrap(center - halfWidth), Math.max(-90, latitude - halfHeight),
+    wrap(center + halfWidth), Math.min(90, latitude + halfHeight)];
+}

@@ -822,7 +822,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             { text: 'Cancelar viaje', style: 'destructive', onPress: () => { void flow.act('cancel'); } },
           ])} disabled={blocked} />
           : flow.trip?.requestState === 'IN_PROGRESS'
-            ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
+            ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>Si necesitas terminar antes, avisa al conductor.</VimaText>
             : null}
         {flow.trip?.lifecycle?.settlement ? <VimaText variant="h3" style={styles.center}>Efectivo: {money(flow.trip.lifecycle.settlement.price.totalMinor / 100, 'MXN')}</VimaText> : null}
         {flow.trip?.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {flow.trip.lifecycle.disputeId}</VimaText> : null}
