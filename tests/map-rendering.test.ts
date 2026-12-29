@@ -696,14 +696,18 @@ test('Vima landmarks use viewport-sized unboxed symbols anchored to catalog coor
   let selected='';
   const tree = await h.render(React.createElement(LocalLandmarks, {center: [-100, 20],onSelect:(p:{name:string})=>{selected=p.name;}}));
   try {
-    const layout = tree.root.findByType('MapLibreLayer' as never).props.layout;
+    const tiers=tree.root.findAllByType('MapLibreLayer' as never);
+    assert.deepEqual(tiers.map((t:{props:{minzoom:number}})=>t.props.minzoom),[12,11,10]);
+    for(const tier of tiers){
+    const layout=tier.props.layout;
     assert.equal(layout['icon-size'], 1);
-    assert.equal(tree.root.findByType('MapLibreLayer' as never).props.minzoom,10);
+    assert.deepEqual(layout['symbol-sort-key'],['get','priority']);
     assert.equal(layout['icon-allow-overlap'],false);
     assert.equal(layout['icon-ignore-placement'],false);
     assert.equal(Object.hasOwn(layout, 'icon-padding'), false, 'Android MapLibre reads iconPadding with getFloatArray');
     assert.equal(layout['icon-pitch-alignment'], 'viewport');
-    assert.equal(layout['icon-anchor'], 'bottom');
+    assert.equal(layout['icon-anchor'], 'center');
+    }
     const data = JSON.parse(tree.root.findByType('MapLibreSource' as never).props.data);
     const church=data.features.find((p:{properties:{icon:string}})=>p.properties.icon==='vima-sanctuary');
     tree.root.findByType('MapLibreSource' as never).props.onPress({nativeEvent:{features:[church]},stopPropagation(){}});
@@ -728,10 +732,32 @@ test('placing a point keeps existing icons visible without intercepting the pin 
     assert.equal(source.props.onPress,undefined);
     assert.ok(JSON.parse(source.props.data).features.some((f:{properties:{placeId:string}})=>f.properties.placeId===bank.id));
     await h.act(async()=>tree.update(scene(true,['bank'])));
+    const layers=tree.root.findAllByType('MapLibreLayer' as never).filter(n=>n.props.id.startsWith('vima-landmark-symbols-'));
+    assert.deepEqual(layers.map(n=>n.props.minzoom),[10,10,10]);
     assert.deepEqual(JSON.parse(landmarks()[0]!.props.data).features.map((f:{properties:{placeId:string}})=>f.properties.placeId),['bank']);
     await h.act(async()=>tree.update(scene(true,[])));
     assert.equal(landmarks().length,0);
     await h.act(async()=>tree.update(scene(false)));
     assert.equal(landmarks().length,0);
   } finally {await h.act(async()=>tree.unmount());}
+});
+
+test('pharmacy stays on the building and yields to city landmarks regardless of insertion order',async()=>{
+  const h=createMapHarness();
+  const {LocalLandmarks}=h.load('src/map/LocalLandmarks.tsx');
+  const coordinate=[-99.875,19.791];
+  const points=['pharmacy','terminal','fuel','hospital'].map(category=>({id:category,category,coordinate,
+    name:category,address:'Centro',entrance:{coordinate:[-99,19]}}));
+  const render=(personal:typeof points)=>React.createElement(LocalLandmarks,{personal});
+  const tree=await h.render(render(points));
+  try {
+    for(const list of [points,[...points].reverse()]){
+      await h.act(async()=>tree.update(render(list)));
+      const source=tree.root.findByType('MapLibreSource' as never);
+      const items=JSON.parse(source.props.data).features.filter((f:{properties:{placeId:string}})=>points.some(p=>p.id===f.properties.placeId));
+      assert.deepEqual(items.map((f:{properties:{placeId:string;level:number}})=>[f.properties.placeId,f.properties.level]),
+        [['hospital',10],['terminal',10],['fuel',11],['pharmacy',12]]);
+      assert.deepEqual(items.at(-1).geometry.coordinates,coordinate);
+    }
+  }finally{await h.act(async()=>tree.unmount());}
 });

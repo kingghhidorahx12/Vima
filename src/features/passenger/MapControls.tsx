@@ -70,14 +70,14 @@ export function MapControls({ available, capabilities, layers, open: requestedOp
   return <ElementEntrance testID="map-controls-hit-area" pointerEvents="box-none" style={styles.stack}>
     {themeControl ? <View testID="passenger-theme-control" pointerEvents="box-none" style={styles.controlSpacing}>{themeControl}</View> : null}
     {compass}
-    {places && <View style={styles.controlSpacing}><MapControl label="Filtrar lugares" icon="place" roundedSquare={roundedSquare}
-      active={places.filtered} onPress={()=>tap(places.open)} /></View>}
     {recenter ? <View testID="map-recenter-slot" pointerEvents="box-none" style={styles.controlSpacing}>
       <MapControl label={recenter.label} icon="recenter" disabled={recenter.disabled || recenter.busy}
         active={recenter.active} busy={recenter.busy} confirmed={recenter.centered} roundedSquare={roundedSquare}
         onPress={() => tap(recenter.onPress)} />
       {recenter.centered ? <CenteredToast /> : null}
     </View> : null}
+    {places && <View style={styles.controlSpacing}><MapControl label="Filtrar lugares" icon="place" roundedSquare={roundedSquare}
+      active={places.filtered} onPress={()=>tap(places.open)} /></View>}
     <Animated.View testID="passenger-layers-slot" pointerEvents="box-none" style={[styles.menuSlot, slotMotion]}>
       <Animated.View testID="passenger-layers-menu" pointerEvents={open ? 'auto' : 'none'}
         accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}

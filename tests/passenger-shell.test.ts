@@ -985,8 +985,8 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       const compass = id(tree, 'passenger-compass');
       assert.equal(chrome.findAll(n => n.props.testID === 'passenger-compass').length, 0);
       const controls = id(tree, 'passenger-map-controls');
-      assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.testID === 'map-recenter-slot' || n.props.accessibilityLabel === 'Capas del mapa')
-        .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'map-recenter-slot', 'Capas del mapa']);
+      assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.testID === 'map-recenter-slot' || n.props.accessibilityLabel === 'Filtrar lugares' || n.props.accessibilityLabel === 'Capas del mapa')
+        .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'map-recenter-slot', 'Filtrar lugares', 'Capas del mapa']);
       assert.equal(style(compass).width, 44); assert.equal(style(compass).height, 0);
       for (const label of ['Filtrar lugares','Tu ubicación', 'Orientar mapa al norte', 'Capas del mapa']) {
         const button = controls.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === label)!;
