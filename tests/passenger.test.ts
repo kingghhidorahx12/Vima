@@ -1031,7 +1031,7 @@ test('map control press feedback and layer switches use approved timing and obey
         .props.accessibilityState.expanded, true);
       const layersButton = tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Capas del mapa')!;
       assert.equal(paint(layersButton, false).backgroundColor, '#FFFFFF');
-      assert.equal(paint(layersButton, false).borderColor, '#00D68F');
+      assert.equal(paint(layersButton, false).borderColor, '#6456A8');
       assert.equal(paint(layersButton, true).backgroundColor, '#F7F8F7');
       assert.ok(text(tree).includes('Tráfico')); assert.ok(text(tree).includes('Incidentes'));
       assert.ok(!text(tree).includes('Siniestros'));
@@ -1043,7 +1043,7 @@ test('the persistent recenter button highlights an offscreen location without co
   const fixture = createPassengerFixtureGateway(clock); const h = createHarness();
   const tree: ReactTestRenderer = await h.render(fixture.gateway);
   const recenter = () => tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === 'Tu ubicación')!;
-  const highlighted = () => Object.assign({}, ...recenter().props.style({ pressed: false }).filter(Boolean)).borderColor === '#00D68F';
+  const highlighted = () => Object.assign({}, ...recenter().props.style({ pressed: false }).filter(Boolean)).borderColor === '#206CAB';
   const settleProjection = () => h.act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
   const region = () => nativeNode(tree, 'NativeMapBoundary').props.onRegionDidChange({ nativeEvent: { center: [0, 0], userInteraction: true } });
   try {
@@ -1257,6 +1257,7 @@ test('personal map point can be selected directly and does not submit a public c
     const layout=tree.root.findAllByType('View' as never).find(node=>node.props.onLayout && node.props.style?.flex===1)!;
     await harness.act(async()=>layout.props.onLayout({nativeEvent:{layout:{width:390,height:800}}}));
     harness.projection.unproject=()=>[-99.82,19.82];
+    assert.ok(!nativeNodes(tree,'Pressable').some(n=>n.props.accessibilityLabel==='Mi ubicación'));
     await harness.act(async () => press(tree,'Agregar punto de interés'));
     await settle(harness);
     assert.ok(tree.root.findByProps({testID:'passenger-fixed-pin'}));
@@ -1317,7 +1318,7 @@ test('pilot synchronizes pre-existing device points once and a second account on
       await h.act(async()=>h.setAppState('active'));
       await settle(h);
       assert.deepEqual(published,[point]);
-      assert.deepEqual(visible,account==='pilot'?[point]:[own,point]);
+      assert.deepEqual(visible,[point]);
     } finally {await h.act(async()=>tree.unmount());}
   }
   h.client.clear();

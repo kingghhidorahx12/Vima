@@ -3,34 +3,12 @@ import type { Coordinate } from './models';
 import type { Place } from '../features/passenger/model';
 import { approvedLocalPlaces } from '../services/geospatial/localPlaces';
 
-const artwork = {
-  'vima-terminal': require('../../assets/vima-mobility/poi-terminal.png'),
-  'vima-cafe': require('../../assets/vima-mobility/poi-cafe.png'),
-  'vima-bank': require('../../assets/vima-mobility/poi-bank.png'),
-  'vima-gym': require('../../assets/vima-mobility/poi-gym.png'),
-  'vima-theater': require('../../assets/vima-mobility/poi-theater.png'),
-  'vima-museum': require('../../assets/vima-mobility/poi-museum.png'),
-  'vima-cityHall': require('../../assets/vima-mobility/poi-cityHall.png'),
-  'vima-hospital': require('../../assets/vima-mobility/poi-hospital.png'),
-  'vima-pharmacy': require('../../assets/vima-mobility/poi-pharmacy.png'),
-  'vima-market': require('../../assets/vima-mobility/poi-market.png'),
-  'vima-park': require('../../assets/vima-mobility/poi-park.png'),
-  'vima-restaurant': require('../../assets/vima-mobility/poi-restaurant.png'),
-  'vima-hotel': require('../../assets/vima-mobility/poi-hotel.png'),
-  'vima-other': require('../../assets/vima-mobility/poi-other.png'),
-  'vima-fuel': require('../../assets/vima-mobility/fuel.png'),
-  'vima-sanctuary': require('../../assets/vima-mobility/sanctuary.png'),
-  'vima-school': require('../../assets/vima-mobility/school.png'),
-  'vima-mall': require('../../assets/vima-mobility/mall.png'),
-};
-
+import {landmarkIcon,artwork} from './landmarkArtwork';
 export function LocalLandmarks({ categories, onSelect, personal = [] }: { categories?:readonly string[]; center?: Coordinate; onSelect?:(place:Place)=>void; personal?: readonly Place[] }) {
   const places = [...personal,...approvedLocalPlaces];
   const features = places.flatMap(place => {
     if(categories && !categories.includes(place.category ?? 'other')) return [];
-    const icon = place.category === 'fuel' ? 'vima-fuel' : place.category === 'place_of_worship' ? 'vima-sanctuary' :
-      place.category === 'university' ? 'vima-school' : place.category === 'mall' ? 'vima-mall' :
-      Object.hasOwn(artwork,'vima-'+place.category) ? 'vima-'+place.category : null;
+    const icon = landmarkIcon(place.category);
     if (!icon) return [];
     return [{ type: 'Feature', properties: { icon, placeId:place.id }, geometry: { type: 'Point', coordinates: place.coordinate } }];
   });

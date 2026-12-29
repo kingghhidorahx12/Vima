@@ -18,10 +18,11 @@ import type { TrafficLayerPreferences, MapLayerCapabilities } from '../../map/tr
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { mapControlGap, mapControlSize, mapLayersMenuWidth } from './mapCameraFootprint';
 
-export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, compass, themeControl, recenter,
+export function MapControls({ available, capabilities, layers, open: requestedOpen, onOpen, onToggle, places, compass, themeControl, recenter,
   roundedSquare = false }: {
   available: boolean; layers: TrafficLayerPreferences; open: boolean;
   capabilities?: MapLayerCapabilities;
+  places?:{open:()=>void;filtered:boolean};
   compass?: ReactNode;
   themeControl?: ReactNode;
   roundedSquare?: boolean;
@@ -69,6 +70,8 @@ export function MapControls({ available, capabilities, layers, open: requestedOp
   return <ElementEntrance testID="map-controls-hit-area" pointerEvents="box-none" style={styles.stack}>
     {themeControl ? <View testID="passenger-theme-control" pointerEvents="box-none" style={styles.controlSpacing}>{themeControl}</View> : null}
     {compass}
+    {places && <View style={styles.controlSpacing}><MapControl label="Filtrar lugares" icon="place" roundedSquare={roundedSquare}
+      active={places.filtered} onPress={()=>tap(places.open)} /></View>}
     {recenter ? <View testID="map-recenter-slot" pointerEvents="box-none" style={styles.controlSpacing}>
       <MapControl label={recenter.label} icon="recenter" disabled={recenter.disabled || recenter.busy}
         active={recenter.active} busy={recenter.busy} confirmed={recenter.centered} roundedSquare={roundedSquare}
@@ -143,13 +146,15 @@ function MapControl({ label, icon, onPress, disabled = false, active = false, ex
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
-  const accent = roundedSquare ? theme.roles.positiveStrong : theme.roles.locationStrong;
+  const dark=theme.name==='dark';
+  const accent = icon==='place' ? (dark?'#FFB587':'#B45125') : icon==='layers' ? (dark?'#B7A5FF':'#6456A8')
+    : icon==='recenter' ? (dark?'#85CAFF':'#206CAB') : theme.roles.locationStrong;
   return <Animated.View style={feedback.style}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       accessibilityState={{ disabled, busy, expanded: icon === 'layers' ? expanded : undefined }}
       onPressIn={disabled ? undefined : feedback.onPressIn} onPressOut={disabled ? undefined : feedback.onPressOut} onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [styles.button, presentation.floating, roundedSquare && styles.roundedSquare,
-        active && (!roundedSquare || expanded || icon === 'recenter') && { borderColor: theme.roles.positive },
+        active && (!roundedSquare || expanded || icon === 'recenter' || icon==='place') && { borderColor: accent },
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }, disabled && styles.buttonDisabled]}>
       {busy && !reducedMotion ? <ActivityIndicator accessible={false} size="small" color={accent} />
         : icon === 'recenter' && !confirmed ? <MapLocator color={accent} monochrome={roundedSquare} />

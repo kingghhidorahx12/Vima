@@ -61,3 +61,26 @@ test('only the owner may edit and retire shared points, even after a restart or 
     assert.deepEqual(await resumed.list('reader'),{canPublish:false,points:[]});
   } finally {await rm(dir,{recursive:true,force:true});}
 });
+
+test('passenger proposals stay private until an owner decision, including across restarts',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'moderate-'));
+  try {
+    const catalog=pointCatalog(dir,'admin');
+    const expected={id:'personal-1788888888888',name:'Café',category:'cafe',address:'Centro',coordinate:[-99,19]};
+    const propose={operation:'propose',expected};
+    await Promise.all([catalog.publish('p',propose),catalog.publish('p',propose)]);
+    const resumed=pointCatalog(dir,'admin');
+    assert.deepEqual(await resumed.list('p'),{points:[],canPublish:false});
+    assert.deepEqual((await resumed.list('admin')).review,[expected]);
+    const approve={operation:'approve',expected};
+    await assert.rejects(resumed.publish('p',approve),/forbidden/);
+    await assert.rejects(resumed.publish('admin',{...approve,expected:{...expected,name:'otro'}}),/point_conflict/);
+    await resumed.publish('admin',approve);
+    assert.deepEqual((await resumed.list('p')).points,[expected]);
+    const second={...expected,id:'personal-1788888888889',name:'otro'};
+    await resumed.publish('p',{operation:'propose',expected:second});
+    await resumed.publish('admin',{operation:'reject',expected:second});
+    assert.deepEqual((await resumed.list('admin')).review,[]);
+    assert.deepEqual((await resumed.list('p')).points,[expected]);
+  } finally {await rm(dir,{recursive:true,force:true});}
+});

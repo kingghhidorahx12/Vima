@@ -1,3 +1,4 @@
+import { landmarkArtwork } from '../../map/landmarkArtwork';
 import { RideBackdrop } from '../../design/components/RideBackdrop';
 import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
 import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
@@ -126,6 +127,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const routeFitSerial = useRef(0);
   const [recentering, setRecentering] = useState(false);
   const [centered, setCentered] = useState(false);
+  const centerAttempt=useRef(0);
   const pendingCenter = useRef<Coordinate | null>(null);
   const [searchEntrance] = useState(() => new SearchEntranceRegistry());
   useEffect(() => { if (!centered) return; const timer = setTimeout(() => setCentered(false), mapPersonality.feedbackMs); return () => clearTimeout(timer); }, [centered]);
@@ -146,6 +148,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const personal = usePersonalPoints(gateway.scope.startsWith('vima-geospatial-live:') ? gateway.scope.slice('vima-geospatial-live:'.length) : undefined);
   const catalog = usePublishPoints(personal.points);
   const [pointCategories,setPointCategories]=useState(()=>Object.keys(pointTypes));
+  const [reviewOpen,setReviewOpen]=useState(false);
+  const proposing=catalog.shared && !catalog.canPublish;
+  const proposalId=useRef<string|undefined>(undefined);
   const [filtersOpen,setFiltersOpen]=useState(false);
   const pointQuery=pointSearch(flow.search);
   const visiblePoints=catalog.points.filter(p=>pointCategories.includes(p.category) && pointSearch([p.name,p.address,pointTypes[p.category]].join(' ')).includes(pointQuery)).slice(0,pointQuery?20:3);
@@ -159,7 +164,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const manageable=point && (published ? catalog.canPublish : personal.points?.some(p=>p.id===point.id));
   const [editing,setEditing]=useState<CatalogPoint>();
   const [placingEntrance,setPlacingEntrance]=useState(false);
-  const resetPoint=()=>{setBuilding(undefined);setEntrance(undefined);setChooseCategory(false);setEditing(undefined);setPlacingEntrance(false);setPointError('');};
+  const resetPoint=()=>{proposalId.current=undefined;setBuilding(undefined);setEntrance(undefined);setChooseCategory(false);setEditing(undefined);setPlacingEntrance(false);setPointError('');};
   const [privatePoint,setPrivatePoint] = useState(false);
   const [category,setCategory] = useState<keyof typeof pointTypes>('fuel');
   const [savingPoint,setSavingPoint] = useState(false);
@@ -348,7 +353,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const refreshGps = useRef(() => {});
   useLayoutEffect(() => {
     refreshGps.current = () => {
-      if (!flow.locationLoading && Date.now() - flow.locationUpdatedAt > 30000) void flow.refreshLocation();
+      if (!flow.locationLoading && (!flow.locationAvailable || Date.now() - flow.locationUpdatedAt > 30000)) void flow.refreshLocation();
     };
   });
   const busy = matching || !!assignment || flow.pending;
@@ -358,6 +363,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     const sub = AppState?.addEventListener?.('change', state => { if (state === 'active') refreshGps.current(); });
     return () => sub?.remove();
   }, [focused, busy, pickingMap, gateway.source]);
+  useEffect(()=>{
+    if(!focused || busy || pickingMap || gateway.source!=='server' || flow.locationAvailable || flow.locationLoading) return;
+    const timer=setTimeout(()=>{if(AppState.currentState==='active') refreshGps.current();},10000);
+    return ()=>clearTimeout(timer);
+  },[focused,busy,pickingMap,gateway.source,flow.locationAvailable,flow.locationLoading]);
   const bottomFootprint = Math.max(0, height - usefulHeight);
   const controlsBottomGap = homeFloatingSearch ? 16 : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
@@ -368,8 +378,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     const resume = setTimeout(() => setMapUserControlled(false), 12000);
     return () => clearTimeout(resume);
   }, [followTrip, mapUserControlled]);
-  const recenterVisible = controlsVisible && (followTrip || routeCanRecenter || !!flow.currentLocation) && controlsRoom >= mapControlsHeight(2);
-  const basicControls = recenterVisible ? 2 : 1;
+  const recenterVisible = controlsVisible && (followTrip || routeCanRecenter || !!flow.currentLocation || homeFloatingSearch || pickingMap) && controlsRoom >= mapControlsHeight(2);
+  const showPlaces=(homeFloatingSearch || (!!flow.field && searchAction==='contribute-map')) && controlsRoom>=mapControlsHeight(recenterVisible?3:2);
+  const basicControls = (recenterVisible ? 2 : 1)+Number(showPlaces);
   const compassFits = controlsRoom >= mapControlsHeight(basicControls + 1);
   const controlStackHeight = mapControlsHeight(basicControls + Number(compassFits && mapBearing !== 0));
   const controlsRail = controlsVisible ? { left: mapWidth - mapControlsRightInset,
@@ -447,6 +458,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setMapLayers(next);
     void mapLayerStorage.write(next);
   };
+  useLayoutEffect(()=>()=>{centerAttempt.current++;},[focused,flow.phase,flow.field,searchAction,homePanel]);
   const recenterMap = () => {
     if (followTrip) {
       setMapUserControlled(false); setRecenter(undefined); return;
@@ -456,7 +468,18 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       setMapUserControlled(false); setRouteRecenterRequest(value => (value ?? 0) + 1);
       return;
     }
-    if (!flow.currentLocation) return;
+    if (!flow.currentLocation) {
+      setMapUserControlled(false);
+      const attempt=++centerAttempt.current;
+      void flow.refreshLocation().then(result=>{
+        if(attempt!==centerAttempt.current || result.isError || !result.data) return;
+        const coordinate=result.data.coordinate;
+        pendingCenter.current=coordinate;
+        setRecentering(true);setCentered(false);
+        setRecenter(previous=>({coordinate,sequence:(previous?.sequence??0)+1,zoom:locationRecenterZoom}));
+      });
+      return;
+    }
     pendingCenter.current = flow.currentLocation.coordinate; setRecentering(true); setCentered(false);
     setRecenter((previous) => ({ coordinate: flow.currentLocation!.coordinate, sequence: (previous?.sequence ?? 0) + 1,
       zoom: locationRecenterZoom }));
@@ -508,14 +531,18 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       setSavingPoint(true);
       try {
         const access=entrance ? (editing?.entrance?.coordinate===entrance ? editing.entrance : {coordinate:entrance,street:accessLabel}) : undefined;
-        const saved = editing && catalog.canPublish
+        if(proposing && !proposalId.current) proposalId.current='personal-'+Date.now();
+        const saved = proposing
+          ? await catalog.moderate('propose',parsePoint({id:proposalId.current,name:contributionName,category,coordinate:building,
+            address:contributionReference.trim()||pointTypes[category],entrance:access}))
+          : editing && catalog.canPublish
           ? await catalog.change(editing,parsePoint({id:editing.id,name:contributionName,category,coordinate:building,
             address:contributionReference.trim()||pointTypes[category],entrance:access}))
           : await personal.save(contributionName,category,building,contributionReference,access,editing?.id);
         if (!saved) throw new Error();
         if(editing && catalog.canPublish && personal.points?.some(p=>p.id===editing.id)) await personal.remove(editing.id).catch(()=>{});
         setContributedPlace(stopForPoint(saved)); setSearchAction('contribute-done');
-      } catch { setPointError(editing?'No se pudo actualizar. Reabre el lugar y revisa si cambió.':'No se pudo guardar. Intenta de nuevo.'); }
+      } catch { setPointError(proposing?'No se pudo enviar. Revisa tu conexión y si el lugar ya existe.':editing?'No se pudo actualizar. Reabre el lugar y revisa si cambió.':'No se pudo guardar. Intenta de nuevo.'); }
       finally { setSavingPoint(false); }
       return;
     }
@@ -654,15 +681,15 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           <VimaText variant="caption" style={styles.center}>{entrance?'La ruta llegará al acceso. El icono seguirá sobre el lugar.':'Sin acceso marcado, la ruta llegará al pin del lugar.'}</VimaText>
           {entrance && <TextAction label="Quitar acceso" onPress={()=>setEntrance(undefined)} />}
         </>}
-        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{privatePoint ? pointError || (catalog.waiting ? 'Sin verificar permisos. Si eres administrador se publicará al reconectar.' : catalog.canPublish ? 'Se publicará para todos en Vima. Incluye solo información pública.' : 'Visible en tu mapa en este teléfono.') : 'Este lugar quedará pendiente de validación pública.'}</VimaText>
-        <VimaButton label={privatePoint && catalog.canPublish ? "Guardar y publicar" : "Guardar"} disabled={savingPoint || !contributionName.trim() || flow.pending}
+        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>{privatePoint ? pointError || (catalog.waiting ? 'Verificando permisos…' : proposing ? 'Aparecerá en el mapa cuando lo apruebe el administrador. Incluye solo información pública.' : catalog.canPublish ? 'Se publicará para todos en Vima. Incluye solo información pública.' : 'Visible en tu mapa en este teléfono.') : 'Este lugar quedará pendiente de validación pública.'}</VimaText>
+        <VimaButton label={privatePoint && proposing ? "Enviar a revisión" : privatePoint && catalog.canPublish ? "Guardar y publicar" : "Guardar"} disabled={(privatePoint && catalog.waiting) || savingPoint || !contributionName.trim() || flow.pending}
           onPress={() => { void submitContribution(); }} />
       </> : flow.field && searchAction === 'contribute-done' ? <>
         <View style={[styles.successIcon, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="check" color={theme.roles.positiveStrong} /></View>
-        <VimaText variant="h3" style={styles.center}>{editing?'Lugar actualizado':'Lugar agregado'}</VimaText>
-        <VimaText variant="bodySmall" style={styles.center}>{privatePoint ? (catalog.waiting ? 'Guardado localmente. Sincronización pendiente.' : catalog.canPublish ? catalog.pending ? 'Guardado en el teléfono. Publicación pendiente.' : 'Publicado en Vima.' : 'Guardado en Mis puntos de interés.') : 'Ya puedes usar este lugar como destino.'}</VimaText>
+        <VimaText variant="h3" style={styles.center}>{privatePoint && proposing?'Propuesta enviada':editing?'Lugar actualizado':'Lugar agregado'}</VimaText>
+        <VimaText variant="bodySmall" style={styles.center}>{privatePoint ? (proposing ? 'Pendiente de aprobación. Todavía no aparece en el mapa.' : catalog.canPublish ? catalog.pending ? 'Guardado en el teléfono. Publicación pendiente.' : 'Publicado en Vima.' : 'Guardado en Mis puntos de interés.') : 'Ya puedes usar este lugar como destino.'}</VimaText>
         {privatePoint ? <VimaButton label="Volver al mapa" onPress={()=>{setSearchAction('results');flow.closeField();}} /> : null}
-        <VimaButton label="Usar ahora" disabled={!contributedPlace} onPress={() => { if (contributedPlace) choosePlace(contributedPlace); }} />
+        {!(privatePoint && proposing) && <VimaButton label="Usar ahora" disabled={!contributedPlace} onPress={() => { if (contributedPlace) choosePlace(contributedPlace); }} />}
         <VimaButton secondary label="Agregar otro lugar" onPress={() => {
           resetPoint(); setContributedPlace(null); setSelectedCoordinate(null); setContributionName(''); setContributionReference('');
           setSearchAction('contribute-map');
@@ -672,7 +699,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <VimaButton style={styles.fill} compact icon="place" secondary label="En el mapa" disabled={flow.pending}
             onPress={() => { dismissKeyboard(); moving.current = false; setAdjustFrom(undefined); setSelectedCoordinate(null); setSearchAction('map'); }} />
-          {!flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'GPS…' : 'Mi ubicación'}
+          {flow.field==='origin' && !flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'GPS…' : 'Mi ubicación'}
             disabled={flow.pending || flow.locationLoading} onPress={() => { dismissKeyboard(); void flow.chooseFreshLocation(); }} /> : null}
         </View>
         {personal.points && !flow.savedPicker ? <>
@@ -680,6 +707,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             dismissKeyboard();moving.current=false;resetPoint();setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
             setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
           }} />
+          {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewOpen(true);}}/>}
           {visiblePoints.length ? <VimaText variant="bodyMedium">Puntos de interés</VimaText> : null}
           {catalog.canPublish && personal.points.length > 0 ? <VimaText variant="caption" style={styles.center}>
             {catalog.pending ? 'Pendiente de sincronizar' : 'Tus puntos están publicados en Vima'}
@@ -901,7 +929,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             pendingCenter.current = null; setRecentering(false); setCentered(true);
             void semanticHaptics('pinCorrect');
           }
-        }, onTouchStart: () => { pendingCenter.current = null; setRecentering(false); dismissKeyboard();
+        }, onTouchStart: () => { centerAttempt.current++; pendingCenter.current = null; setRecentering(false); dismissKeyboard();
           if (!reviewLocationsOnly && !followTrip) setMapUserControlled(true); },
           onPress: event => { setIncident(null); if (!privatePoint && searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
@@ -959,14 +987,39 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             onPressIn={backPress.onPressIn} onPressOut={backPress.onPressOut} onPress={goBack}
             style={({ pressed }) => [styles.headerSide, { backgroundColor: theme.roles.elevatedSurface },
               pressed && presentation.pressed]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable></Animated.View> : null}
-        {(homeFloatingSearch || (!!flow.field && searchAction==='contribute-map')) && <Pressable
-          accessibilityRole="button" accessibilityLabel="Filtrar lugares" onPress={()=>setFiltersOpen(true)}
-          style={[presentation.floating,{flexShrink:1,marginHorizontal:8,minHeight:44,borderRadius:22,paddingHorizontal:14,
-            backgroundColor:theme.roles.elevatedSurface,justifyContent:'center'}]}>
-          <VimaText variant="bodySmall" style={{color:theme.roles.positiveStrong,textAlign:'center'}}>
-            {pointCategories.length===Object.keys(pointTypes).length?'Lugares':'Lugares · '+pointCategories.length}
-          </VimaText>
-        </Pressable>}
+        {reviewOpen && catalog.canPublish && <Modal transparent animationType="none" onRequestClose={()=>setReviewOpen(false)}>
+          <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,30,35,0.32)',padding:16,paddingBottom:bottomInset+16}}>
+            <View style={{maxHeight:'85%',padding:16,gap:12,borderRadius:26,backgroundColor:theme.roles.elevatedSurface}}>
+              <VimaText variant="h3" style={styles.center}>Propuestas de lugares</VimaText>
+              <ScrollView style={{flexShrink:1}}>
+                {!catalog.review.length && <VimaText variant="bodySmall" style={styles.center}>No quedan propuestas pendientes.</VimaText>}
+                {catalog.review.map(item=><View key={item.id} style={{paddingVertical:14,gap:8,borderBottomWidth:1,borderColor:theme.roles.border}}>
+                  <View style={styles.row}>
+                    <Image source={landmarkArtwork(item.category)} style={{width:30,height:30}} />
+                    <VimaText variant="bodyMedium" style={styles.fill}>{item.name}</VimaText>
+                  </View>
+                  <VimaText variant="bodySmall">{pointTypes[item.category]} · {item.address}</VimaText>
+                  <VimaText variant="caption">Lugar · {item.coordinate[1]}, {item.coordinate[0]}</VimaText>
+                  {item.entrance && <VimaText variant="caption">Acceso · {item.entrance.coordinate[1]}, {item.entrance.coordinate[0]}</VimaText>}
+                  <View style={{flexDirection:'row',gap:8}}>
+                    {(['reject','approve'] as const).map(action=><VimaButton key={action} style={styles.fill} compact disabled={savingPoint}
+                      label={action==='approve'?'Aprobar':'Rechazar'} secondary={action==='reject'} onPress={()=>{
+                        Alert.alert(action==='approve'?'¿Publicar en Vima?':'¿Rechazar propuesta?',item.name,[
+                          {text:'Cancelar',style:'cancel'},
+                          {text:action==='approve'?'Publicar':'Rechazar',onPress:async()=>{
+                            setSavingPoint(true);
+                            try {await catalog.moderate(action,item);}
+                            catch {Alert.alert('No se pudo completar la revisión','Actualiza la lista e inténtalo de nuevo.');}
+                            finally {setSavingPoint(false);}
+                          }}]);
+                      }}/>)}
+                  </View>
+                </View>)}
+              </ScrollView>
+              <VimaButton secondary label="Cerrar" onPress={()=>setReviewOpen(false)}/>
+            </View>
+          </View>
+        </Modal>}
         {filtersOpen && <Modal transparent animationType="none" onRequestClose={()=>setFiltersOpen(false)}>
           <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,30,35,0.32)',padding:16,paddingBottom:bottomInset+16}}>
             <Pressable accessibilityLabel="Cerrar filtros" style={StyleSheet.absoluteFill} onPress={()=>setFiltersOpen(false)}/>
@@ -977,16 +1030,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
                 <VimaButton style={styles.fill} compact secondary label="Ninguno" onPress={()=>setPointCategories([])}/>
               </View>
               <ScrollView style={{flexShrink:1}}>
-                {Object.entries(pointTypes).map(([key,label])=>{
+                {Object.entries(pointTypes).sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([key,label])=>{
                   const checked=pointCategories.includes(key);
                   return <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{checked}}
                     onPress={()=>setPointCategories(current=>current.includes(key)?current.filter(k=>k!==key):[...current,key])}
                     style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:8}}>
+                    <Image source={landmarkArtwork(key)} accessible={false} resizeMode="contain" style={{width:30,height:30}}/>
+                    <VimaText variant="bodyMedium" style={styles.fill}>{label}</VimaText>
                     <View style={{width:24,height:24,borderRadius:8,borderWidth:1,borderColor:checked?theme.roles.positiveStrong:theme.roles.textSecondary,
                       backgroundColor:checked?theme.roles.locationWash:'transparent',alignItems:'center',justifyContent:'center'}}>
                       {checked && <VimaGlyph name="check" size={16} color={theme.roles.positiveStrong}/>}
                     </View>
-                    <VimaText variant="bodyMedium" style={styles.fill}>{label}</VimaText>
                   </Pressable>;
                 })}
               </ScrollView>
@@ -1002,12 +1056,12 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         testID={assignment ? 'passenger-lifecycle-title' : 'passenger-confirmation-pill'} /> : null}
       {controlsVisible ? <View pointerEvents="box-none" testID="passenger-map-controls"
         style={[styles.mapControls, { bottom: bottomFootprint + controlsBottomGap }]}>
-        <MapControls available={hasDisplayKey} layers={mapLayers} roundedSquare
+        <MapControls places={showPlaces?{open:()=>{setLayersOpen(false);setFiltersOpen(true);},filtered:pointCategories.length!==Object.keys(pointTypes).length}:undefined} available={hasDisplayKey} layers={mapLayers} roundedSquare
           compass={<MapCompass bearing={mapBearing} ready={compassFits} roundedSquare
             onPress={() => setNorthRequest(value => (value ?? 0) + 1)} />}
           recenter={recenterVisible ? {
             label: followTrip ? 'Seguir vehículo' : routeCanRecenter ? pinOnlyViewport ? 'Recentrar ubicaciones' : 'Recentrar ruta' : 'Tu ubicación',
-            busy: recentering, centered: centered && !routeCanRecenter,
+            busy: recentering || (!routeCanRecenter && !followTrip && !flow.currentLocation && flow.locationLoading), centered: centered && !routeCanRecenter,
             active: followTrip || routeCanRecenter ? mapUserControlled : locationVisibility.outside, onPress: recenterMap,
           } : undefined}
           open={layersOpen} onOpen={() => setLayersOpen((value) => !value)} onToggle={toggleMapLayer} />
@@ -1018,7 +1072,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <ElementEntrance style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><Animated.View style={locationErrorPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Origen"
           onPressIn={locationErrorPress.onPressIn} onPressOut={locationErrorPress.onPressOut}
           onPress={() => openField('origin')} style={styles.row}><VimaGlyph name="info" color={theme.roles.location} /><VimaText variant="caption" accessibilityLiveRegion="polite">
-          {flow.originStatus === 'loading' ? 'Obteniendo tu ubicación...' : 'No se pudo obtener tu ubicación'}</VimaText></Pressable></Animated.View></ElementEntrance> : null}
+          {flow.originStatus === 'loading' || flow.locationLoading ? 'Obteniendo tu ubicación...' : 'No se pudo obtener tu ubicación'}</VimaText></Pressable></Animated.View></ElementEntrance> : null}
       {mapFailed ? <View style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><VimaGlyph name="warning" color={theme.roles.warning} />
         <VimaText variant="caption">No se pudo cargar el mapa</VimaText></View> : null}
     </View>
@@ -1167,7 +1221,7 @@ function QuickPlace({ label, icon, onPress, onLongPress, raised = false }: {
     accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress} accessibilityHint={onLongPress ? "Mantén pulsado para editar tus lugares" : undefined}
     onPressIn={feedback.onPressIn} onPressOut={feedback.onPressOut}
     style={({ pressed }) => [styles.quickPlace, { backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface }]}>
-    <VimaGlyph name={icon} color={theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
+    <VimaGlyph name={icon} color={icon==='star'?(theme.name==='dark'?'#FFD25C':'#B77A06'):icon==='work'?(theme.name==='dark'?'#94BFFF':'#365DA7'):theme.roles.positiveStrong} size={icon === 'star' ? 26 : 22} />
   </Pressable></Animated.View></ElementEntrance>;
 }
 function Metric({ icon, value, label, emphasis = false }: { icon: VimaGlyphName; value: string; label: string; emphasis?: boolean }) {

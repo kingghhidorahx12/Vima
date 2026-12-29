@@ -5,7 +5,7 @@ import { parsePoint, samePoint, type CatalogPoint } from '../geospatial/pointCat
 
 const synced=(p:CatalogPoint,q:CatalogPoint)=>p.id===q.id || samePoint(p,q);
 const path='/v1/geospatial/catalog-points';
-type Catalog={retired?:string[];points:CatalogPoint[];canPublish:boolean};
+type Catalog={review?:CatalogPoint[];retired?:string[];points:CatalogPoint[];canPublish:boolean};
 const empty:Catalog={points:[],canPublish:false};
 const Context=createContext<Catalog & {api?:ApiClient; refresh?:()=>void}> (empty);
 export const useSharedPoints=()=>useContext(Context);
@@ -19,7 +19,7 @@ export function SharedPoints({api,children}:{api:ApiClient;children:ReactNode}) 
     const signal=controller.signal;
     void api.request({path,method:'GET',signal,decode(raw){
       const result=raw as Catalog;
-      return {retired:result.retired,points:result.points.map(parsePoint),canPublish:result.canPublish===true};
+      return {review:result.review?.map(parsePoint),retired:result.retired,points:result.points.map(parsePoint),canPublish:result.canPublish===true};
     }}).then(value=>{if (!signal.aborted) setCatalog(value);}).catch(()=>{});
 
     const sub=AppState.addEventListener?.('change',state=>{if(state==='active') refresh();});
@@ -30,7 +30,7 @@ export function SharedPoints({api,children}:{api:ApiClient;children:ReactNode}) 
 }
 
 export function usePublishPoints(local?:CatalogPoint[]) {
-  const {api,points,canPublish,refresh,retired}=useSharedPoints();
+  const {api,points,canPublish,refresh,retired,review}=useSharedPoints();
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const unpublished=useMemo(()=>local?.filter(p=>!retired?.includes(p.id) && !points.some(q=>synced(p,q))) ?? [],
@@ -58,6 +58,12 @@ export function usePublishPoints(local?:CatalogPoint[]) {
       return await api.request({path,method:'POST',body:{operation:replacement?'edit':'delete',expected,replacement},decode:parsePoint});
     } finally {refresh?.();}
   };
-  return {change, published:points,canPublish,waiting:!!api && points===empty.points,points:[...unpublished,...points.filter(q=>!unpublished.some(p=>samePoint(p,q)))],pending:canPublish && unpublished.length>0,
+  const moderate=async(operation:'propose'|'approve'|'reject',expected:CatalogPoint)=>{
+    if(!api || (operation!=='propose'&&!canPublish)) throw new Error('forbidden');
+    try {return await api.request({path,method:'POST',body:{operation,expected},decode:parsePoint});}
+    finally {refresh?.();}
+  };
+  return {change,moderate,review:review??[],shared:!!api,published:points,canPublish,waiting:!!api && points===empty.points,
+    points:api ? points : unpublished,pending:canPublish && unpublished.length>0,
     failed,retry:()=>setAttempt(n=>n+1)};
 }

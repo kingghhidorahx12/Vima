@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { parsePoint, samePoint, type CatalogPoint } from '../src/services/geospatial/pointCatalog.ts';
 import { MatchingError } from './matching/auth.ts';
 
+type Proposal={author:string;point:CatalogPoint};
 export function pointCatalog(directory:string, owner?:string) {
   const path = join(directory,'public-points.v1.json');
   let tail = Promise.resolve();
@@ -13,24 +14,32 @@ export function pointCatalog(directory:string, owner?:string) {
       if (value.version!==1 || !Array.isArray(value.points)) throw new Error();
       const retired: string[] = value.retired ?? [];
       if (!Array.isArray(retired) || retired.some(id=>typeof id!=='string' || !/^personal-\d{10,16}$/.test(id))) throw new Error();
-      return {points:value.points.map(parsePoint) as CatalogPoint[], retired};
+      const proposals:Proposal[]=(value.proposals??[]).map((item:Proposal)=>{
+        if(!item.author || typeof item.author!=='string') throw new Error();
+        return {author:item.author,point:parsePoint(item.point)};
+      });
+      return {points:value.points.map(parsePoint) as CatalogPoint[], retired,proposals};
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code==='ENOENT') return {points:[] as CatalogPoint[], retired:[] as string[]};
+      if ((error as NodeJS.ErrnoException).code==='ENOENT') return {points:[] as CatalogPoint[], retired:[] as string[],proposals:[] as Proposal[]};
       throw new MatchingError(503,'catalog_unavailable');
     }
   }
   return {
-    async list(account:string) { const {points,retired}=await read();
+    async list(account:string) { const {points,retired,proposals}=await read();
       const canPublish=!!owner && owner===account;
-      return {canPublish,points,...(canPublish?{retired}: {})}; },
+      return {canPublish,points,...(canPublish?{retired,review:proposals.map(p=>p.point)}: {})}; },
     async publish(account:string,raw:unknown) {
-      if (!owner || owner!==account) throw new MatchingError(403,'forbidden');
+      const operation=(raw as {operation?:unknown})?.operation;
+      const submit=operation==='propose';
+      const review=operation==='approve'||operation==='reject';
+      if (!account || !owner || (!submit && owner!==account)) throw new MatchingError(403,'forbidden');
       let point:CatalogPoint;
       const command=raw as {operation?:unknown; expected?:unknown; replacement?:unknown};
       let expected:CatalogPoint|undefined;
       const remove=command?.operation==='delete';
       try {
-        if (command?.operation!==undefined) {
+        if(submit || review) point=parsePoint(command.expected);
+        else if (command?.operation!==undefined) {
           if (!remove && command.operation!=='edit') throw new Error();
           expected=parsePoint(command.expected);
           point=remove?expected:parsePoint(command.replacement);
@@ -38,11 +47,11 @@ export function pointCatalog(directory:string, owner?:string) {
         } else point=parsePoint(raw);
       } catch { throw new MatchingError(400,'invalid_point'); }
       const op = tail.then(async()=>{
-        const {points,retired}=await read();
+        const {points,retired,proposals}=await read();
         const persist=async(updated:CatalogPoint[])=>{
           await mkdir(directory,{recursive:true});
           const temp=path+'.'+randomUUID()+'.tmp';
-          await writeFile(temp,JSON.stringify({version:1,points:updated,retired}),{flag:'wx',mode:0o600});
+          await writeFile(temp,JSON.stringify({version:1,points:updated,retired,proposals}),{flag:'wx',mode:0o600});
           await rename(temp,path);
         };
         if(retired.includes(point.id)){
@@ -50,6 +59,26 @@ export function pointCatalog(directory:string, owner?:string) {
           throw new MatchingError(409,'point_deleted');
         }
         const existing=points.find(p=>p.id===point.id);
+        const index=proposals.findIndex(p=>p.point.id===point.id);
+        if(submit){
+          if(index>=0 && proposals[index]!.author===account && JSON.stringify(proposals[index]!.point)===JSON.stringify(point)) return point;
+          if(existing || index>=0 || points.some(p=>samePoint(p,point))) throw new MatchingError(409,'point_conflict');
+          if(proposals.length>=500 || proposals.filter(p=>p.author===account).length>=20)
+            throw new MatchingError(429,'proposal_limit');
+          proposals.push({author:account,point});
+          await persist(points);
+          return point;
+        }
+        if(review){
+          if(index<0 || JSON.stringify(proposals[index]!.point)!==JSON.stringify(point)) throw new MatchingError(409,'point_conflict');
+          proposals.splice(index,1);
+          if(operation==='reject'){
+            retired.push(point.id);
+            await persist(points);
+            return point;
+          }
+          if(existing || points.some(p=>samePoint(p,point))) throw new MatchingError(409,'point_conflict');
+        } else if(index>=0) throw new MatchingError(409,'point_conflict');
         if(expected){
           if(!existing) throw new MatchingError(409,'point_conflict');
           if(!remove && JSON.stringify(existing)===JSON.stringify(point)) return existing;

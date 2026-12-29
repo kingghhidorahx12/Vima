@@ -969,7 +969,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.equal(style(host(tree, 'SheetBoundary')).overflow, 'visible');
       assert.equal(style(host(tree, 'SheetBoundary')).backgroundColor, 'transparent');
       const buttons = chrome.findAllByType('Pressable' as never);
-      assert.ok(buttons.some(n=>n.props.accessibilityLabel==='Filtrar lugares'));
+      assert.ok(!buttons.some(n=>n.props.accessibilityLabel==='Filtrar lugares'));
       const themeButton = buttons.find(n=>n.props.accessibilityLabel==='Cambiar a modo oscuro')!;
       assert.equal(themeButton.props.accessibilityLabel, 'Cambiar a modo oscuro');
       assert.equal(restingStyle(themeButton).width, 78); assert.equal(restingStyle(themeButton).height, 44);
@@ -986,7 +986,7 @@ test('global status chrome leaves Passenger edge-to-edge geometry and safe chrom
       assert.deepEqual(controls.findAll(n => n.props.testID === 'passenger-compass' || n.props.testID === 'map-recenter-slot' || n.props.accessibilityLabel === 'Capas del mapa')
         .map(n => n.props.testID ?? n.props.accessibilityLabel), ['passenger-compass', 'map-recenter-slot', 'Capas del mapa']);
       assert.equal(style(compass).width, 44); assert.equal(style(compass).height, 0);
-      for (const label of ['Tu ubicación', 'Orientar mapa al norte', 'Capas del mapa']) {
+      for (const label of ['Filtrar lugares','Tu ubicación', 'Orientar mapa al norte', 'Capas del mapa']) {
         const button = controls.findAllByType('Pressable' as never).find(node => node.props.accessibilityLabel === label)!;
         const surface = label === 'Orientar mapa al norte' ? style(button.find(n => String(n.type) === 'View' && style(n).borderRadius === 12))
           : restingStyle(button);
@@ -1475,7 +1475,7 @@ test('Home saved places have separate clipped surfaces and the same compact flex
         const glyph = button.findAll(n => typeof n.type === 'function' && n.type.name === 'VimaGlyph')[0]!;
         assert.equal(glyph.props.name, ['home', 'work', 'star'][buttons.indexOf(button)]);
         assert.equal(glyph.props.size, button.props.accessibilityLabel === 'Favoritos' ? 26 : 22);
-        assert.equal(glyph.props.color, themeName === 'light' ? '#00826F' : '#00D68F');
+        assert.equal(glyph.props.color, (themeName === 'light' ? ['#00826F','#365DA7','#B77A06'] : ['#00D68F','#94BFFF','#FFD25C'])[buttons.indexOf(button)]);
       }
       assert.deepEqual([...fills], [themeName === 'light' ? '#FFFFFF' : '#18201D']);
       assert.equal(restingStyle(id(tree, 'passenger-home-search')).backgroundColor, themeName === 'light' ? '#FFFFFF' : '#18201D');

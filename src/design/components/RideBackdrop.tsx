@@ -4,11 +4,14 @@ import { useVimaTheme } from '../themes';
 export function RideBackdrop({bottom=0}:{bottom?:number}) {
   const theme=useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <View testID="ride-card" style={[styles.body,{bottom,backgroundColor:theme.roles.passengerPanel}]} />
-            <Image testID="ride-panel-crown" accessible={false} fadeDuration={0}
-              source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"
-              style={[styles.crown,{tintColor:theme.roles.passengerPanel}]} />
-          </View>;
+    <Image testID="ride-panel-backing" accessible={false} fadeDuration={0}
+      source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
+      style={{position:'absolute',top:-32,left:'5%',width:'90%',height:62,tintColor:theme.roles.homeCardBacking}}/>
+    <View testID="ride-card" style={[styles.body,{bottom,backgroundColor:theme.roles.passengerPanel}]} />
+    <Image testID="ride-panel-crown" accessible={false} fadeDuration={0}
+      source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"
+      style={[styles.crown,{tintColor:theme.roles.passengerPanel}]} />
+  </View>;
 }
 
 const styles=StyleSheet.create({

@@ -11,15 +11,38 @@ function ensureActive(signal?: AbortSignal) {
 /** Foreground, one-shot location. A denial/failure leaves manual entry available. */
 export async function locateCoordinates(signal?: AbortSignal): Promise<Place | null> {
   ensureActive(signal);
-  const permission = await Location.requestForegroundPermissionsAsync();
+  const existing=await Location.getForegroundPermissionsAsync?.();
+  ensureActive(signal);
+  const permission = existing?.granted || existing?.status==='denied' ? existing : await Location.requestForegroundPermissionsAsync();
   ensureActive(signal);
   if (!permission.granted) return null;
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const result = await Promise.race([
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-    new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), 12000); }),
-  ]).finally(() => clearTimeout(timeout));
-  if (!result || !freshFix(result.timestamp, result.coords.accuracy)) return null;
+  const acceptable=(fix:Location.LocationObject|null):fix is Location.LocationObject=>!!fix &&
+    freshFix(fix.timestamp,fix.coords.accuracy) && Number.isFinite(fix.coords.longitude) &&
+    Number.isFinite(fix.coords.latitude) && Math.abs(fix.coords.longitude)<=180 && Math.abs(fix.coords.latitude)<=90;
+  // A first coarse sample is common indoors. Keep listening until an accurate fix or the deadline.
+  const result=await new Promise<Location.LocationObject|null>(resolve=>{
+    let subscription:Location.LocationSubscription|undefined;
+    let done=false;
+    const finish=(fix:Location.LocationObject|null)=>{
+      if(done) return;
+      done=true;
+      clearTimeout(timer);
+      signal?.removeEventListener?.('abort',cancel);
+      subscription?.remove();
+      resolve(fix);
+    };
+    const cancel=()=>finish(null);
+    const timer=setTimeout(cancel,12000);
+    signal?.addEventListener?.('abort',cancel);
+    if(!Location.watchPositionAsync){
+      void Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High}).then(f=>finish(acceptable(f)?f:null),cancel);
+      return;
+    }
+    void Location.watchPositionAsync({accuracy:Location.Accuracy.High,timeInterval:1000,distanceInterval:0},
+      fix=>{if(acceptable(fix)) finish(fix);},cancel).then(sub=>{if(done)sub.remove();else subscription=sub;},cancel);
+  });
+  ensureActive(signal);
+  if (!result) return null;
   const { coords } = result;
   ensureActive(signal);
   const { longitude, latitude } = coords;

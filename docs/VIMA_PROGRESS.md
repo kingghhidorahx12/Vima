@@ -89,3 +89,9 @@ En ASSIGNED e IN_PROGRESS la guía visual identifica el tramo desde el inicio. S
 - La entrada vehicular se coloca con pin. El servidor normaliza la calle ausente a una etiqueta compatible con clientes anteriores. El icono permanece en el edificio. Publicar Gateway antes del cliente.
 - Revisión de los videos previos. El pasajero repite título en mapa y panel. A 89 s ambos ya indican viaje en curso. El origen tapa parte del coche detenido. En Driver, la confirmación de cierre reduce el espacio de guía. A 104 s figura cierre anticipado a 0 km por $50. Comprobar la tarifa mínima contra el recibo antes de inferir un error de cobro.
 - Validación física pendiente con mapa de ciudad, selección, edición y borrado entre dos cuentas, fuente grande y teclado.
+
+## Catálogo moderado, ubicación y paneles
+- Los pasajeros envían propuestas desde Agregar punto de interés. Solo el administrador recibe la cola en Revisar propuestas y puede aprobar o rechazar. Los puntos privados antiguos se conservan en el dispositivo sin enviarse automáticamente desde cuentas Passenger. Las propuestas se guardan en el mismo documento del catálogo mediante escritura serializada. Límite de 20 pendientes por cuenta y 500 totales.
+- El botón de lugares está en la columna del mapa. Categorías en orden alfabético con ilustraciones. La elección de destino omite Mi ubicación. Se mantiene el fondo verde en los paneles y se distinguen los controles por color.
+- Passenger espera hasta 12 s por una lectura de hasta 30 s y 50 m de precisión, libera el observador y reintenta tras 10 s en primer plano si no hay lectura y el flujo lo permite. El permiso denegado requiere habilitarlo en Android. El ajuste manual se conserva.
+- Despliegue Gateway antes de Android. Validar en dos teléfonos la aprobación y el rechazo, el GPS en interiores y al volver de segundo plano, y el espacio de controles en pantalla compacta.

@@ -48,3 +48,24 @@ test('location cancellation checks aborted before permissions and after an async
   await assert.rejects(locate(signal), { code: 'cancelled' });
   assert.equal(permissionCalls, 1); assert.equal(positionCalls, 0);
 });
+
+test('foreground acquisition skips coarse and stale readings and releases the watch on a usable fix',async()=>{
+  let stopped=0;
+  const locate=loadLocation({Accuracy:{High:4},getForegroundPermissionsAsync:async()=>({granted:true}),
+    watchPositionAsync:async(_:unknown,emit:(value:unknown)=>void)=>{
+      for(const [age,accuracy,longitude] of [[0,300,-90],[60000,5,-91],[0,8,-99.8]] as const)
+        emit({timestamp:Date.now()-age,coords:{accuracy,longitude,latitude:19.8}});
+      return {remove:()=>{stopped++;}};
+    }});
+  assert.deepEqual((await locate() as {coordinate:number[]}).coordinate,[-99.8,19.8]);
+  assert.equal(stopped,1);
+});
+
+test('cancelled GPS stops a late subscription without retaining the callback',async()=>{
+  const abort=new AbortController();
+  let stopped=0;
+  const locate=loadLocation({Accuracy:{High:4},getForegroundPermissionsAsync:async()=>({granted:true}),
+    watchPositionAsync:async()=>{abort.abort();return {remove:()=>{stopped++;}};}});
+  await assert.rejects(locate(abort.signal),{code:'cancelled'});
+  assert.equal(stopped,1);
+});
