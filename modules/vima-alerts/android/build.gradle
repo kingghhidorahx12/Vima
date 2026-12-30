@@ -1,0 +1,12 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'vima.alerts'
+version = '1.0.0'
+android { namespace 'vima.alerts' }
+
+dependencies {
+  implementation 'com.google.firebase:firebase-messaging:25.1.3'
+}

@@ -1,3 +1,4 @@
+import { RideAlerts } from '../auth/RideAlerts';
 import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { MatchingClient } from '../../services/matching/client';
@@ -41,6 +42,7 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
         <VimaText variant="caption" style={{color:theme.roles.textSecondary}}>Último estado · {driverPresentation(state).title}</VimaText>
         <VimaText variant="bodySmall">{profile.vehicle.name} · {profile.vehicle.color}</VimaText>
         <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText></View>
+      {cashClient && accountId ? <RideAlerts owner={accountId} /> : null}
       {cashClient && accountId ? <View style={[styles.card, card]}><CashHistory key={accountId} accountId={accountId} client={cashClient} /></View> : null}
       <View style={[styles.card, card]}><VimaText variant="bodyMedium">Ajustes</VimaText>
         <VimaButton secondary icon={control.name === 'dark' ? 'sun' : 'moon'} label={control.name === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'} onPress={control.toggleTheme} />

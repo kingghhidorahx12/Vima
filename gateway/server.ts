@@ -1,3 +1,4 @@
+import { rideAlerts, type Sender } from './rideAlerts.ts';
 import { sharedTripPage } from './sharedTripPage.ts';
 import { tripSharing } from './tripSharing.ts';
 import { pointCatalog } from './pointCatalog.ts';
@@ -42,6 +43,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   now?: () => number; logger?: (entry: GatewayLog) => void; localPlaces?: readonly VimaLocalPlace[]; configured?: boolean;
   pricing?: PricingConfiguration; media?: PlaceMediaCatalog; auth?: AuthConfig; matchingClock?: MatchingClock; matchingTrace?: MatchingServerTrace;
   pointPublisherId?: string; productAuth?: ReturnType<typeof createProductAuth>;
+  alertSender?: Sender;
 } = {}) {
   // QA continues to use createAuthConfig/LiveAccountGate only. Product sessions
   // are a separate auth authority and are unavailable on QA deployments.
@@ -50,6 +52,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const now = options.now ?? Date.now;
   const state = createGatewayState(config, now);
   const sharing = tripSharing(now);
+  const alerts = productAuth && options.alertSender ? rideAlerts(now, options.alertSender) : undefined;
   const catalog = pointCatalog(config.runtimeDir ?? '.runtime',options.pointPublisherId);
   const contributions = createContributionRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
   const popularity = createPopularityRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
@@ -60,6 +63,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const createMatching = (pricing: Extract<PricingConfiguration, { status: 'ready' }>, matchingAuth: AuthConfig) => new MatchingCoordinator({ pricingConfig: pricing.config,
         quotePricingConfig: () => quotes.pricingBasis, auth: matchingAuth, directory: config.runtimeDir ?? '.runtime',
         clock: options.matchingClock, trace: options.matchingTrace,
+        notify: alerts?.notify,
         quote: (id, owner) => { const value = quotes.store.lookupOwned(id, owner); return value?.status === 'priced' ? value.quote : undefined; },
         eta: (origin, destination) => adapter.route({ origin, destination, stops: [] }, { signal: AbortSignal.timeout(config.upstreamTimeoutMs) }),
       });
@@ -81,7 +85,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
     const image = place.provenance === 'vima-local' ? media.imageFor(place.canonicalId ?? place.id) : undefined;
     return image ? { ...place, image } : place;
   };
-  const cleanup = setInterval(() => { state.cleanup(); quotes.store.cleanup(); sharing.cleanup(); }, config.cleanupMs); cleanup.unref();
+  const cleanup = setInterval(() => { state.cleanup(); quotes.store.cleanup(); sharing.cleanup(); alerts?.cleanup(); }, config.cleanupMs); cleanup.unref();
   const server = createServer({ maxHeaderSize: config.maxBodyBytes, requestTimeout: config.upstreamTimeoutMs * 2 }, async (request, response) => {
     const requestId = randomUUID(); const started = now(); const controller = new AbortController();
     const context: UpstreamContext = { signal: controller.signal };
@@ -113,6 +117,12 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
         if (request.headers['x-forwarded-proto'] !== 'https') throw new MatchingError(403, 'https_required');
       }
       await matchingReady;
+      if (productAuth && alerts && path === '/v1/ride-alerts' && request.method === 'POST') {
+        endpoint = 'ride-alerts';
+        const input = await readBody(request, 3072);
+        const { accountId, valid } = productAuth.sharingSession(request.headers.authorization);
+        reply(200, alerts.register(input, accountId, valid)); return;
+      }
       if (productAuth && matching && path === '/viaje' && request.method === 'GET') {
         endpoint = 'shared-trip-page'; sharedTripPage(response); return;
       }

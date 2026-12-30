@@ -1,5 +1,11 @@
 # Vima · Publicaciones
 
+## 30 diciembre 2026 · Seguimiento privado
+
+- Git 66c02a3. Railway 9a56fe7f-9e85-405e-b627-15c2194b0d8a. Se verificaron disponibilidad, página del enlace y rechazo 410 de enlaces inválidos. El respaldo ampliado se comprobó mediante recuperación aislada.
+- Android 0.0.4 en product-access-preview, entorno production. OTA 01a2c788-0c4c-7ef5-a4dc-df266ee06980, grupo e0c45c30-42a0-45ee-83db-a4e973c36dc2. SHA-256 servido y verificado `3db73a61d719f721b621239c2c5cecb886e599269b802ff5b01a601ab6b1044a`.
+- El pasajero puede compartir la posición aproximada desde Seguridad después del PIN. Caduca en 15 minutos como máximo. Pendiente de validación en teléfonos.
+
 ## 30 diciembre 2026 · Cobro y seguridad del conductor
 
 - Código 32d93d6. Android 0.0.4 en product-access-preview con environment production. OTA 01a2c709-8636-71f0-8149-e764db575041, grupo 7b0c62d8-b0f0-4e56-8f29-537c47188934.

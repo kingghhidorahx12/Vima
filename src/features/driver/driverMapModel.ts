@@ -7,8 +7,9 @@ export function driverMapContent(state?: DriverState) {
   const journey = a?.state === 'IN_PROGRESS' ? a.journey : undefined;
   return { location: state?.location,
     pickup: state?.offer?.pickup ?? (a && ['ASSIGNED', 'ARRIVED_PICKUP'].includes(a.state) ? a.pickup : undefined),
-    destination: journey?.destination,
-    route: a?.state === 'ASSIGNED' ? a.value.routeToOrigin : journey?.route };
+    destination: state?.offer?.legs?.destination ?? journey?.destination,
+    offeredTrip: state?.offer?.legs?.trip,
+    route: state?.offer?.legs?.pickup ?? (a?.state === 'ASSIGNED' ? a.value.routeToOrigin : journey?.route) };
 }
 const padding = { top: 48, bottom: 48, left: 48, right: 76 };
 export const driverInitialCamera: CameraTarget = { center: driverMapFallback, zoom: 14 };
@@ -27,8 +28,9 @@ export function advanceDriverCamera(previous: typeof initialDriverCameraIntent, 
       if (content.location) points.push(content.location.coordinate);
       if (content.pickup) points.push(content.pickup.coordinate);
       if (content.destination) points.push(content.destination.coordinate);
-      if (content.route) {
-        const g = content.route.geometry;
+      for (const route of [content.route, content.offeredTrip]) {
+        if (!route) continue;
+        const g = route.geometry;
         const coordinates = g.type === 'LineString' ? g.coordinates : g.coordinates.flat();
         points.push(...coordinates.map(c => [c[0]!, c[1]!] as Coordinate));
       }

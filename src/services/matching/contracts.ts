@@ -11,7 +11,7 @@ export interface DriverState {
   profile: { driver: Assignment['driver']; vehicle: Assignment['vehicle'] };
   lastTrip?: { requestId: string; assignmentId: string; state: 'COMPLETED' | 'CANCELLED'; lifecycle: TripLifecycle };
   location?: { coordinate: Coordinate; heading?: number; receivedAt: number };
-  offer?: { preview?: TripPreview; id: string; requestId: string; expiresAt: number; etaMinutes: number; pickup: Place };
+  offer?: { legs?: { pickup: RouteFeature; trip: RouteFeature; destination: Place }; preview?: TripPreview; id: string; requestId: string; expiresAt: number; etaMinutes: number; pickup: Place };
   assignment?: { preview?: TripPreview; requestId: string; pickup: Place; value: Omit<Assignment, 'pin'>; state: RequestState; lifecycle: TripLifecycle; stops: readonly Place[]; additionCodes: readonly string[];
     journey?: { destination: Place; route: RouteFeature } };
 }

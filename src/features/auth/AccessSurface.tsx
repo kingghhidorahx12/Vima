@@ -93,8 +93,8 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
     driver: 'Preparando el modo conductor', passenger: 'Cambiando a pasajero', profile: 'Abriendo tu perfil',
   }[stage];
   return <SafeAreaView style={[styles.fill, { backgroundColor: theme.roles.background }]}>
-    {!error && !closing && <JourneyHorizon height={horizon} />}
-    <ScrollView contentContainerStyle={[styles.scroll, styles.restoring, !error && !closing && { paddingBottom: horizon * 0.65 }]}>
+    {!closing && <JourneyHorizon height={horizon} />}
+    <ScrollView contentContainerStyle={[styles.scroll, styles.restoring, !closing && { paddingBottom: horizon * 0.65 }]}>
       {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack}
         style={[styles.back, styles.restoreBack]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable> : null}
       <ElementEntrance timing={motionTimings.focus}><Image source={theme.name === 'dark' ? require('../../../assets/brand/vima_app_icon_final_1024.png')

@@ -39,6 +39,8 @@ for (const suspended of [false, true]) test(`D3 OTP HTTP journey, private CLI, r
     const assigned = await dm.offerAction(offer.id, 'accept', 'accept');
     assert.equal(assigned.assignment!.state, 'ASSIGNED');
     assert.equal(assigned.assignment!.journey, undefined);
+    assert.deepEqual(offer.legs?.trip,trip.quote.route);
+    assert.deepEqual(offer.legs?.pickup,assigned.assignment!.value.routeToOrigin);
     assert.equal(offer.preview?.destinationName, trip.quote.destination.name);
     assert.deepEqual(assigned.assignment!.preview, offer.preview);
     assert.ok(offer.preview && offer.preview.meters > 0 && offer.preview.minutes > 0);

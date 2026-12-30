@@ -2,6 +2,9 @@ import type { ExpoConfig } from 'expo/config';
 
 import { appVariant } from './config/appVariant.cjs';
 const { variant, suffix } = appVariant(process.env);
+if (variant === 'production' && process.env.EAS_BUILD_PLATFORM === 'android' && process.env.EAS_BUILD === 'true' && !process.env.VIMA_ANDROID_FCM_FILE) {
+  throw new Error('missing_android_messaging_configuration');
+}
 const config: ExpoConfig = {
   name: variant === 'production' ? 'Vima' : `Vima ${variant === 'qa' ? 'QA' : 'Dev'}`,
   slug: 'vima',
@@ -9,7 +12,7 @@ const config: ExpoConfig = {
   extra: {
     eas: { projectId: '30422aec-d22b-40f0-8008-c6a316633fd8' },
   },
-  version: variant === 'production' ? '0.0.4' : '0.0.2',
+  version: variant === 'production' ? '0.0.5' : '0.0.2',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: 'https://u.expo.dev/30422aec-d22b-40f0-8008-c6a316633fd8' },
   scheme: `vima${suffix.replace('.', '-')}`,
@@ -20,7 +23,7 @@ const config: ExpoConfig = {
     icon: './assets/brand/vima_app_icon_final_1024.png',
   },
   android: {
-    ...(variant === 'production' ? { versionCode: 3 } : {}),
+    ...(variant === 'production' ? { versionCode: 4, googleServicesFile: process.env.VIMA_ANDROID_FCM_FILE } : {}),
     package: `com.kingghhidorahx12.vima${suffix}`,
     icon: './assets/brand/vima_app_icon_final_1024.png',
     adaptiveIcon: {

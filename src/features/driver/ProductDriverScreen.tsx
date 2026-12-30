@@ -1,3 +1,4 @@
+import { useRideAlerts } from '../auth/RideAlerts';
 import { SharedPoints } from '../../services/storage/sharedPoints';
 import { createGeospatialClient } from '../../services/geospatial/client';
 import { geospatialClientConfig } from '../../services/geospatial/config';
@@ -59,6 +60,7 @@ export function ProductDriverScreen() {
     return () => { active = false; controller.abort(); cleanup(); };
   }, [auth, router, attempt]);
   const valid = session && identity.status === 'authenticated' && identity.generation === session.generation;
+  useRideAlerts(valid ? session?.id : undefined);
   useEffect(() => {
     if (session && !valid) { session.scope.close(); session.cache.clear(); }
     if (identity.status === 'signed-out' || identity.status === 'storage-blocked') router.replace('/auth' as Href);

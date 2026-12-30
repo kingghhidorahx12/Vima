@@ -19,7 +19,7 @@ import type { RideDraft } from '../../src/features/passenger/model.ts';
 import type { RouteRequest } from '../../src/services/geospatial/contracts.ts';
 
 /** Real product HTTP + private admin; only Twilio and route-provider I/O are simulated. */
-export async function productDriverFixture() {
+export async function productDriverFixture(alertSender?: import('../../gateway/rideAlerts.ts').Sender) {
   const directory = await mkdtemp(join(tmpdir(), 'vima-d3-'));
   const secret = 'D3-synthetic-server-secret-not-a-real-credential';
   let now = 1_800_000_000_000; let base = ''; let adminBase = ''; let sequence = 0;
@@ -36,7 +36,7 @@ export async function productDriverFixture() {
           bounds: { southwest: [Math.min(...coordinates.map(p => p[0]!)), Math.min(...coordinates.map(p => p[1]!))],
             northeast: [Math.max(...coordinates.map(p => p[0]!)), Math.max(...coordinates.map(p => p[1]!))] } };
       } } as unknown as TomTomAdapter,
-      { productAuth: authority, pointPublisherId:'fixture-publisher', configured: true, logger: () => {}, matchingTrace: () => {},
+      { alertSender, productAuth: authority, pointPublisherId:'fixture-publisher', configured: true, logger: () => {}, matchingTrace: () => {},
         now: () => now, matchingClock: { now: () => now, schedule: () => () => {} },
         pricing: { status: 'ready', config: syntheticPricing() } });
     return { gateway, admin: createDriverAdminServer(secret, gateway) };

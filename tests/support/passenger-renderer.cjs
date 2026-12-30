@@ -64,6 +64,7 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
     'expo-status-bar': { StatusBar: 'StatusBar' },
       'expo-router': { useFocusEffect: callback => React.useEffect(callback, [callback]), Link: 'Link' },
     'expo-dev-client': { registerDevMenuItems: async () => {} },
+    'expo-modules-core': { requireOptionalNativeModule: () => null },
     'expo-secure-store': { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only', getItemAsync: async () => null,
       setItemAsync: async () => {}, deleteItemAsync: async () => {} },
     'expo-sqlite/kv-store': { __esModule: true, default: {

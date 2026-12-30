@@ -299,13 +299,17 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       const targetOffset = sheetFrameHeight - visibleHeight;
       return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
     }
+    if (destinationSearchFloating && naturalHeight && contentMeasure?.key === measureKey && headerMeasure?.key === measureKey) {
+      const offset = Math.max(base.targetOffset, sheetFrameHeight - naturalHeight - 12);
+      return createRideSheetInteraction(sheetFrameHeight, offset, [offset]);
+    }
     if (flow.field || !naturalHeight) return createRideSheetInteraction(sheetFrameHeight, base.targetOffset, [base.targetOffset]);
     // Content determines the single valid rest position while preserving the current drag range.
     const maximum = flow.phase === 'home' && !reviewing ? sheetFrameHeight * 0.60 : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[2]! / 100;
     const visibleHeight = Math.min(maximum, Math.max(sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[0]! / 100, naturalHeight));
     const targetOffset = sheetFrameHeight - visibleHeight;
     return createRideSheetInteraction(sheetFrameHeight, targetOffset, [targetOffset]);
-  }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch,
+  }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch, destinationSearchFloating,
     homeExpanded, homeRestHeight, homeOpenHeight,
     compactConfirmation, contentMeasure?.key, headerMeasure?.key, measureKey]);
   const panel = useJourneyPanel(baseInteraction,
@@ -436,6 +440,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setRouteFitRequestId(undefined);
     setIncident(null); setMapUserControlled(false);
     setSearchAction('results'); setSelectedCoordinate(null); flow.openField(target);
+  };
+  const addPlace = () => {
+    setFiltersOpen(false);
+    if (!flow.field) openField('destination');
+    dismissKeyboard(); moving.current=false; resetPoint(); setChooseCategory(false); setPrivatePoint(true);
+    setSelectedCoordinate(null); setPointError(''); setCategory('other');
+    setContributionName(flow.field ? flow.search.trim() : ''); setContributionReference(''); setSearchAction('contribute-map');
   };
   const openSearch = (query = '') => { dismissKeyboard(); openField('destination'); flow.setSearch(query); };
   const sheetTitle = flow.field ? pickingMap ? (placingEntrance && searchAction==='contribute-map' ? 'Acceso vehicular' : 'Elegir en el mapa') : searchAction === 'contribute-form' ? editing?'Editar lugar':'Agregar lugar' :
@@ -686,7 +697,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         !homeFloatingSearch && { paddingBottom: Math.max(4, base - 10) + (navVisible ? 0 : bottomInset) }]}
         onLayout={(event) => { if (currentMeasureKey.current === measureKey) setContentMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
       {flow.field && pickingMap ? <>
-        <VimaText variant="bodySmall" style={styles.center}>{!fixedPin ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : searchAction==='contribute-map' && placingEntrance ? 'Coloca el pin en la calle donde puede detenerse el vehículo' : searchAction==='map' ? (flow.field==='origin' ? 'Mueve el mapa hasta el punto de recogida' : 'Mueve el mapa hasta tu destino') : 'Mueve el mapa para colocar el pin'}</VimaText>
+        <VimaText variant="bodySmall" style={styles.center}>{!fixedPin ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : !selectedCoordinate ? 'Suelta el mapa y espera a que se fije el pin' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : searchAction==='contribute-map' && placingEntrance ? 'Coloca el pin en la calle donde puede detenerse el vehículo' : searchAction==='map' ? (flow.field==='origin' ? 'Mueve el mapa hasta el punto de recogida' : 'Mueve el mapa hasta tu destino') : 'Mueve el mapa para colocar el pin'}</VimaText>
         <VimaButton label={searchAction === 'map' ? flow.pending ? 'Buscando dirección…' : 'Confirmar ubicación' : 'Continuar'}
           disabled={outside || !selectedCoordinate || flow.pending || mapFailed || !mapReady} onPress={() => { if (searchAction === 'map') confirmMapSelection();
             else {
@@ -802,10 +813,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             {flow.popular.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
         </>}
         {personal.points && !flow.savedPicker && <>
-          <TextAction label="Agregar punto de interés" onPress={()=>{
-            dismissKeyboard();moving.current=false;resetPoint();setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
-            setCategory('other');setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
-          }} />
+          <TextAction label="Agregar punto de interés" onPress={addPlace} />
           {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewSearch('');setReviewLimit(10);setReviewOpen(true);}}/>}
         </>}
       </> : reviewing ? <>
@@ -1089,6 +1097,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <Pressable accessibilityLabel="Cerrar filtros" style={StyleSheet.absoluteFill} onPress={()=>setFiltersOpen(false)}/>
             <View style={{maxHeight:'82%',padding:16,gap:12,borderRadius:26,backgroundColor:theme.roles.elevatedSurface}}>
               <VimaText variant="h3" style={styles.center}>Lugares en el mapa</VimaText>
+              {personal.points && homeFloatingSearch && <VimaButton compact label="Agregar punto de interés" onPress={addPlace} />}
               <VimaText variant="caption" style={styles.center}>{pointCategories.length} de {Object.keys(pointTypes).length} categorías activas</VimaText>
               <View style={{flexDirection:'row',gap:10}}>
                 <VimaButton style={styles.fill} compact secondary label="Todos" onPress={()=>setPointCategories(Object.keys(pointTypes))}/>

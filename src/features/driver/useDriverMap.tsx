@@ -61,7 +61,8 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     onRegionDidChange: event => { if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
   }), [intent.target]);
   const content = driverMapContent(state);
-  const tracking = state?.assignment?.state === 'IN_PROGRESS' || state?.assignment?.state === 'ASSIGNED';
+  const waiting = state?.assignment?.state === 'ARRIVED_PICKUP';
+  const tracking = waiting || state?.assignment?.state === 'IN_PROGRESS' || state?.assignment?.state === 'ASSIGNED';
   useEffect(() => {
     if (!tracking || !controlledTarget) return;
     let resume: ReturnType<typeof setTimeout>;
@@ -114,7 +115,9 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     {(capabilities.traffic || capabilities.incidents) ? <TrafficOrder beforeId="driver-vehicle-acquisition" /> : null}
     {capabilities.traffic ? <TrafficFlowLayer enabled={layers.traffic} /> : null}
     {capabilities.incidents ? <IncidentLayer enabled={layers.incidents} /> : null}
-    {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
+    {content.offeredTrip && <RouteLayer beforeId="driver-vehicle-acquisition" id="driver-offer-trip" data={content.offeredTrip}
+      state="active" activeTone="greenDark" appearance={{width: 5, opacity: 1, cap: 'round', join: 'round'}} />}
+    {remaining ? <RouteLayer beforeId="driver-vehicle-acquisition" id={content.destination && !content.offeredTrip ? 'driver-trip-route' : 'driver-pickup-route'} data={remaining} state="active" activeTone="accentBlue"
       appearance={{ width: tracking ? 6 : 4, opacity: 1, cap: 'round', join: 'round' }} /> : null}
     {content.pickup ? <MapPlacePin place={content.pickup} kind="origin" nearby={nearEnd} id="driver-pickup" /> : null}
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" nearby={nearEnd} id="driver-destination" /> : null}
@@ -124,7 +127,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
       <Image testID="driver-camera-car" source={drivingArtwork(state?.profile?.vehicle?.color)} resizeMode="contain"
         fadeDuration={0} style={{width:65,height:80}} />
     </View>}
-    {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} approaching={approaching} speed={live?.speed} /> : null}
+    {tracking && !waiting && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} approaching={approaching} speed={live?.speed} /> : null}
     {tracking && usable && navigationFresh && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
       ((estimate && approaching === undefined && fresh) || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', right:64,
         bottom:(viewport?.sheetHeight ?? 0)+42, left:64, alignItems:'center'}}>

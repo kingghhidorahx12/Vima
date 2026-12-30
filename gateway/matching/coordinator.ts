@@ -9,6 +9,7 @@ import { decodeQuoteResponse } from '../../src/services/pricing/normalize.ts';
 import { decodeRoute } from '../../src/services/geospatial/normalize.ts';
 import type { RouteResult } from '../../src/services/geospatial/contracts.ts';
 import { normalizeCoordinate, type Coordinate } from '../../src/map/models.ts';
+import type { RideNotice } from '../rideAlerts.ts';
 import type { Assignment } from '../../src/features/passenger/model.ts';
 import { matchingPolicy } from '../../src/features/passenger/matchingPolicy.ts';
 import type { DriverAvailability, DriverState, MatchingPassengerSnapshot, RequestState } from '../../src/services/matching/contracts.ts';
@@ -60,6 +61,7 @@ export interface MatchingOptions {
   quote: (id: string, owner: string) => AuthoritativeRideQuote | undefined;
   eta: (origin: Coordinate, pickup: Coordinate) => Promise<RouteResult>;
   trace?: MatchingServerTrace;
+  notify?: RideNotice;
   pricingConfig?: PricingConfig;
   quotePricingConfig?: (id: string, owner: string) => PricingConfig | undefined;
   pickupRadiusMeters?: number;
@@ -384,10 +386,23 @@ export class MatchingCoordinator {
     this.persist(next); this.state = next;
     for (const event of this.transitions.get(next) ?? []) this.trace(event);
     for (const r of Object.values(next.requests)) if (previous.requests[r.id]?.state !== r.state) {
+      const prior = previous.requests[r.id];
+      if (prior && this.options.notify) {
+        const current = () => this.ready && this.state.requests[r.id]?.state === r.state &&
+          this.state.requests[r.id]?.assignment?.id === r.assignment?.id;
+        const event = r.state === 'SEARCHING' ? 'REMATCH' : r.state;
+        const expires = this.clock.now() + 90_000;
+        this.options.notify({ owner: r.owner, event, expires, current });
+        if (event === 'CANCELLED' && prior.assignment) {
+          this.options.notify({owner: prior.assignment.driverId, event, expires, current});
+        }
+      }
       this.trace({ event: (activeRequestStates as readonly string[]).includes(r.state) ? 'request_active' : 'request_terminal',
         requestId: r.id, owner: r.owner, state: r.state, revision: r.revision });
     }
     for (const o of Object.values(next.offers)) if (o.state === 'ACTIVE' && !previous.offers[o.id]) {
+      this.options.notify?.({owner: o.driverId, event: 'OFFER', expires: o.expiresAt,
+        current: () => this.ready && this.eligible(o.driverId) && this.state.offers[o.id]?.state === 'ACTIVE'});
       const r = next.requests[o.requestId]!;
       this.trace({ event: 'offer_commit', offerId: o.id, requestId: r.id, owner: r.owner, driverId: o.driverId,
         requestRevision: r.revision, driverRevision: next.drivers[o.driverId]!.revision, expiresAt: o.expiresAt });
@@ -496,7 +511,7 @@ export class MatchingCoordinator {
     return { accountId: d.id, revision: d.revision, availability: d.availability, expiryCount: d.expiryCount,
       profile: this.ratedProfile(d.id), ...(d.location ? { location: { coordinate: d.location.coordinate,
         ...(d.location.heading !== undefined ? { heading: d.location.heading } : {}), receivedAt: d.location.receivedAt } } : {}),
-      ...(o && r ? { offer: { preview, id: o.id, requestId: r.id, expiresAt: o.expiresAt,
+      ...(o && r ? { offer: { preview, legs: { pickup: o.route.geometry, trip: r.quote.route.geometry, destination: r.quote.destination }, id: o.id, requestId: r.id, expiresAt: o.expiresAt,
         etaMinutes: Math.ceil((o.route.trafficDurationSeconds ?? o.route.durationSeconds) / 60), pickup: r.quote.origin } } : {}),
       ...(r?.assignment && ['COMPLETED', 'CANCELLED'].includes(r.state) ? { lastTrip: { requestId: r.id, assignmentId: r.assignment.id,
         state: r.state as 'COMPLETED' | 'CANCELLED', lifecycle: this.lifecycleView(r) } } : {}),

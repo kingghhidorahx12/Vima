@@ -1,3 +1,4 @@
+import { fcmSender } from './rideAlerts.ts';
 import { startReplica } from './replica.ts';
 import { backup004 } from './backup004.ts';
 import { gatewayConfig } from './config.ts';
@@ -28,7 +29,9 @@ const productAuth = productAuthEnabled
       { provider: createTwilioVerifyProvider({ accountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
         serviceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? '', authToken: process.env.TWILIO_AUTH_TOKEN ?? '' }) }) })
   : undefined;
+
 const server = createGateway(config, createTomTomAdapter(key, config), {
+  alertSender: productAuth && process.env.VIMA_FCM_SENDER ? fcmSender(process.env.VIMA_FCM_SENDER) : undefined,
   pricing,
   // Enabling product auth removes the QA-token authority from production.
   auth: productAuthEnabled ? undefined : loadAuthConfig(process.env.VIMA_AUTH_CONFIG_PATH),

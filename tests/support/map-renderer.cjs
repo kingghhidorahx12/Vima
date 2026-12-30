@@ -52,7 +52,7 @@ function createMapHarness({ reduced = false, realMotion = false, realTheme = fal
     withRepeat: value => { calls.push(['repeat']); return value; }, ReduceMotion: { Never: 0, System: 1 },
   };
   const overrides = {
-    react: React, 'react-native': native, 'expo-haptics': { selectionAsync: async () => {}, ImpactFeedbackStyle: {}, NotificationFeedbackType: {} },
+    react: React, 'react-native': native, 'expo-modules-core': { requireOptionalNativeModule: () => null }, 'expo-haptics': { selectionAsync: async () => {}, ImpactFeedbackStyle: {}, NotificationFeedbackType: {} },
     'react-native-reanimated': animated, 'react-native-worklets': { scheduleOnRN: (fn, ...args) => fn(...args) },
     '@maplibre/maplibre-react-native': { Map: component('MapLibreMap'), Marker: component('MapLibreMarker'),
       Camera: component('MapLibreCamera'), GeoJSONSource: component('MapLibreSource'),

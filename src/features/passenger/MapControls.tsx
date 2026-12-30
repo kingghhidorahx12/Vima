@@ -103,7 +103,7 @@ function LayerMenuRow({ layer, available, checked, onPress }: {
     accessibilityLabel={layer === 'traffic' ? 'Tráfico' : 'Incidentes'}
     accessibilityState={{ checked: available && checked, disabled: !available }} disabled={!available}
     onPressIn={available ? feedback.onPressIn : undefined} onPressOut={available ? feedback.onPressOut : undefined} onPress={onPress}
-    style={({ pressed }) => [styles.menuRow, { backgroundColor: theme.roles.elevatedSurface },
+    style={({ pressed }) => [styles.menuRow, { backgroundColor: checked && available ? theme.roles.positiveWash : theme.roles.elevatedSurface },
       layer === 'incidents' && [styles.menuDivider, { borderTopColor: theme.roles.border }], pressed && presentation.pressed]}>
     <VimaGlyph name={layer === 'traffic' ? 'traffic' : 'warning'}
       color={available && checked ? theme.roles.positive : theme.roles.control} />
@@ -135,7 +135,9 @@ function LayerSwitch({ checked }: { checked: boolean }) {
     return () => cancelAnimation(progress); }, [checked, progress, reducedMotion]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * 14 }] }));
   return <View style={[styles.switch, { backgroundColor: checked ? theme.roles.positive : theme.roles.disabledSurface }]}>
-    <Animated.View style={[styles.knob, { backgroundColor: theme.roles.onAction }, knob]} /></View>;
+    <Animated.View style={[styles.knob, { backgroundColor: theme.roles.elevatedSurface, alignItems:'center', justifyContent:'center' }, knob]}>
+      {checked && <VimaGlyph name="check" size={14} color={theme.roles.positiveStrong} />}
+    </Animated.View></View>;
 }
 function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false, confirmed = false,
   roundedSquare = false }: {

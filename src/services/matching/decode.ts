@@ -75,6 +75,11 @@ export function decodeDriver(raw: unknown): DriverState {
     if (p !== undefined && (!p || !text(p.destinationName) || !revision(p.meters) ||
       !revision(p.minutes) || !revision(p.totalMinor))) return fail();
   }
+  if (d.offer?.legs !== undefined) {
+    if (!d.offer.legs || !validPlace(d.offer.legs.destination)) return fail();
+    validateRouteFeature(d.offer.legs.pickup);
+    validateRouteFeature(d.offer.legs.trip);
+  }
   if (d.offer && (!text(d.offer.id) || !text(d.offer.requestId) || !revision(d.offer.expiresAt) ||
     !Number.isFinite(d.offer.etaMinutes) || d.offer.etaMinutes < 0 || !validPlace(d.offer.pickup))) return fail();
   if (d.assignment) { if (!text(d.assignment.requestId) || !validPlace(d.assignment.pickup)) return fail(); assignment(d.assignment.value, true);

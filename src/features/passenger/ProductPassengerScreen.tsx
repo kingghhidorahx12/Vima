@@ -1,3 +1,4 @@
+import { useRideAlerts } from '../auth/RideAlerts';
 import { SharedPoints } from '../../services/storage/sharedPoints';
 import { tripSummary } from './tripShare';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -113,6 +114,7 @@ function ProductSessionBoundary({ session }: { session: ProductPassengerSession 
 }
 
 function AuthenticatedPassenger({ session }: { session: ProductPassengerSession }) {
+  useRideAlerts(session.identity.accountId);
   const router = useRouter();
   const [scope] = useState(() => productRoleApi(session.api, () => session.auth.getSnapshot().generation === session.generation &&
     session.auth.getSnapshot().status === 'authenticated', 'passenger'));

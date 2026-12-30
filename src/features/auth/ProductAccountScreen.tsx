@@ -14,6 +14,7 @@ import { productAuthClient, ProductAuthClientError, type ProductAccount } from '
 import { AccessAction, AccessCard, AccessFrame, AccessNotice } from './AccessSurface';
 import { accessErrorMessage } from './accessModel';
 import { AboutVima } from './AboutVima';
+import { RideAlerts } from './RideAlerts';
 
 export function ProductAccountScreen() {
   const router = useRouter(); const client = useQueryClient(); const theme = useVimaTheme();
@@ -81,6 +82,7 @@ export function ProductAccountScreen() {
             {policy.reducedMotion ? 'Animaciones reducidas activas' : 'Se respetan los ajustes de tu dispositivo'}
           </VimaText></View></View>
     </AccessCard>
+    <RideAlerts owner={account.accountId} />
     <AccessCard>{canDrive ? <AccessAction label="Cambiar a modo conductor" disabled={busy || confirmLogout} onPress={() => {
       router.dismissAll(); router.replace('/driver' as Href);
     }} style={styles.row}>

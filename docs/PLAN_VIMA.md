@@ -4,6 +4,14 @@ Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recib
 
 ## Bloque 5 · Operación del piloto
 
+### Prueba del 30 de diciembre · revisión visual por muestras
+
+- Pasajero 12.11.41. Alrededor de 00:15 la restauración agota la espera. El reintento recupera Inicio. Conservar la ilustración en el error para evitar el corte visual. Al mover el pin falta explicar el botón desactivado. Al elegir rutas aparecen las tres tarifas pero sobra espacio alrededor de la geometría. El panel plegado sí libera el mapa.
+- Conductor 12.11.29. La oferta hacia 01:23 carece de trazos. Al aceptar se ve un fotograma con el panel vacío y durante el PIN vuelve la vista cenital. En marcha, la voz y la maniobra compiten con la información de velocidad. Al final el aviso de cercanía y la decisión de cierre son distinguibles.
+- Ambos muestran reintentos, incluso en la transición a cobro. Verificar latencia, reconexión e idempotencia con registro de eventos antes de atribuirlo al GPS o al servidor.
+- Cambios en preparación. Dos geometrías opcionales solo en la oferta del conductor, encuadre conjunto, cámara de conducción al esperar PIN sin guía de maniobras, alta desde Lugares y ajuste de altura de resultados. Revisar ambos temas, teclado, mapa manual y reducción de movimiento.
+- Avisos Android 0.0.5. Activación voluntaria en Perfil o Cuenta de conductor. Firebase Messaging 25.1.3. El archivo privado de cliente VIMA_ANDROID_FCM_FILE corresponde a EAS. VIMA_FCM_SENDER es exclusivo del Gateway. Conservar la cuenta de envío limitada a cloudmessaging.messages.create. Sin credencial el envío permanece apagado. No incluir credenciales en Git. La suscripción en memoria se renueva al abrir la app. Probar con pantalla bloqueada, permiso denegado, rotación, cierre de sesión y oferta vencida.
+
 ### Cierre, seguridad y continuidad
 
 - A6. El conductor verifica efectivo o incidencia antes de enviarla. Solo se habilita con liquidación del viaje y sin órdenes pendientes. El contador para ausencia es informativo. La decisión de los cinco minutos sigue en el servidor.

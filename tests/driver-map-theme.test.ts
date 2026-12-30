@@ -169,7 +169,7 @@ test('fonts gate productive UI independently; native Driver layers follow phases
       assert.deepEqual(acquisition.props.paint['circle-opacity'], ['interpolate', ['linear'], ['get', 'acquisition'], 0, 0.05, 1, 0]);
       assert.equal(vehicleLayers.find(n => n.props.id === 'driver-vehicle')!.props.layout['icon-anchor'], 'center');
       for(const layer of vehicleLayers.filter(n=>n.props.type==='symbol')){
-        if (phase !== 'ASSIGNED' && phase !== 'IN_PROGRESS') {
+        if (phase !== 'ASSIGNED' && phase !== 'ARRIVED_PICKUP' && phase !== 'IN_PROGRESS') {
           assert.match(layer.props.layout['icon-image'], /^vima-driver-(light|dark)$/);
           if (layer.props.id === 'driver-vehicle') assert.deepEqual(layer.props.layout['icon-rotate'], ['get','heading']);
           continue;
