@@ -18,6 +18,10 @@ test('Horizon layers share one symmetric mask with four distinct peaks', () => {
   assert.ok(alpha(600,12)>0 && alpha(316,12)===0);
   assert.ok(alpha(316,42)>0 && alpha(884,42)>0);
   assert.ok(alpha(600,65)>alpha(600,40));
+  // Rear slope crosses each side at y≈74. Both inner tips end under the front.
+  for (const x of [316, 883]) assert.equal(alpha(x,42), alpha(x,90));
+  for (const x of [500, 699]) assert.equal(alpha(x,135), alpha(600,135));
+  assert.equal(alpha(600,135), Math.round(255 * 0.68));
 });
 test('GPS progress is derived from a real route and rejected far away',()=>{
   const route:Parameters<typeof remainingEstimate>[0] = {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[0,0],[0.01,0]]}};

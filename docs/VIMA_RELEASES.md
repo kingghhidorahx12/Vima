@@ -1,5 +1,11 @@
 # Vima · Publicaciones
 
+## 30 diciembre 2026 · Android 0.0.5 (4)
+
+- APK interno de 82b8255, Expo 5276d8de-9e7f-4ba5-a0c9-ac314b94bf2e, product-access-preview. Instalar encima de la versión anterior en ambos Android. No hubo OTA para este APK.
+- Gateway d65e594, Railway 7e16c251-21f5-4162-8002-cf68c4ee3a70, disponible. FCM validado sin entrega real. Registro anónimo rechazado con 401. Sin cambios del login.
+- Suite 564/564 antes del cambio de arte. Después, 11/11 de vehículo y horizonte. Comprobar en dispositivo las dos rutas al recibir una oferta, vista durante el PIN, Mustang en modo normal y transparencia sin cruces entre las montañas. Activar avisos desde la cuenta en cada teléfono y verificar recepción con Vima en segundo plano.
+
 ## 30 diciembre 2026 · Seguimiento privado
 
 - Git 66c02a3. Railway 9a56fe7f-9e85-405e-b627-15c2194b0d8a. Se verificaron disponibilidad, página del enlace y rechazo 410 de enlaces inválidos. El respaldo ampliado se comprobó mediante recuperación aislada.
