@@ -282,6 +282,13 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   });
   server.on('close', () => { clearInterval(cleanup); matching?.close(); });
   return Object.assign(server, {
+    async operations() {
+      await matchingReady;
+      if (!productAuth || !matching?.ready || !options.pointPublisherId) throw new MatchingError(503,'product_administration_unavailable');
+      const places = await catalog.list(options.pointPublisherId);
+      return { generatedAt:now(), ...productAuth.operations(), ...matching.operations(),
+        points:places.points.length, proposals:places.review?.length ?? 0, provider:adapter.usage?.() };
+    },
     async pilotStatus() {
       await matchingReady;
       if (!productAuth || !matching?.ready) throw new MatchingError(503, 'product_administration_unavailable');

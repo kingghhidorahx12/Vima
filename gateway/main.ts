@@ -40,7 +40,7 @@ const server = createGateway(config, createTomTomAdapter(key, config), {
 if (productAuth && config.runtimeDir?.startsWith('/data/') && process.env.VIMA_REPLICA) {
   const dir = config.runtimeDir, encoded = process.env.VIMA_REPLICA;
   void productAuth.ready.then(() => {
-    server.once('close', startReplica(dir, encoded));
+    server.once('close', startReplica(dir, encoded, process.env.VIMA_REPLICA_CATALOG === '1'));
   }, () => {});
 }
 server.listen(config.port, config.host, () => process.stdout.write(JSON.stringify({ event: 'gateway-ready',

@@ -15,6 +15,8 @@ import type { DriverState } from '../../services/matching/contracts';
 import { createDriverActions } from '../../services/matching/driverActions';
 import { DriverRideShell } from '../../features/driver/DriverRideShell';
 import { DriverAccountPanel } from '../../features/driver/DriverAccountPanel';
+import { driverSafetySummary, showTripSafety } from '../safety/tripActions';
+import { VimaButton } from '../../design/components/VimaButton';
 import { DriverMapPanel } from '../../features/driver/DriverMapPanel';
 import { driverSheetInteraction, driverViewportPhase } from '../../features/driver/driverViewport';
 import { DriverOffer } from '../../features/driver/DriverOffer';
@@ -178,6 +180,8 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     ? {...data, location:local} : data,[data,localMode,local,assigned]);
   const driverMap = useDriverMap(mapState, foreground && focused && connection === 'online', { height: frameHeight, sheetHeight }, navigate, motion, visible && !!local);
   const reportVisibleHeight = useCallback((height: number) => setVisibleHeight({ phase, height }), [phase]);
+  const safety = product && data ? driverSafetySummary(data) : undefined;
+  const onSafety = safety ? () => showTripSafety(safety, true) : undefined;
   const renderLifecycle = (section: 'primary' | 'secondary') => data?.assignment ? <DriverLifecycleControls key={data.assignment.value.id + data.assignment.state + section} section={section}
     assignment={data.assignment} busy={tripLifecycle.busy || busy} queued={tripLifecycle.queued} pendingCommands={tripLifecycle.pendingCommands}
     onSync={() => { void tripLifecycle.sync(); }} onCommand={command => { void tripLifecycle.command(data, command); }} /> : null;
@@ -198,7 +202,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       onAccept={() => { void actions.startDriverAction({ kind: 'offer_accept', offerId: offer.id, requestId: offer.requestId }); }}
       onReject={() => { void actions.startDriverAction({ kind: 'offer_reject', offerId: offer.id, requestId: offer.requestId }); }}
       onRetry={() => { void actions.retryPendingDriverAction(); }} /></View>
-    : <DriverMapPanel restricted={restricted} state={mapState} onMinimumHeight={reportMinimum} connection={connection as DriverConnection} configured={available}
+    : <DriverMapPanel onSafety={onSafety} restricted={restricted} state={mapState} onMinimumHeight={reportMinimum} connection={connection as DriverConnection} configured={available}
     onAccount={() => setAccountFrame({ phase, open: true })}
     busy={busy || tripLifecycle.busy} error={error || tripLifecycle.error || (state.error ? 'No se pudo leer el estado.' : '')} retryAvailable={!!pending.current}
     lifecycleControls={renderLifecycle('primary')} lifecycleSecondary={renderLifecycle('secondary')}
@@ -206,6 +210,9 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     onOffline={() => { void actions.startDriverAction({ kind: 'availability_offline' }); }}
     onCancelAssignment={(requestId) => { void actions.startDriverAction({ kind: 'assignment_cancel', requestId, assignmentId: data!.assignment!.value.id }); }}
     onRetry={() => { void actions.retryPendingDriverAction(); }} />} />
+    {panel.folded && onSafety && <View style={{position:'absolute',left:16,bottom:94}}>
+      <VimaButton secondary compact icon="shield" label="Seguridad" onPress={onSafety} />
+    </View>}
     {accountOpen && data ? <View testID="driver-account-overlay" style={styles.account} accessibilityViewIsModal>
       <DriverAccountPanel key={accountId} accountId={accountId} cashClient={product && !restricted ? client : undefined} state={data} onClose={closeAccount} onLeave={onLeave} onSession={onSession} /></View> : null}
     </View></KeyboardAvoidingView></SafeAreaView>;

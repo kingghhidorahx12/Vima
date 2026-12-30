@@ -2,15 +2,16 @@
  * Input JSON via stdin; credentials come only from the container environment. */
 const { Buffer } = require('node:buffer');
 async function main() {
-  if (process.argv.length > 3 || process.argv[2] && !['status','rollback-passenger-auth'].includes(process.argv[2])) throw new Error('Unknown administration command.');
+  if (process.argv.length > 3 || process.argv[2] && !['status','operations','rollback-passenger-auth'].includes(process.argv[2])) throw new Error('Unknown administration command.');
   const secret = process.env.VIMA_DRIVER_ADMIN_SECRET;
   if (!secret || secret.length < 32) throw new Error('Driver administration is not configured in this container.');
-  const status = process.argv[2] === 'status';
+  const operations = process.argv[2] === 'operations';
+  const status = operations || process.argv[2] === 'status';
   let body = status ? '{}' : ''; if (!status) for await (const chunk of process.stdin) { body += chunk; if (Buffer.byteLength(body) > 8192) throw new Error('Input too large.'); }
   JSON.parse(body);
   const port = Number(process.env.VIMA_DRIVER_ADMIN_PORT || 8790);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid administration port.');
-  const path = status ? 'pilot-status' : process.argv[2] === 'rollback-passenger-auth' ? 'rollback-passenger-auth' : 'driver-authority';
+  const path = operations ? 'operations' : status ? 'pilot-status' : process.argv[2] === 'rollback-passenger-auth' ? 'rollback-passenger-auth' : 'driver-authority';
   const response = await fetch(`http://127.0.0.1:${port}/${path}`, { method: status ? 'GET' : 'POST',
     headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }, body: status ? undefined : body, signal: AbortSignal.timeout(15_000) });
   const result = await response.json();

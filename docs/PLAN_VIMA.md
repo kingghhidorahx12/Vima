@@ -4,6 +4,15 @@ Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recib
 
 ## Bloque 5 · Operación del piloto
 
+### Cierre, seguridad y continuidad
+
+- A6. El conductor verifica efectivo o incidencia antes de enviarla. Solo se habilita con liquidación del viaje y sin órdenes pendientes. El contador para ausencia es informativo. La decisión de los cinco minutos sigue en el servidor.
+- A7. Seguridad funciona también con el panel de conducción plegado. El conductor puede compartir su vehículo o abrir el marcador. No comparte al pasajero, el PIN ni la ubicación en vivo. Siguen pendientes los enlaces con caducidad, los avisos en segundo plano y probar ambos dispositivos.
+- C1. Ver SUPABASE_REPLICA.md. Ensayo con datos ficticios y SQL aislado. La ampliación del respaldo se activa por separado del despliegue. Aún falta comprobar un corte real.
+- C2 y C3. Tras desplegar el Gateway, ejecutar `node scripts/driver-admin.cjs operations` dentro del contenedor activo. Pasar solo el JSON a `node scripts/operations-report.cjs corte.html` por entrada estándar en el equipo privado del operador. El archivo debe ser nuevo. No publicar el informe. Es un resumen de lectura sin datos individuales. Los intentos, fallos y bytes de TomTom se reinician con el proceso y no miden facturación ni consumo móvil. Pendientes gestión de documentos y roles, batería y medición de costos reales.
+
+### Funciones anteriores
+
 - Cuenta de conductor muestra vehículo, último estado, efectivo recibido, pendientes, incidencias y folio si existe. El filtro cambia el detalle. Los totales y kilómetros corresponden a los recibos cargados, identificados por viaje, y se amplían al pedir más páginas.
 - Estimación opcional de combustible en MXN. Precio de referencia editable de 23.99 por litro, rendimiento introducido por el conductor. Valores temporales de la vista, sin inferir kilómetros de aproximación, ganancias netas ni cargos.
 - Administración de lugares con búsqueda y revisión por lotes de diez. Las coincidencias por categoría o nombre normalizado a 50 m o menos del lugar publicado son avisos. La decisión sigue siendo manual y se comprueba en el servidor.

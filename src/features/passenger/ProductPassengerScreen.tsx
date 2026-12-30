@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
 import { productRoleApi } from '../../services/auth/productRole';
-import { Alert, Share, Linking, StyleSheet, View } from 'react-native';
+import { showTripSafety } from '../safety/tripActions';
+import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { PassengerScreen } from './PassengerScreen';
 import { passengerMapConfig } from './passengerMapConfig';
@@ -126,11 +127,7 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
     tripSafety: trip => {
       const message = tripSummary(trip);
       if (!message) return;
-      Alert.alert('Seguridad del viaje', 'Comparte el recorrido, conductor y vehículo con alguien de confianza. No se incluye el PIN ni seguimiento en vivo.', [
-        {text:'Cerrar', style:'cancel'},
-        {text:'Compartir viaje', onPress: () => { void Share.share({message}).catch(() => Alert.alert('No se pudo abrir Compartir')); }},
-        {text:'Abrir 911', onPress: () => { void Linking.openURL('tel:911').catch(() => Alert.alert('Marca 911 desde tu teléfono')); }},
-      ]);
+      showTripSafety(message);
     },
     account: () => router.push('/account' as Href),
     trips: () => router.push('/trips' as Href),

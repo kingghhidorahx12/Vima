@@ -36,7 +36,7 @@ export async function productDriverFixture() {
           bounds: { southwest: [Math.min(...coordinates.map(p => p[0]!)), Math.min(...coordinates.map(p => p[1]!))],
             northeast: [Math.max(...coordinates.map(p => p[0]!)), Math.max(...coordinates.map(p => p[1]!))] } };
       } } as unknown as TomTomAdapter,
-      { productAuth: authority, configured: true, logger: () => {}, matchingTrace: () => {},
+      { productAuth: authority, pointPublisherId:'fixture-publisher', configured: true, logger: () => {}, matchingTrace: () => {},
         now: () => now, matchingClock: { now: () => now, schedule: () => () => {} },
         pricing: { status: 'ready', config: syntheticPricing() } });
     return { gateway, admin: createDriverAdminServer(secret, gateway) };
@@ -78,7 +78,7 @@ export async function productDriverFixture() {
   const passenger = device(), driver = device();
   const p = await passenger.register('7121234567'), d = await driver.register('7221234567');
   const vehicle = { name: 'Synthetic sedan', plate: 'TEST-ONLY', color: 'White' };
-  return { directory, passenger, driver, p, d, routeCalls, get base() { return base; }, get now() { return now; },
+  return { directory, secret, get adminBase() {return adminBase;}, passenger, driver, p, d, routeCalls, get base() { return base; }, get now() { return now; },
     advance(ms: number) { now += ms; }, offline(value: boolean) { offline = value; }, loseReceipt(path: string) { failPath = path; },
     async admin(action: DriverAdminCommand['action'], operationId = `admin-${++sequence}`) {
       const input = { accountId: d.accountId, action, operationId, reason: 'Synthetic D3 test', ...(action === 'approve' ? { vehicle } : {}) };

@@ -5,20 +5,24 @@ import { legacyTypes, parsePoint, samePoint, type CatalogPoint } from '../src/se
 import { MatchingError } from './matching/auth.ts';
 
 type Proposal={author:string;point:CatalogPoint};
+export function parseCatalog(value: { version?: number; points?: unknown; retired?: string[]; proposals?: Proposal[] }) {
+  if (value.version!==1 || !Array.isArray(value.points)) throw new Error();
+  const retired: string[] = value.retired ?? [];
+  if (!Array.isArray(retired) || retired.some(id=>typeof id!=='string' || !/^personal-\d{10,16}$/.test(id))) throw new Error();
+  const proposals:Proposal[]=(value.proposals??[]).map((item:Proposal)=>{
+    if(!item.author || typeof item.author!=='string') throw new Error();
+    return {author:item.author,point:parsePoint(item.point)};
+  });
+  return {points:value.points.map(parsePoint) as CatalogPoint[], retired,proposals};
+}
+
 export function pointCatalog(directory:string, owner?:string) {
   const path = join(directory,'public-points.v1.json');
   let tail = Promise.resolve();
   async function read() {
     try {
       const value = JSON.parse(await readFile(path,'utf8'));
-      if (value.version!==1 || !Array.isArray(value.points)) throw new Error();
-      const retired: string[] = value.retired ?? [];
-      if (!Array.isArray(retired) || retired.some(id=>typeof id!=='string' || !/^personal-\d{10,16}$/.test(id))) throw new Error();
-      const proposals:Proposal[]=(value.proposals??[]).map((item:Proposal)=>{
-        if(!item.author || typeof item.author!=='string') throw new Error();
-        return {author:item.author,point:parsePoint(item.point)};
-      });
-      return {points:value.points.map(parsePoint) as CatalogPoint[], retired,proposals};
+      return parseCatalog(value);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code==='ENOENT') return {points:[] as CatalogPoint[], retired:[] as string[],proposals:[] as Proposal[]};
       throw new MatchingError(503,'catalog_unavailable');

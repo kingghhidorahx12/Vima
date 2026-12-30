@@ -216,6 +216,7 @@ function routeBody(input: RouteRequest, maxPathAlternativeRoutes: number, entryP
 
 export function createTomTomAdapter(key: string | undefined, config: GatewayConfig, fetcher: typeof fetch = fetch,
   diagnostic?: (event: ProviderDiagnostic) => void) {
+  const usage = {since:Date.now(), attempts:0, routing:0, failures:0, responseBytes:0};
   async function request(path: string, version: number, attributes: string, context: UpstreamContext,
     unavailable: GeospatialErrorCode, body?: unknown) {
     if (!key?.trim()) throw new GeospatialError(unavailable);
@@ -223,6 +224,8 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, config.upstreamTimeoutMs);
     const signal = AbortSignal.any([context.signal, controller.signal]);
     try {
+      usage.attempts++;
+      if (path.includes('/routing/')) usage.routing++;
       const response = await fetcher(origin + path, { method: body === undefined ? 'GET' : 'POST', signal,
         redirect: 'error', headers: { 'TomTom-Api-Key': key, 'TomTom-Api-Version': String(version),
           Attributes: attributes, 'Accept-Language': 'es-MX', Accept: 'application/json',
@@ -242,6 +245,7 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       let size = 0; const chunks: Uint8Array[] = [];
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
+        usage.responseBytes += value.byteLength;
         size += value.byteLength;
         if (size > config.maxUpstreamBytes) { await reader.cancel(); throw new GeospatialError('invalid_result'); }
         chunks.push(value);
@@ -249,6 +253,7 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
       try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; }
       catch { throw new GeospatialError('invalid_result'); }
     } catch (error) {
+      usage.failures++;
       if (timedOut) throw new GeospatialError('timeout');
       if (context.signal.aborted) throw new GeospatialError('cancelled');
       if (error instanceof GeospatialError) throw error;
@@ -262,6 +267,7 @@ export function createTomTomAdapter(key: string | undefined, config: GatewayConf
         ...(guide ? { guidance: 'instructions', instructionPhonetics: 'ipa' } : {}) });
   }
   return {
+    usage: () => ({...usage}),
     async search(input: string, bias: Coordinate | undefined, autocomplete: boolean, context: UpstreamContext) {
       const body = { query: input, maxResults: config.maxResults,
         filters: { countryCodesIso2: ['MX'], types: autocomplete ? [...locationTypes, 'discoverAction'] : locationTypes },

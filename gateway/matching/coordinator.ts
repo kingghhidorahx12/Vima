@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, fsyncSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomInt, randomUUID } from 'node:crypto';
+import { summarizeTrips } from '../operations.ts';
 import type { AuthConfig, Principal, DriverOperation } from './auth.ts';
 import { MatchingError } from './auth.ts';
 import type { AuthoritativeRideQuote } from '../../src/services/pricing/contracts.ts';
@@ -123,7 +124,7 @@ function migrateSnapshot(raw: unknown): unknown {
 
 const knownIdentity = (auth: AuthConfig, id: string, role: Principal['role']) => auth.hasIdentity?.(id, role) ?? auth.principal(id)?.role === role;
 
-function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: PricingConfig): Snapshot {
+export function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: PricingConfig): Snapshot {
   const value = migrateSnapshot(raw) as Snapshot;
   const integer = (n: number) => Number.isSafeInteger(n) && n >= 0;
   const object = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -303,6 +304,7 @@ function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?: Pricin
 
 /** Single-process, durable commit authority. Network ETA never runs in the serialized section. */
 export class MatchingCoordinator {
+  operations() { return summarizeTrips(Object.values(this.state.requests)); }
   private state: Snapshot;
   private tail: Promise<unknown> = Promise.resolve();
   private clock: MatchingClock;

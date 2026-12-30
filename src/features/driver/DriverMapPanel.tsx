@@ -13,7 +13,7 @@ import { driverPresentation, driverGpsLabel, driverConnectionLabel } from './dri
 /** Primary operations stay fixed; route context and secondary actions can expand/scroll. */
 export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & {
   lifecycleSecondary?: ReactNode; onAccount?: () => void; onMinimumHeight: (height: number) => void;
-  restricted?: boolean;
+  restricted?: boolean; onSafety?: () => void;
 }) {
   const theme = useVimaTheme(); const presentation = driverPresentation(props.state);
   const assignment = props.state?.assignment;
@@ -35,7 +35,10 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
   return <ElementEntrance key={phaseKey} testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.passengerPanel }]}>
     <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { backgroundColor: theme.roles.subtleSurface, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{width:44,alignItems:"center"}}><VimaGlyph name={assignment.state === 'PAYMENT_PENDING' ? 'payment' : assignment.state === 'IN_PROGRESS' ? 'route' : 'recenter'} color={theme.roles.positiveStrong} size={24} /></View>
+        {props.onSafety ? <Pressable accessibilityRole="button" accessibilityLabel="Seguridad del viaje" onPress={props.onSafety}
+          style={{width:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+          <VimaGlyph name="shield" color={theme.roles.positiveStrong} size={24} />
+        </Pressable> : <View style={{width:44,alignItems:"center"}}><VimaGlyph name={assignment.state === 'PAYMENT_PENDING' ? 'payment' : assignment.state === 'IN_PROGRESS' ? 'route' : 'recenter'} color={theme.roles.positiveStrong} size={24} /></View>}
         <VimaText variant="h3" numberOfLines={2} style={{flex: 1,textAlign:"center"}}>{presentation.title}</VimaText>
         <Pressable accessibilityRole="button" accessibilityLabel="Opciones del viaje" accessibilityState={{expanded}}
           onPress={() => setExpandedKey(expanded ? undefined : phaseKey)}

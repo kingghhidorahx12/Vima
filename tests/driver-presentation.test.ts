@@ -39,7 +39,10 @@ test('lifecycle controls share themes, emit typed actions and never fabricate co
     await act(async () => { tree = create(React.createElement(DriverLifecycleControls, props)); });
     const press = (label: string) => tree.root.findAllByType('Pressable' as never).find(n => n.props.accessibilityLabel === label)!;
     await act(async () => press('Llegué').props.onPress()); assert.deepEqual(commands.at(-1), { name: 'arrive' });
-    assignment.state = 'ARRIVED_PICKUP'; assignment.lifecycle.arrivedAt = 1000;
+    assignment.state = 'ARRIVED_PICKUP'; assignment.lifecycle.arrivedAt = Date.now();
+    await act(async () => tree.update(React.createElement(DriverLifecycleControls, props)));
+    assert.equal(press('Pasajero no se presentó').props.disabled,true);
+    assignment.lifecycle.arrivedAt = 1000;
     await act(async () => tree.update(React.createElement(DriverLifecycleControls, props)));
     const input = tree.root.findByType('TextInput' as never);
     await act(async () => input.props.onChangeText('1234'));
@@ -215,4 +218,44 @@ test('Driver uses the shared real vehicle map; fallback never fabricates a locat
   assert.match(screen, /assigned && local && local.receivedAt >=/);
   assert.doesNotMatch(screen, /PassengerUserLocation/);
   assert.doesNotMatch(screen, /zoom:\s*[0123]\b/);
+});
+
+test('driver cash and dispute both require an explicit decision and a confirmed settlement', async () => {
+  const h = createHarness({}, {themeName:'light'});
+  const { DriverLifecycleControls } = h.load('src/features/driver/DriverLifecycleControls.tsx');
+  const commands: LifecycleCommand[] = [];
+  const assignment = state('ASSIGNED').assignment!;
+  assignment.state='PAYMENT_PENDING';
+  const props = { assignment, section:'primary',busy:false,queued:0,onSync(){},onCommand:(c:LifecycleCommand)=>commands.push(c) };
+  let tree!: ReactTestRenderer;
+  const render=()=>React.createElement(DriverLifecycleControls,props);
+  await act(async()=>{tree=create(render());});
+  const press = (label:string) => tree.root.findAllByType('Pressable' as never).find(n=>n.props.accessibilityLabel===label)!;
+  try {
+    assert.equal(press('Problema con el pago').props.disabled,true);
+    assignment.lifecycle.settlement={assignmentId:assignment.value.id,kind:'early',price:{totalMinor:5000},
+      metrics:{distanceMeters:200,durationSeconds:60}} as NonNullable<typeof assignment.lifecycle.settlement>;
+    await act(async()=>tree.update(render()));
+    await act(async()=>press('Efectivo recibido').props.onPress());
+    assert.equal(commands.length,0);
+    await act(async()=>press('Volver al cobro').props.onPress());
+    await act(async()=>press('Problema con el pago').props.onPress());
+    assert.equal(commands.length,0);
+    props.queued=1;
+    await act(async()=>tree.update(render()));
+    assert.equal(press('Registrar incidencia').props.disabled,true);
+    props.queued=0;
+    await act(async()=>tree.update(render()));
+    await act(async()=>press('Registrar incidencia').props.onPress());
+    assert.deepEqual(commands,[{name:'cash_problem'}]);
+  } finally {await act(async()=>tree.unmount());h.client.clear();}
+});
+
+test('driver safety message contains the vehicle without passenger location, identity or PIN',()=>{
+  const h = createHarness({}, {themeName:'dark'});
+  const { driverSafetySummary } = h.load('src/features/safety/tripActions.ts');
+  const s = state('ASSIGNED');
+  assert.equal(driverSafetySummary(s), 'Estoy conduciendo con Vima\n' + [s.profile.vehicle.name,s.profile.vehicle.color,s.profile.vehicle.plate].join(' · '));
+  assert.equal(driverSafetySummary(state('OFFLINE')),undefined);
+  h.client.clear();
 });

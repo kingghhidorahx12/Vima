@@ -307,3 +307,17 @@ test('HTTP gateway/client integration resolves opaque sessions, local merge, lim
     assert.ok(logs.some(entry => entry.upstreamStatus === 200 && entry.count === 1));
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
+
+test('private TomTom counters measure attempts, failed routing and bytes without retaining queries', async () => {
+  const adapter = createTomTomAdapter('fake', config, async url => String(url).includes('/routing/')
+    ? new Response(null,{status:503}) : Response.json({results:[]}));
+  const signal = new AbortController().signal;
+  await adapter.search('private-place',undefined,false,{signal});
+  await assert.rejects(adapter.route({origin:[0,0],destination:[1,1],stops:[]},{signal}));
+  const usage = adapter.usage();
+  assert.equal(usage.attempts,2);
+  assert.equal(usage.routing,1);
+  assert.equal(usage.failures,1);
+  assert.equal(usage.responseBytes,Buffer.byteLength(JSON.stringify({results:[]})));
+  assert.equal(JSON.stringify(usage).includes('private-place'),false);
+});

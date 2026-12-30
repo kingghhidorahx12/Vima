@@ -144,6 +144,13 @@ export function createProductAuth(options: ProductAuthOptions) {
   const digest = (value: string) => createHmac('sha256', options.secret).update(value).digest('hex');
   const validate = (raw: unknown) => {
     const value = validState(raw);
+    // JSONB does not preserve key order. Rebuild only after strict validation,
+    // in the historical order used by parseDriverAdmin for signed receipts.
+    for (const user of value.users) {
+      if (!user.driver) continue;
+      const { name, plate, color } = user.driver.profile.vehicle;
+      user.driver.profile.vehicle = { name, plate, color };
+    }
     for (const r of value.admin ?? []) {
       const vehicle = r.action === 'approve' ? value.users.find(u => u.accountId === r.accountId)!.driver!.profile.vehicle : null;
       if (r.fingerprint !== digest(JSON.stringify([r.accountId, r.action, r.reason, vehicle]))) throw new Error('invalid_product_auth_store');
@@ -224,6 +231,16 @@ export function createProductAuth(options: ProductAuthOptions) {
   };
   return {
     ready, authConfig: config,
+    operations() {
+      healthy();
+      const counts = {accounts:state.users.length, approved:0, suspended:0, revoked:0, blocked:0};
+      for (const {driver} of state.users) {
+        if (!driver) continue;
+        if (driver.blocked) counts.blocked++;
+        else counts[driver.status]++;
+      }
+      return counts;
+    },
     // Invoked only through the active coordinator's exclusive administration section.
     pilotStatus() {
       healthy();

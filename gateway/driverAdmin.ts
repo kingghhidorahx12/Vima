@@ -5,6 +5,7 @@ import { MatchingError } from './matching/auth.ts';
 
 /** Separate loopback listener. Never mounted on the public Gateway router. */
 export function createDriverAdminServer(secret: string, gateway: {
+  operations?(): Promise<unknown>;
   pilotStatus?(): Promise<unknown>;
   administerDriver(input: unknown): Promise<unknown>; rollbackPassengerAuth(): Promise<unknown>;
 }) {
@@ -19,6 +20,9 @@ export function createDriverAdminServer(secret: string, gateway: {
     try {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') ||
         !timingSafeEqual(expected, digest(req.headers.authorization ?? ''))) { reply(401, { error: 'admin_unauthorized' }); req.resume(); return; }
+      if (req.method === 'GET' && req.url === '/operations' && gateway.operations) {
+        reply(200, await gateway.operations()); return;
+      }
       if (req.method === 'GET' && req.url === '/pilot-status' && gateway.pilotStatus) {
         reply(200, await gateway.pilotStatus()); return;
       }

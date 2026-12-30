@@ -1,9 +1,10 @@
+import { parseCatalog } from './pointCatalog.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { rootCertificates } from 'node:tls';
 
-export async function uploadSnapshot(encoded: string, auth: string, matching: string) {
+export async function uploadSnapshot(encoded: string, auth: string, matching: string, catalog?: string) {
   const { user, password, host } = JSON.parse(Buffer.from(encoded, 'base64').toString());
   if (host !== 'aws-0-us-east-2.pooler.supabase.com' || !/^vima_replica[.][a-z0-9]+$/.test(user) || !password)
     throw Error('invalid_replica_target');
@@ -15,13 +16,14 @@ export async function uploadSnapshot(encoded: string, auth: string, matching: st
   db.on('error', () => {}); // query failures are handled by the retry loop
   try {
     await db.connect();
-    await db.query('select vima.save_checkpoint($1::jsonb,$2::jsonb)', [auth, matching]);
+    if (catalog === undefined) await db.query('select vima.save_checkpoint($1::jsonb,$2::jsonb)', [auth, matching]);
+    else await db.query('select vima.save_checkpoint_with_catalog($1::jsonb,$2::jsonb,$3::jsonb)', [auth, matching, catalog]);
   } finally { await db.end(); }
 }
 
 // Observe atomic replacements only. Failed or torn reads never advance the cursor.
-export function mirrorReader(dir: string, send: (auth: string, matching: string) => Promise<void>) {
-  const paths = ['auth-v1.json', 'matching-v1.json'].map(name => join(dir, name));
+export function mirrorReader(dir: string, send: (auth: string, matching: string, catalog?: string) => Promise<void>, includeCatalog = false) {
+  const paths = ['auth-v1.json', 'matching-v1.json', ...(includeCatalog ? ['public-points.v1.json'] : [])].map(name => join(dir, name));
   const revision = async () => (await Promise.all(paths.map(async path => {
     const s = await stat(path, { bigint: true });
     return [s.ino, s.mtimeNs, s.size].join(':');
@@ -30,16 +32,17 @@ export function mirrorReader(dir: string, send: (auth: string, matching: string)
   return async () => {
     const before = await revision();
     if (saved === before) return false;
-    const [auth, matching] = await Promise.all(paths.map(path => readFile(path, 'utf8')));
+    const [auth, matching, catalog] = await Promise.all(paths.map(path => readFile(path, 'utf8')));
     if (before !== await revision()) return false;
-    await send(auth!, matching!);
+    if (includeCatalog) parseCatalog(JSON.parse(catalog!));
+    await send(auth!, matching!, catalog);
     saved = before;
     return true;
   };
 }
 
-export function startReplica(dir: string, encoded: string) {
-  const sync = mirrorReader(dir, (a, m) => uploadSnapshot(encoded, a, m));
+export function startReplica(dir: string, encoded: string, includeCatalog = false) {
+  const sync = mirrorReader(dir, (a, m, c) => uploadSnapshot(encoded, a, m, c), includeCatalog);
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
   const run = async () => {

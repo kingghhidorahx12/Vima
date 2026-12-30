@@ -1,5 +1,11 @@
 # Vima · Seguimiento
 
+## 30 diciembre · Cierre y continuidad del piloto
+
+- Conductor confirma el resultado del cobro, distingue incidencias y ve la espera para declarar ausencia. Seguridad accesible con el panel plegado. Probar los dos Android con pérdida de señal y retorno, recibo único y ambos resultados del efectivo. Para la prueba de seguridad verificar el menú sin llamar a emergencias.
+- El Gateway incorpora corte privado, medición parcial de consultas y ensayo aislado de recuperación. Corregida la lectura del vehículo con claves reordenadas por JSONB. Una placa alterada sigue invalidando la aprobación. La copia del catálogo requiere activación separada. Ver SUPABASE_REPLICA.md.
+- 559 de 559 pruebas, TypeScript, lint, worklets, splash, Hermes e aislamiento en ambas plataformas. PostgreSQL en memoria con datos ficticios y cinco pruebas de recuperación y réplica repetidas tras el ajuste del generador de informes. No se ha ensayado un respaldo real ni se ha cambiado la base alojada. Consultar VIMA_RELEASES.md para distinguir código y publicación.
+
 ## 30 de diciembre · Bloque 5, operación del piloto
 
 Resumen de actividad, filtros, folios y estimación personal de combustible en la cuenta de conductor. Moderación de lugares con advertencia de proximidad. Herramienta local de prevalidación de decisiones privadas, sin modificar la autoridad. 552/552 pruebas y TypeScript aprobados. Comprobar en Android con cobros reales, tema oscuro y teclado abierto. Consultar VIMA_RELEASES.md para la publicación conjunta.
