@@ -1,5 +1,11 @@
 # Vima · Publicaciones
 
+## 30 diciembre 2026 · Cobro y seguridad del conductor
+
+- Código 32d93d6. Android 0.0.4 en product-access-preview con environment production. OTA 01a2c709-8636-71f0-8149-e764db575041, grupo 7b0c62d8-b0f0-4e56-8f29-537c47188934.
+- SHA-256 verificado en exportación Hermes, manifiesto y descarga de Expo `a9e6f9f27792deda2696012942ac7ae69e0d50d87f537657835ad190c9cbafed`. La versión anterior 01a2c608 estaba activa antes del envío. Solo se publicó el cliente Android.
+- En dos teléfonos comprobar recepción, contador al llegar, Seguridad con mapa ampliado y confirmación de efectivo o incidencia con un único recibo tras reconectar. No hay APK nuevo. Gateway, informe privado y respaldo ampliado permanecen sin desplegar. La base real no se modificó.
+
 ## 30 diciembre 2026 · Bloques 3, 4 y 5
 
 - Código 0bec38c. Android 0.0.4 en product-access-preview, environment production. OTA 01a2c608-f057-7db2-89f5-936784e2502c, grupo 61e18a49-90d8-4150-80f2-c785cbe0ba34.
