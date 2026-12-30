@@ -1,4 +1,12 @@
 # Vima · Publicaciones
+
+## 30 diciembre 2026 · Bloques 3, 4 y 5
+
+- Código 0bec38c. Android 0.0.4 en product-access-preview, environment production. OTA 01a2c608-f057-7db2-89f5-936784e2502c, grupo 61e18a49-90d8-4150-80f2-c785cbe0ba34.
+- SHA-256 idéntico en exportación Hermes, manifiesto y descarga de Expo `8aa2b6cade55bfe1b8c9c2b611782cf507d739c4d4a2dc8ec3e7ea49341916a3`.
+- 552/552 pruebas. TypeScript, lint, worklets, splash, aislamiento Android e iOS y configuración de API y tráfico verificados. Sin despliegue de Gateway ni APK. Pendientes recepción física, voz y cámara en ambos tramos, panel plegable, revisión de lugares y resumen de efectivo.
+
+## Base anterior
 - Base Android 0.0.4, canal product-access-preview. Gateway anterior 2da82bcb-a8e6-4dca-bcb4-fb8d891a949d.
 - Las referencias de publicación se registran después de verificar el destino. Validación física de navegación pendiente.
 
