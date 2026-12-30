@@ -9,11 +9,15 @@ for(let x=0;x<mask.width;x++){
     return [d>=1?Infinity:peak+(54-peak)*d*d*(2-d),alpha];
   });
   for(let y=0;y<mask.height;y++){
-    let clear=1;
-    for(const [edge,alpha] of edges) clear*=1-alpha*Math.min(1,Math.max(0,y+1-edge*3));
+    // Only the frontmost silhouette at each pixel tints the map.
+    let opacity=0;
+    for(const [edge,alpha] of edges) {
+      const coverage=Math.min(1,Math.max(0,y+1-edge*3));
+      opacity+=(alpha-opacity)*coverage;
+    }
     const i=(y*mask.width+x)*4;
     mask.data.fill(255,i,i+3);
-    mask.data[i+3]=Math.round(255*(1-clear));
+    mask.data[i+3]=Math.round(255*opacity);
   }
 }
 writeFileSync('assets/passenger/horizon-mask.png',PNG.sync.write(mask));
