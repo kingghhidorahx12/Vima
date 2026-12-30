@@ -209,18 +209,21 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     setField(null); setSearch(''); searchCoordinator.clear();
     gateway.closePlaces?.();
   };
-  const completeSavedSelection = async (value: Place) => {
-    if (!savedPicker) return false;
-    try {
-      if (savedPicker === 'favorite') {
+  const storePlace = async (slot: SavedSlot | 'favorite', value: Place, replaceId?: string) => {
+      if (slot === 'favorite') {
         if (!gateway.saveFavorite) throw new Error('favorites_unavailable');
-        await gateway.saveFavorite(value,replaceFavorite);
+        await gateway.saveFavorite(value,replaceId);
         await client.invalidateQueries({ queryKey: ['passenger', gateway.scope, 'favorites'] });
       } else {
         if (!gateway.saveSavedSlot) throw new Error('saved_slots_unavailable');
-        await gateway.saveSavedSlot(savedPicker, value);
+        await gateway.saveSavedSlot(slot, value);
         await client.invalidateQueries({ queryKey: ['passenger', gateway.scope, 'saved-slots'] });
       }
+  };
+  const completeSavedSelection = async (value: Place) => {
+    if (!savedPicker) return false;
+    try {
+      await storePlace(savedPicker,value,replaceFavorite);
       setSavedPicker(null); setField(null); setSearch(''); searchCoordinator.clear(); gateway.closePlaces?.();
     } catch { setSelectionError(new Error('No se pudo guardar el lugar')); }
     return true;
@@ -435,7 +438,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
       !places.isFetching && !geography.isFetching && (places.isSuccess || places.isError),
     recents: recents.data ?? [], favorites: favorites.data ?? [], savedSlots: savedSlots.data ?? { home: null, work: null },
     popular: discovery.data?.popular ?? [], featured: discovery.data?.featured ?? [],
-    saveFavorite, removeFavorite, removeSavedSlot, confirmLocations,
+    storePlace, saveFavorite, removeFavorite, removeSavedSlot, confirmLocations,
     loadingPlaces: !!search.trim() && (places.isFetching || resolving), loadingQuote: quote.isFetching, error,
     canSubmit: activeReady && phase === 'confirm' && (ambiguousRequest || !automatic || !location.isFetching) && (ambiguousRequest ? connection === 'online' && !pending : canRequest(selectedQuote, connection, pending, gateway)), choosePlace, chooseMapCoordinate,
     contributePlace, submitSearch, submit, act, edit, schedule,

@@ -41,7 +41,7 @@ export function PassengerMap({ nearby, pointCategories, placingPoint, onPointPre
   layers?: TrafficLayerPreferences; displayKeyAvailable?: boolean; active?: boolean;
   onIncidentSelect?: (details: IncidentDetails) => void;
   adjustment?: { reference: Place['coordinate']; meters: number; outside: boolean };
-  manualSelection?: { coordinate: Place['coordinate']; kind: 'origin' | 'destination' } | null; config: PassengerMapConfig;
+  manualSelection?: { lifted?: boolean; pressed?: boolean; coordinate: Place['coordinate']; kind: 'origin' | 'destination' } | null; config: PassengerMapConfig;
 }) {
   const vehicle = assignment?.sample;
   const location = vehicle?.capturedAt !== undefined && !home &&
@@ -160,6 +160,6 @@ export function PassengerMap({ nearby, pointCategories, placingPoint, onPointPre
     {visibleOrigin && !meeting ? <PassengerMapPin place={visibleOrigin} kind="origin" /> : null}
     {!searchPresentationActive && (quote?.destination ?? destination) ? <PassengerMapPin place={(quote?.destination ?? destination)!} kind="destination" nearby={nearby} /> : null}
     {manualSelection ? <PassengerMapPin place={{ id: 'manual-selection', name: '', address: '', coordinate: manualSelection.coordinate }}
-      kind={manualSelection.kind} /> : null}
+      lifted={manualSelection.lifted} pressed={manualSelection.pressed} kind={manualSelection.kind} /> : null}
   </>;
 }

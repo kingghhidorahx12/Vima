@@ -1367,3 +1367,42 @@ test('automatic pickup renewal submits once only when the confirmed coordinates 
     } finally { Date.now=original; await h.act(async()=>tree.unmount()); fixture.controls.dispose(); }
   }
 });
+
+test('quick map actions keep the pressed point and dismiss before a new selection', async () => {
+  const fixture = createPassengerFixtureGateway(clock);
+  const harness = createHarness();
+  const saved: unknown[] = [];
+  const tree: ReactTestRenderer = await harness.render({...fixture.gateway,scope:'vima-geospatial-live:quick-test',
+    saveFavorite: async (place: unknown) => { saved.push(place); }});
+  try {
+    await settle(harness);
+    const map = () => nativeNode(tree,'NativeMapBoundary').props;
+    await harness.act(async () => map().onDidFinishLoadingMap());
+    const lngLat = [-99.82,19.82];
+    const hold = async () => {
+      await harness.act(async () => map().onTouchStart());
+      await harness.act(async () => map().onLongPress({nativeEvent:{lngLat,point:[120,200]}}));
+      assert.equal(nativeNode(tree,'PassengerMapContent').props.manualSelection.lifted,true);
+      assert.equal(tree.root.findAllByProps({accessibilityLabel:'Viajar aquí'}).length,0);
+      await harness.act(async () => map().onTouchEnd());
+      assert.equal(nativeNode(tree,'PassengerMapContent').props.manualSelection.pressed,true);
+    };
+    const tap = (label:string) => harness.act(async () => press(tree,label));
+    await hold();
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,lngLat);
+    await tap('Accesos rápidos');
+    assert.ok(tree.root.findByProps({accessibilityLabel:'Establecer como Casa'}));
+    assert.ok(tree.root.findByProps({accessibilityLabel:'Establecer como Trabajo'}));
+    await tap('Cerrar');
+    assert.ok(!nativeNode(tree,'PassengerMapContent').props.manualSelection);
+    await hold();
+    await tap('Agregar a Favoritos');
+    await settle(harness);
+    assert.deepEqual((saved[0] as {coordinate:unknown}).coordinate,lngLat);
+    await tap('Cerrar');
+    await hold();
+    await tap('Agregar punto de interés');
+    assert.equal(map().onLongPress,undefined);
+    await tap('Otro  ▾');
+  } finally { await harness.act(async () => tree.unmount()); harness.client.clear(); fixture.controls.dispose(); }
+});

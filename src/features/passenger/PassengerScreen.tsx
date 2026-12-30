@@ -31,6 +31,7 @@ import { semanticHaptics } from '../../motion/haptics';
 import { SearchInputGlow, SearchPulse, useSearchCycle } from '../../motion/SearchPulse';
 import { VimaLaunchSurface } from '../../motion/VimaLaunchSurface';
 import { motionDistances, motionTimings } from '../../motion/timing';
+import { MapQuickActions } from './MapQuickActions';
 import { PassengerMap, type PassengerMapConfig } from './PassengerMap';
 import { RouteNotices, RouteSelectionSummary } from './RouteChoices';
 import { RouteMapOptions } from './RouteMapOptions';
@@ -169,6 +170,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [building,setBuilding]=useState<Coordinate>();
   const [entrance,setEntrance]=useState<Coordinate>();
   const [selection,setDetail]=useState<Place>();
+  const [quick,setQuick]=useState<{coordinate:Coordinate;above:boolean}>();
+  const holding = useRef(false);
+  const [lifted,setLifted] = useState(false);
+  const closeQuick=useCallback(()=>{
+    holding.current=false;
+    setLifted(false);
+    setQuick(undefined);
+  },[]);
   const point=selection && catalog.points.find(p=>p.id===selection.id);
   const detail=selection?.id.startsWith('personal-') ? point : selection;
   const published=point && catalog.published.find(p=>p.id===point.id);
@@ -385,6 +394,12 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     if (!flow.locationLoading && Date.now() - flow.locationUpdatedAt > 15000) void flow.refreshLocation();
   }, [focused, reviewing, flow, gateway.source]);
   const busy = matching || !!assignment || flow.pending;
+  const quickEnabled = homeFloatingSearch && focused && mapReady && !mapFailed && !busy && !selection && !filtersOpen;
+  if (!quickEnabled && quick) {
+    setQuick(undefined);
+    setLifted(false);
+  }
+  useEffect(() => { if (!quickEnabled) holding.current=false; }, [quickEnabled]);
   useEffect(() => {
     if (!focused || busy || pickingMap || gateway.source !== 'server') return;
     refreshGps.current();
@@ -645,6 +660,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setMapUserControlled(false);
   };
   const goBack = () => {
+    if (quick) { closeQuick(); return; }
     setRouteFitRequestId(undefined);
     dismissKeyboard();
     if (incident) { setIncident(null); return; }
@@ -987,8 +1003,24 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             pendingCenter.current = null; setRecentering(false); setCentered(true);
             void semanticHaptics('pinCorrect');
           }
-        }, onTouchStart: () => { centerAttempt.current++; pendingCenter.current = null; setRecentering(false); dismissKeyboard();
+        }, onTouchEnd: () => {
+          holding.current=false;
+          setLifted(false);
+        }, onTouchCancel: () => { if (holding.current) closeQuick(); },
+        onTouchStart: event => {
+          if ((event?.nativeEvent.touches?.length ?? 1)>1) closeQuick();
+          else holding.current=quickEnabled;
+          centerAttempt.current++; pendingCenter.current = null; setRecentering(false); dismissKeyboard();
           if (!reviewLocationsOnly && !followTrip) setMapUserControlled(true); },
+          onLongPress: quickEnabled ? event => {
+            if (!holding.current) return;
+            let coordinate:Coordinate;
+            try { coordinate=normalizeCoordinate(event.nativeEvent.lngLat); } catch { return; }
+            setIncident(null); setLayersOpen(false); setMapUserControlled(true);
+            void semanticHaptics('buttonChip');
+            setLifted(true);
+            setQuick({coordinate,above:(event.nativeEvent.point?.[1] ?? 0)>height*0.51});
+          } : undefined,
           onPress: event => { setIncident(null); if (!privatePoint && searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
         mapOverlay={fixedPin && mapReady && !mapFailed ? <View pointerEvents="none" testID="passenger-fixed-pin"
@@ -1004,7 +1036,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           ready={mapReady} placingPoint={!!flow.field && searchAction === 'contribute-map'} searchPresentationActive={flow.field !== null}
           recenter={recenter} fitRoute={routeFit} northRequest={northRequest} layers={mapLayers} displayKeyAvailable={hasDisplayKey} active={focused}
           adjustment={adjusting ? {reference:adjusting.coordinate, meters:pickupAdjustmentMaxMeters, outside} : undefined}
-          manualSelection={placingEntrance && building && searchAction==='contribute-map' ? {coordinate:building,kind:'origin'} : !privatePoint && searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
+          manualSelection={quick && quickEnabled ? {lifted,pressed:!lifted,coordinate:quick.coordinate,kind:'destination'} : placingEntrance && building && searchAction==='contribute-map' ? {coordinate:building,kind:'origin'} : !privatePoint && searchAction === 'contribute-map' && selectedCoordinate ? { coordinate: selectedCoordinate,
             kind: 'destination' } : null}
           cameraMode={routeViewportActive || mapUserControlled ? 'user-controlled' : 'automatic'} config={mapConfig}
           topOcclusion={topOcclusion}
@@ -1092,6 +1124,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             </View>
           </View>
         </Modal>}
+        {quick && !lifted && quickEnabled && <MapQuickActions point={quick.coordinate} above={quick.above}
+          close={closeQuick} slots={flow.savedSlots} save={flow.storePlace} reverse={gateway.reversePlace}
+          travel={()=>{ closeQuick(); setMapUserControlled(false); void flow.chooseMapCoordinate(quick.coordinate,'destination'); }}
+          add={personal.points ? ()=>{ closeQuick(); addPlace(); setBuilding(quick.coordinate);
+            setSelectedCoordinate(quick.coordinate); setSearchAction('contribute-form'); } : undefined} />}
         {filtersOpen && <Modal transparent animationType="none" onRequestClose={()=>setFiltersOpen(false)}>
           <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,30,35,0.32)',padding:16,paddingBottom:bottomInset+16}}>
             <Pressable accessibilityLabel="Cerrar filtros" style={StyleSheet.absoluteFill} onPress={()=>setFiltersOpen(false)}/>

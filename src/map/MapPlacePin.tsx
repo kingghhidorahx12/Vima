@@ -14,8 +14,8 @@ import type { Coordinate } from './models';
 
 
 /** Shared approved pickup/origin artwork; no Passenger flow dependency. */
-export function MapPlacePin({ place, kind, nearby = false, id = `passenger-${kind}-pin` }: {
-  place: { coordinate: Coordinate; id?: string; name?: string; address?: string }; kind: 'origin' | 'destination'; id?: string; nearby?: boolean;
+export function MapPlacePin({ place, kind, nearby = false, lifted = false, pressed = false, id = `passenger-${kind}-pin` }: {
+  place: { coordinate: Coordinate; id?: string; name?: string; address?: string }; kind: 'origin' | 'destination'; id?: string; nearby?: boolean; lifted?: boolean; pressed?: boolean;
 }) {
   const color = pinColor(kind === 'origin');
   const { reducedMotion } = useMotionPolicy();
@@ -25,21 +25,26 @@ export function MapPlacePin({ place, kind, nearby = false, id = `passenger-${kin
   useEffect(() => {
     cancelAnimation(translateY); cancelAnimation(opacity); cancelAnimation(accent); accent.set(0);
     if (!reducedMotion) accent.set(fadeTo(1, motionTimings.map));
-    translateY.set(entrance.fromY); opacity.set(0);
+    if (lifted) {
+      opacity.set(1);
+      translateY.set(reducedMotion ? -32 : fadeTo(-32, entrance.enter));
+      return () => { cancelAnimation(translateY); cancelAnimation(accent); };
+    }
+    if (!pressed) { translateY.set(entrance.fromY); opacity.set(0); }
     translateY.set(reducedMotion ? 0 : withSequence(fadeTo(entrance.settleY, entrance.enter), fadeTo(0, entrance.settle)));
     opacity.set(fadeTo(1, entrance.fade));
     return () => { cancelAnimation(translateY); cancelAnimation(opacity); cancelAnimation(accent); };
-  }, [accent, longitude, latitude, reducedMotion, entrance, opacity, translateY]);
+  }, [lifted, pressed, accent, longitude, latitude, reducedMotion, entrance, opacity, translateY]);
   const pulse = useSharedValue(1);
   const pulsed = useRef<string | undefined>(undefined);
   useEffect(() => {
     const key = longitude + '/' + latitude;
-    if (!nearby || reducedMotion || pulsed.current === key) return;
+    if ((!nearby && !pressed) || reducedMotion || pulsed.current === key) return;
     pulsed.current = key;
     pulse.set(0);
     pulse.set(fadeTo(1, mapPersonality.pulse));
     return () => { cancelAnimation(pulse); pulse.set(1); };
-  }, [nearby, reducedMotion, longitude, latitude, pulse]);
+  }, [pressed, nearby, reducedMotion, longitude, latitude, pulse]);
   const expanding = useAnimatedStyle(() => ({
     opacity: 0.65 * (1 - pulse.get()), transform: [{ scale: 0.55 + pulse.get() * 0.45 }],
   }));
@@ -47,6 +52,7 @@ export function MapPlacePin({ place, kind, nearby = false, id = `passenger-${kin
   const halo = useAnimatedStyle(() => locationRingFrame(accent.get(), !reducedMotion));
   return <MapMarker id={id} coordinate={place.coordinate} anchor={kind === 'origin' ? 'center' : 'bottom'}>
     <Animated.View accessible={false} style={[styles.footprint, kind === 'destination' && {justifyContent:'flex-end'}, animated]}>
+      {pressed && !reducedMotion && <Animated.View pointerEvents="none" style={[styles.wave, {bottom:0}, expanding]} />}
       {nearby && <View testID="arrival-beacon" pointerEvents="none" style={[styles.beacon, {bottom:kind==='origin'?1:0}]}>
         <View style={styles.beaconCore} />
         {!reducedMotion && <Animated.View testID="arrival-pulse" style={[styles.wave, expanding]} />}
