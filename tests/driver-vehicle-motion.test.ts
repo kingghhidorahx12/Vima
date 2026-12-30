@@ -81,11 +81,11 @@ test('default Passenger Reduced Motion still snaps; Driver essential keeps smoot
   }
 });
 
-test('approved photographic sprite preserves source, transparent centered footprint and shared theme registration', () => {
+test('striped Mustang sprite preserves source, transparent centered footprint and shared theme registration', () => {
   const { PNG } = require('pngjs'); // Already installed by Expo tooling; no runtime image processor.
   const original = readFileSync('assets/driver/vehicle-approved-source.png');
   assert.equal(createHash('sha256').update(original).digest('hex'),
-    '122d51574d491b256cb059112269f71e9df98d9e740fcfecc55260799a036ec9');
+    '62b1762b8b14d07ce9fc88d7a4189b24b05a81978e73e52aa091c56637afd72f');
   for (const [suffix, scale] of [['', 1], ['@2x', 2], ['@3x', 3]] as const) {
     const png: { width: number; height: number; data: Buffer } = PNG.sync.read(readFileSync(`assets/driver/vehicle-approved${suffix}.png`));
     assert.equal(png.width, 30 * scale); assert.equal(png.height, 50 * scale);
