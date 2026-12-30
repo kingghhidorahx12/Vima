@@ -1,6 +1,7 @@
+import { JourneyLoading } from './JourneyLoading';
 import { JourneyHorizon, useHorizonHeight } from './JourneyHorizon';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
 import { fadeTo } from './helpers';
@@ -56,8 +57,7 @@ export function VimaLaunchSurface({ ready: contentReady, active = true }: { read
         resizeMode="contain" accessibilityLabel="Vima" />
     </Animated.View>
     <View style={styles.status}>
-      <ActivityIndicator animating={!ready} color={theme.roles.positiveStrong} />
-      <VimaText variant="bodyRegular" accessibilityLiveRegion="polite">Preparando el mapa…</VimaText>
+      {!ready && <JourneyLoading once active={active} label="Preparando el mapa…" />}
     </View>
       {stalled && !ready ? <Pressable accessibilityRole="button" accessibilityLabel="Continuar mientras carga"
         onPress={() => setReleased(true)} style={styles.continue}>

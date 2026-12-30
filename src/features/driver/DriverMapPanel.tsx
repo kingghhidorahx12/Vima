@@ -33,15 +33,15 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
     <DriverStatePanel {...props} measureCompact={onMinimumHeight} />
   </View>;
   return <ElementEntrance key={phaseKey} testID="driver-operational-panel" timing={motionTimings.state} style={[styles.panel, { backgroundColor: theme.roles.passengerPanel }]}>
-    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { backgroundColor: theme.roles.locationWash, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }]}>
+    <View testID="driver-operational-summary" onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={[styles.summary, { backgroundColor: theme.roles.subtleSurface, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <VimaGlyph name={assignment.state === 'PAYMENT_PENDING' ? 'payment' : assignment.state === 'IN_PROGRESS' ? 'route' : 'recenter'} color={theme.roles.positiveStrong} size={24} />
-        <VimaText variant="h3" numberOfLines={2} style={{flex: 1}}>{presentation.title}</VimaText>
+        <View style={{width:44,alignItems:"center"}}><VimaGlyph name={assignment.state === 'PAYMENT_PENDING' ? 'payment' : assignment.state === 'IN_PROGRESS' ? 'route' : 'recenter'} color={theme.roles.positiveStrong} size={24} /></View>
+        <VimaText variant="h3" numberOfLines={2} style={{flex: 1,textAlign:"center"}}>{presentation.title}</VimaText>
         <Pressable accessibilityRole="button" accessibilityLabel="Opciones del viaje" accessibilityState={{expanded}}
           onPress={() => setExpandedKey(expanded ? undefined : phaseKey)}
-          style={({pressed}) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 16,
+          style={({pressed}) => ({ width:44, minHeight: 44, alignItems:'center', justifyContent: 'center', borderRadius: 16,
             backgroundColor: pressed ? theme.roles.pressedSurface : theme.roles.elevatedSurface })}>
-          <VimaText variant="bodySmall" style={{color: theme.roles.positiveStrong}}>{expanded ? 'Menos' : 'Opciones'}</VimaText>
+          <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong}}>{expanded ? '−' : '•••'}</VimaText>
         </Pressable>
       </View>
       {['ASSIGNED', 'ARRIVED_PICKUP'].includes(assignment.state) ? <View style={[styles.pickup, { backgroundColor: theme.roles.locationWash }]}>
@@ -50,7 +50,7 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
           {assignment.pickup.address || assignment.pickup.name}
         </VimaText>
       </View> : null}
-      {assignment.preview && (!underway || expanded) && assignment.state !== 'PAYMENT_PENDING' && <VimaText variant="bodySmall" numberOfLines={2}>Destino · {assignment.preview.destinationName}</VimaText>}
+      {assignment.preview && assignment.state !== 'PAYMENT_PENDING' && <VimaText variant="bodySmall" style={{textAlign:"center"}} numberOfLines={2}>Destino · {assignment.preview.destinationName}</VimaText>}
     </View>
     <ScrollView testID="driver-operational-secondary" accessibilityElementsHidden={!expanded} importantForAccessibility={expanded ? "auto" : "no-hide-descendants"} style={[styles.secondary,!expanded && {display:"none"}]} contentContainerStyle={styles.secondaryContent} keyboardShouldPersistTaps="handled">
       <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{presentation.copy}</VimaText>
@@ -75,7 +75,7 @@ export function DriverMapPanel(props: ComponentProps<typeof DriverStatePanel> & 
 }
 const styles = StyleSheet.create({
   pickup: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12 },
-  panel: { flex: 1, minHeight: 0, paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  panel: { flex: 1, minHeight: 0, paddingHorizontal: 16, paddingVertical: 8, gap: 8, borderRadius:24 },
   summary: { flexShrink: 0, gap: 4 },
   secondary: { flex: 1, minHeight: 0 }, secondaryContent: { gap: 8, paddingVertical: 4 },
   actions: { flexShrink: 0, gap: 8 },

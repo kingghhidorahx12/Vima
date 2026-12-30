@@ -43,6 +43,7 @@
     "buttonChip": "light",
     "toggle": "light",
     "requestRide": "medium",
+    "offerReceived": "medium",
     "driverFound": "success",
     "driverArrived": "medium",
     "pinCorrect": "success",

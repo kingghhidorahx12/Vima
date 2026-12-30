@@ -1,5 +1,7 @@
+import { HorizonBanner } from '../../motion/JourneyHorizon';
+import { JourneyLoading } from '../../motion/JourneyLoading';
 import { useRef, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
+import { Pressable, Modal, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
@@ -80,18 +82,7 @@ function ActivitySession({ auth, view, onBack }: { auth: Auth; view: TripHistory
 }
 
 function ActivityLoading({ label }: { label: string }) {
-  const { roles } = useVimaTheme();
-  return <AccessCard>
-    <View style={styles.row} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
-      <View style={[styles.icon, { backgroundColor: roles.positiveWash }]}>
-        <ActivityIndicator color={roles.positiveStrong} />
-      </View>
-      <View style={styles.fill}>
-        <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{label}</VimaText>
-        <View style={{ marginTop: 8, height: 8, borderRadius: 4, width: '55%', backgroundColor: roles.border }} />
-      </View>
-    </View>
-  </AccessCard>;
+  return <AccessCard><JourneyLoading label={label} /></AccessCard>;
 }
 
 function ActivityContent({ auth, accountId, generation, view, onBack }: {
@@ -128,10 +119,11 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
           </View>
         </View>
       </AccessCard>
-      <VimaText variant="h3">Actividad de pagos</VimaText>
+      <VimaText variant="h3" style={styles.centerText}>Actividad de pagos</VimaText>
     </> : null}
     {history.isPending ? <ActivityLoading label={view === 'cash' ? 'Cargando pagos…' : 'Cargando viajes…'} /> : null}
     {!items.length && history.isSuccess ? <AccessCard>
+      <HorizonBanner />
       <View style={styles.center}>
         <VimaGlyph name={view === 'cash' ? 'payment' : 'clock'} size={30} color={roles.positiveStrong} />
         <VimaText variant="h3" style={styles.centerText}>{view === 'cash' ? 'Todavía no hay pagos' : 'Todavía no hay viajes'}</VimaText>
@@ -181,8 +173,10 @@ function ActivityRow({ item, view, onPress, separated }: {
         <VimaGlyph name={view === 'cash' ? 'payment' : 'route'} color={roles.positiveStrong} />
       </View>
       <View style={styles.fill}>
+        <VimaText variant="caption" numberOfLines={1} style={{color:roles.textSecondary}}>Desde {item.origin}</VimaText>
         <VimaText variant="bodyMedium">{item.destination}</VimaText>
         <VimaText variant="caption" style={{ color: roles.textSecondary }}>{date.format(item.createdAt)}</VimaText>
+        {item.cash && <VimaText variant="caption" style={{color:roles.textSecondary}}>{(item.cash.distanceMeters/1000).toFixed(2)} km · {Math.ceil(item.cash.durationSeconds/60)} min</VimaText>}
       </View>
       <VimaGlyph name="chevron" color={roles.controlMuted} />
     </View>
@@ -217,7 +211,7 @@ function RatingCard({onRate, rating}: {onRate:Rate; rating?:number}) {
   };
   const final = rating ?? saved;
   return <AccessCard>
-    <VimaText variant="h3">{final ? 'Tu valoración · ' + final + ' de 5' : '¿Cómo condujo tu conductor?'}</VimaText>
+    <VimaText variant="h3" style={styles.centerText}>{final ? 'Tu valoración · ' + final + ' de 5' : '¿Cómo condujo tu conductor?'}</VimaText>
     <View style={{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap'}}>
       {[1,2,3,4,5].map(n => <Pressable key={n} accessibilityRole="radio" accessibilityLabel={n+' de 5'}
         accessibilityState={{checked:n===(final ?? score)}} disabled={!!final || busy} onPress={() => setScore(n)}
@@ -257,9 +251,9 @@ function Receipt({ cash }: { cash: CashReceipt }) {
   const minutes = Math.floor(cash.durationSeconds / 60);
   const seconds = cash.durationSeconds % 60;
   return <AccessCard>
-    <VimaText variant="h3">{cashLabels[cash.outcome]}</VimaText>
-    <VimaText variant="h2">{money.format(cash.totalMinor / 100)} MXN</VimaText>
-    <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>Importe final en efectivo</VimaText>
+    <VimaText variant="h3" style={styles.centerText}>{cashLabels[cash.outcome]}</VimaText>
+    <VimaText variant="h2" style={[styles.centerText,{color:roles.positiveStrong,fontVariant:["tabular-nums"]}]}>{money.format(cash.totalMinor / 100)} MXN</VimaText>
+    <VimaText variant="bodySmall" style={[styles.centerText,{ color: roles.textSecondary }]}>Importe final en efectivo</VimaText>
     <View style={[styles.divider, { backgroundColor: roles.border }]} />
     <DetailField label="Distancia registrada" value={`${kilometers.format(cash.distanceMeters / 1000)} km`} />
     <DetailField label="Duración registrada" value={minutes ? `${minutes} min ${seconds} s` : `${seconds} s`} />

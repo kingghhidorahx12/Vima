@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GeospatialClient } from '../../services/geospatial/client';
 import type { DriverState } from '../../services/matching/contracts';
 import type { RouteFeature } from '../../map/routeGeometry';
-import { deviationGuard, nearPath } from './navigation';
+import { deviationGuard, nearPath, followsStops } from './navigation';
 import { distanceMeters } from '../../services/geospatial/placeIdentity';
 
 export function useNavigationRoute(state: DriverState | undefined, original: RouteFeature | undefined,
@@ -35,7 +35,7 @@ export function useNavigationRoute(state: DriverState | undefined, original: Rou
     };
     const cancelReport = () => { currentEffect = false; };
     const decision = guard.current(route, fix, Date.now());
-    if (decision === 'wait' && !pending.current && local?.status !== 'Fuera de ruta · Sin guía') {
+    if ((decision === 'wait' || (local?.status === 'Recalculando…' && decision !== 'on-route' && decision !== 'reroute')) && !pending.current && local?.status !== 'Fuera de ruta · Sin guía') {
       report('Fuera de ruta · Sin guía'); return cancelReport;
     }
     if (decision === 'on-route') {
@@ -43,17 +43,19 @@ export function useNavigationRoute(state: DriverState | undefined, original: Rou
       if (local?.status) report();
       return cancelReport;
     }
-    if (pending.current || decision !== 'reroute' || distanceMeters(fix.coordinate, destination) < 60) return;
+    const stops = a.state === 'IN_PROGRESS' ? a.stops.slice(a.lifecycle.completedStops).map(stop => stop.coordinate) : [];
+    if (pending.current || decision !== 'reroute' || (!stops.length && distanceMeters(fix.coordinate, destination) < 60)) return;
     const controller = new AbortController();
     pending.current = controller;
     report('Recalculando…');
-    const stops = a.state === 'IN_PROGRESS' ? a.stops.slice(a.lifecycle.completedStops).map(stop => stop.coordinate) : [];
     void calculate({origin: fix.coordinate, destination, stops},controller.signal).then(response => {
       if (controller.signal.aborted) return;
       const current = latest.current;
       const geometry = response.geometry.geometry;
       const end = geometry.type === 'LineString' ? geometry.coordinates.at(-1) : geometry.coordinates.at(-1)?.at(-1);
-      if (!current || Date.now()-current.receivedAt > 10000 || !nearPath(response.geometry,current.coordinate,40) ||
+      const start = geometry.type === 'LineString' ? geometry.coordinates[0] : geometry.coordinates[0]?.[0];
+      if (!start || distanceMeters(fix.coordinate,[start[0]!,start[1]!]) > 60 || !followsStops(response.geometry, stops) ||
+        !current || current.receivedAt < fix.receivedAt || Date.now()-current.receivedAt >= 10000 || current.receivedAt > Date.now()+2000 || !nearPath(response.geometry,current.coordinate,40) ||
         !end || distanceMeters(destination,[end[0]!,end[1]!]) > 100) throw new Error('route_mismatch');
       setResult({key, route: response.geometry, seconds: response.trafficDurationSeconds ?? response.durationSeconds});
     }).catch(() => {

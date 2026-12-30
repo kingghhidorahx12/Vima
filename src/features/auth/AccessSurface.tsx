@@ -1,6 +1,7 @@
+import { JourneyLoading } from '../../motion/JourneyLoading';
 import { JourneyHorizon, useHorizonHeight } from '../../motion/JourneyHorizon';
-import { useEffect, type PropsWithChildren } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { type PropsWithChildren } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { PassengerBottomNavigation } from '../passenger/PassengerBottomNavigation';
@@ -12,12 +13,10 @@ import { VimaNotice } from '../../design/components/VimaNotice';
 import { useVimaTheme } from '../../design/themes';
 import { passengerSurfaces } from '../../design/presentation';
 import { visualTokens as t } from '../../design/tokens';
-import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { ElementEntrance } from '../../motion/ElementEntrance';
-import { fadeTo } from '../../motion/helpers';
 import { motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 export function AccessFrame({ children, onBack, title, passengerTab, passenger = false }: PropsWithChildren<{
   onBack?: () => void; title?: string; passengerTab?: 'Viajes' | 'Pagos' | 'Perfil'; passenger?: boolean;
@@ -89,15 +88,6 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
 }) {
   const theme = useVimaTheme();
   const horizon = useHorizonHeight();
-  const { reducedMotion } = useMotionPolicy();
-  const progress = useSharedValue(0);
-  const moving = !reducedMotion && !error;
-  useEffect(() => {
-    progress.set(0);
-    if (moving) progress.set(withRepeat(fadeTo(1, { ...motionTimings.state, duration: 920 }), -1, true));
-    return () => cancelAnimation(progress);
-  }, [moving, progress]);
-  const sweep = useAnimatedStyle(() => ({ transform: [{ translateX: (progress.get() - 0.5) * 88 }] }));
   const message = closing ? 'Cerrando tu sesión' : {
     account: 'Verificando tu cuenta', identity: 'Preparando tu viaje', trip: 'Recuperando tu viaje',
     driver: 'Preparando el modo conductor', passenger: 'Cambiando a pasajero', profile: 'Abriendo tu perfil',
@@ -107,18 +97,13 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
     <ScrollView contentContainerStyle={[styles.scroll, styles.restoring, !error && !closing && { paddingBottom: horizon * 0.65 }]}>
       {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack}
         style={[styles.back, styles.restoreBack]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable> : null}
-      <Image source={theme.name === 'dark' ? require('../../../assets/brand/vima_app_icon_final_1024.png')
+      <ElementEntrance timing={motionTimings.focus}><Image source={theme.name === 'dark' ? require('../../../assets/brand/vima_app_icon_final_1024.png')
         : require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain"
-        style={theme.name === 'dark' ? styles.darkLogo : styles.launchLogo} accessibilityLabel="Vima" />
+        style={theme.name === 'dark' ? styles.darkLogo : styles.launchLogo} accessibilityLabel="Vima" /></ElementEntrance>
       {error ? <>
         <AccessNotice>{error}</AccessNotice>
         {onRetry ? <VimaButton label="Reintentar" onPress={onRetry} /> : null}
-      </> : <View style={styles.progress} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
-        {moving ? <View style={[styles.track, { backgroundColor: theme.roles.positiveWash }]}>
-          <Animated.View style={[styles.sweep, { backgroundColor: theme.roles.positiveStrong }, sweep]} />
-        </View> : <ActivityIndicator color={theme.roles.positiveStrong} />}
-        <VimaText variant="bodySmall" style={[styles.restorationText, { color: theme.roles.textSecondary }]}>{message}</VimaText>
-      </View>}
+      </> : <JourneyLoading label={message} />}
     </ScrollView>
   </SafeAreaView>;
 }
@@ -139,9 +124,5 @@ const styles = StyleSheet.create({
   restoreBack: { position: 'absolute', top: 8, left: 16 },
   launchLogo: { alignSelf: 'center', width: 174, height: 56 },
   darkLogo: { alignSelf: 'center', width: 64, height: 64, borderRadius: 16 },
-  progress: { alignItems: 'center', gap: 16 },
-  track: { width: 132, height: 4, borderRadius: 2, alignItems: 'center', overflow: 'hidden' },
-  sweep: { width: 44, height: 4, borderRadius: 2 },
-  restorationText: { textAlign: 'center' },
 
 });

@@ -4,12 +4,21 @@ import { useVimaTheme } from '../themes';
 export const panelGeometry = { inset: 12, rise: 34, backingHeight: 84, crownHeight: 58, overlap: 8 } as const;
 const crownTop = -12;
 
+export function HorizonGlass({ home = false }: { home?: boolean }) {
+  const theme = useVimaTheme();
+  const inset = panelGeometry.inset + (home ? 10 : 0);
+  return <View pointerEvents="none" testID={home ? 'passenger-panel-backing' : 'ride-panel-backing'}
+    style={{ position: 'absolute', top: (home ? 40 : crownTop) - panelGeometry.rise,
+      left: inset, right: inset, height: panelGeometry.backingHeight }}>
+    <Image accessible={false} fadeDuration={0} source={require('../../../assets/passenger/horizon-mask.png')}
+      resizeMode="stretch" style={{ width:'100%', height:panelGeometry.backingHeight, tintColor:theme.roles.homeCardBacking }} />
+  </View>;
+}
+
 export function RideBackdrop({bottom=0}:{bottom?:number}) {
   const theme=useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    <Image testID="ride-panel-backing" accessible={false} fadeDuration={0}
-      source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
-      style={{position:'absolute',top:crownTop-panelGeometry.rise,left:panelGeometry.inset,right:panelGeometry.inset,width:undefined,height:panelGeometry.backingHeight,tintColor:theme.roles.homeCardBacking}}/>
+    <HorizonGlass />
     <View testID="ride-card" style={[styles.body,{bottom,backgroundColor:theme.roles.passengerPanel}]} />
     <Image testID="ride-panel-crown" accessible={false} fadeDuration={0}
       source={require('../../../assets/passenger/home-crown.png')} resizeMode="stretch"

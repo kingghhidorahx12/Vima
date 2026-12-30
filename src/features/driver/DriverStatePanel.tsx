@@ -57,7 +57,7 @@ export function DriverStatePanel({ measureCompact, state, connection, configured
         <DriverStatus icon="recenter" label={gps.label} tone={gps.tone} />
         <DriverStatus icon={network.tone === 'critical' ? 'warning' : 'check'} label={network.label} tone={network.tone} />
       </View>
-      {!error && !assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall">
+      {!error && !assignment && state?.lastTrip?.state === 'COMPLETED' ? <VimaText variant="bodySmall" style={{textAlign:'center'}}>
         {state.lastTrip.lifecycle.paymentOutcome === 'cash_problem' ? 'Viaje completado · Incidencia de pago registrada' : 'Último viaje · Efectivo recibido'}
       </VimaText> : null}
       {assignment ? <View style={[styles.pickup, { backgroundColor: theme.roles.locationWash,

@@ -7,7 +7,7 @@ import { useNavigationRoute } from './useNavigationRoute';
 import { useRemainingRoute } from '../../map/useRemainingRoute';
 import { LocalLandmarks } from '../../map/LocalLandmarks';
 import { VoiceGuide } from './VoiceGuide';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Camera, type RecenterIntent } from '../../map/Camera';
 import { locationRecenterZoom, type CameraTarget } from '../../map/models';
@@ -51,16 +51,26 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [north, setNorth] = useState<number>();
   const capabilities = mapLayerCapabilities(process.env.EXPO_PUBLIC_TOMTOM_DISPLAY_KEY);
   useEffect(() => { let active = true; void mapLayerStorage.read().then(value => { if (active) setLayers(value); }); return () => { active = false; }; }, []);
+  const lastGesture = useRef(0);
   const map = useMemo<VimaMapProps>(() => ({ compass: false, onDidFinishLoadingMap: () => { setReady(true); setFailed(false); },
     onDidFailLoadingMap: () => setFailed(true),
-    onRegionIsChanging: event => { if (event.nativeEvent.userInteraction) setControlledTarget(intent.target); if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
+    onRegionIsChanging: event => { if (event.nativeEvent.userInteraction) {
+      lastGesture.current = Date.now();
+      setControlledTarget(intent.target);
+    } if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
     onRegionDidChange: event => { if (Number.isFinite(event.nativeEvent.bearing)) setBearing(event.nativeEvent.bearing); },
   }), [intent.target]);
   const content = driverMapContent(state);
   const tracking = state?.assignment?.state === 'IN_PROGRESS' || state?.assignment?.state === 'ASSIGNED';
   useEffect(() => {
     if (!tracking || !controlledTarget) return;
-    const resume = setTimeout(() => setControlledTarget(undefined), 12000);
+    let resume: ReturnType<typeof setTimeout>;
+    const resumeWhenIdle = () => {
+      const remaining = lastGesture.current + 12000 - Date.now();
+      if (remaining > 0) resume = setTimeout(resumeWhenIdle, remaining);
+      else setControlledTarget(undefined);
+    };
+    resume = setTimeout(resumeWhenIdle, 12000);
     return () => clearTimeout(resume);
   }, [tracking, controlledTarget]);
   const guidance = useNavigationRoute(state, content.route, online, navigate);
@@ -85,12 +95,15 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const nearEnd = approaching !== undefined && approaching <= 30;
   const height=viewport?.height ?? 0;
   const northUp=northLock===leg;
-  const fast=live?.speed !== undefined && live.speed>65;
+  // Hold a wider view through small speed changes near the highway threshold.
+  const [wideLeg, setWideLeg] = useState<string>();
+  const fast = live?.speed !== undefined && live.speed > (wideLeg === leg ? 55 : 65);
+  if (wideLeg !== (fast ? leg : undefined)) setWideLeg(fast ? leg : undefined);
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
     center: [x, y], bearing: course, ...driveView(height,viewportSheetHeight ?? 0,northUp,fast),
   }, [x, y, height, viewportSheetHeight, course, northUp, fast]);
   const fresh=useFreshVehicleLocation(tracking?content.location:undefined);
-  const pinned=!!(follow && fresh && ready && !failed && height>0 && !northUp && controlledTarget!==intent.target);
+  const pinned=!!(follow && usable && navigationFresh && fresh && ready && !failed && height>0 && !northUp && controlledTarget!==intent.target);
   const carY=(height+(follow?.padding?.top??0)-(follow?.padding?.bottom??0))/2;
   return { map, mapContent: <>
     <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
@@ -113,9 +126,9 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     </View>}
     {tracking && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} approaching={approaching} speed={live?.speed} /> : null}
     {tracking && usable && navigationFresh && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
-      ((estimate && approaching === undefined && fresh) || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', left:12, right:76,
-        bottom:(viewport?.sheetHeight ?? 0)+14, alignItems:'flex-start'}}>
-        <VimaText variant="bodyMedium" style={{backgroundColor:'#064C42', color:'#FFFFFF', fontWeight:'700', paddingHorizontal:14, paddingVertical:10, borderRadius:16, overflow:'hidden'}}>
+      ((estimate && approaching === undefined && fresh) || live?.speed !== undefined) ? <View pointerEvents="none" style={{position:'absolute', right:64,
+        bottom:(viewport?.sheetHeight ?? 0)+42, left:64, alignItems:'center'}}>
+        <VimaText variant="bodyMedium" style={{textAlign:'center',fontVariant:['tabular-nums'],backgroundColor:'#064C42', color:'#FFFFFF', fontWeight:'700', paddingHorizontal:8, paddingVertical:8, borderRadius:16, overflow:'hidden'}}>
           {[live?.speed !== undefined ? live?.speed + ' km/h' : '', approaching !== undefined ? "" : estimate ? estimate.meters < 1000 ? estimate.meters + ' m' :
             (estimate.meters/1000).toFixed(1) + ' km' : '', approaching === undefined && estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
         </VimaText>

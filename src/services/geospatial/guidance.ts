@@ -93,7 +93,7 @@ function describeStep(steps:Step[],step:Step,at:number) {
   const meters = Math.round((step.offset - at) / 10) * 10;
   const action = step.exit ? 'Glorieta · salida ' + step.exit : actions[step.turn];
   const next = steps.find(s => s.offset > step.offset + 15 && s.offset <= step.offset + 100);
-  return { id: step.offset, meters, action, circle: !!step.exit,
+  return { id: step.offset, meters, action, circle: !!step.exit, exit: step.exit,
     then: next ? next.exit ? 'Glorieta · salida ' + next.exit : actions[next.turn] : undefined, left: step.turn.endsWith('Left'),
     street: step.street,
     message: 'En ' + meters + ' metros, ' + (step.exit ? 'en la glorieta toma la salida ' + step.exit : action.toLowerCase()) + (step.street ? ' hacia ' + step.street : '') };

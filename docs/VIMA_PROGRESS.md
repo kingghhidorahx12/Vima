@@ -1,5 +1,19 @@
 # Vima · Seguimiento
 
+## 30 de diciembre · Bloque 5, operación del piloto
+
+Resumen de actividad, filtros, folios y estimación personal de combustible en la cuenta de conductor. Moderación de lugares con advertencia de proximidad. Herramienta local de prevalidación de decisiones privadas, sin modificar la autoridad. 552/552 pruebas y TypeScript aprobados. Comprobar en Android con cobros reales, tema oscuro y teclado abierto. Consultar VIMA_RELEASES.md para la publicación conjunta.
+
+## 30 de diciembre · Bloque 3, implementación local
+
+Guía de recogida y destino, maniobras, recordatorio de proximidad, cámara manual y de carretera, rechazo de muestras inválidas y recuperación de recálculos interrumpidos. Se mantienen los límites de reintentos y el recorrido comercial. Pasaron 549/549 pruebas, TypeScript, lint, worklets, splash, exportación Hermes limpia e aislamiento en Android e iOS. Voz simulada en pruebas. Sin publicación ni validación física. Ver recorrido de comprobación en el plan.
+
+## 30 de diciembre · Bloque 4, implementación local
+
+Horizonte común de cuatro montañas, panel plegable de viaje en ambos roles, avance según GPS, carga accesible, ajustes en tarifas, perfiles, historial, recibo y mapa. Sin dependencia nueva ni cambios de servidor.
+
+La primera corrida dejó cuatro fallos de arranque y búsqueda. Tras ajustar animaciones y comprobar el estado accesible de carga, pasaron 545 de 545 pruebas. TypeScript, lint, worklets, splash, exportación Hermes limpia Android e iOS y aislamiento de fixtures y release pasaron. Sin publicación. Falta el recorrido físico descrito en el plan.
+
 [Prioridades, evidencia y siguiente acción](PLAN_VIMA.md) · El historial inferior conserva decisiones por fecha.
 
 ## 28 diciembre · Implementado en la ronda de navegación

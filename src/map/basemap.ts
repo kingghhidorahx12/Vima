@@ -50,6 +50,13 @@ const landcover = (id: string, className: string, color: unknown, factor = 1) =>
 });
 
 const closeLandcover = [
+  // Only tagged polygons. Never infer individual businesses from zoning.
+  ...(['commercial','retail','school','hospital'] as const).map((kind, i) => ({
+    id: 'landuse_' + kind, type:'fill' as const, source:'openmaptiles', 'source-layer':'landuse',
+    minzoom: 14, filter:['all', polygonFilter, ['==',['get','class'],kind]],
+    paint:{'fill-color':['#E6DDF4','#EBDFF2','#CBDFFB','#F9DDE2'][i],
+      'fill-opacity':['interpolate',['linear'],['zoom'],14,0,16,0.7]},
+  })),
   landcover('landcover_grass', 'grass', [
     'step', ['zoom'], '#ECF6EF', 14,
     ['match', ['get', 'subclass'],
@@ -111,6 +118,10 @@ const darkPaintById: Readonly<Record<string, Readonly<Record<string, string>>>> 
   landcover_grass: { 'fill-color': '#124435' },
   landcover_farmland: { 'fill-color': '#123330' },
   landcover_wetland: { 'fill-color': '#113A39' },
+  landuse_commercial: { 'fill-color': '#292F50' },
+  landuse_retail: { 'fill-color': '#332D50' },
+  landuse_school: { 'fill-color': '#173E60' },
+  landuse_hospital: { 'fill-color': '#483043' },
   landuse_recreation: { 'fill-color': '#164837' },
   water: { 'fill-color': '#125B82' },
   waterway: { 'line-color': '#22749E' },

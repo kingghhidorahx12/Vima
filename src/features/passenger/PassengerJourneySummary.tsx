@@ -1,3 +1,7 @@
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useMotionPolicy } from '../../motion/ReducedMotion';
+import { moveTo } from '../../motion/helpers';
+import { motionTimings } from '../../motion/timing';
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { useEffect, useState } from 'react';
 import { useArrivalEstimate } from '../driver/useArrivalEstimate';
@@ -21,7 +25,22 @@ export function DestinationSummary({ place, resolveMedia }: { place: Place; reso
   </View>;
 }
 
-export function JourneyStatus({ trip, approaching }: { trip: PassengerTrip; approaching?: number }) {
+function JourneyProgress({ fraction }: { fraction: number }) {
+  const { roles } = useVimaTheme();
+  const { reducedMotion } = useMotionPolicy();
+  const position = useSharedValue(fraction);
+  useEffect(() => {
+    position.set(moveTo(fraction, reducedMotion, motionTimings.state));
+    return () => cancelAnimation(position);
+  }, [fraction, reducedMotion, position]);
+  const fill = useAnimatedStyle(() => ({ width: (position.get() * 100 + '%') as `${number}%` }));
+  return <View pointerEvents="none" accessible={false} style={{marginHorizontal:20,height:5,borderRadius:4,
+    backgroundColor:roles.positiveWash,overflow:'hidden'}}>
+    <Animated.View style={[{height:5,borderRadius:4,backgroundColor:roles.positiveStrong},fill]} />
+  </View>;
+}
+
+export function JourneyStatus({ trip, approaching, online = true }: { trip: PassengerTrip; online?: boolean; approaching?: number }) {
   const theme = useVimaTheme(); const state = trip.requestState;
   const eta = trip.assignment?.etaMinutes;
   const [now, setNow] = useState(Date.now);
@@ -33,7 +52,7 @@ export function JourneyStatus({ trip, approaching }: { trip: PassengerTrip; appr
   const sample = trip.assignment?.sample;
   const age = sample?.capturedAt ? Math.max(0, Math.floor((now-sample.capturedAt)/1000)) : undefined;
   const estimate = useArrivalEstimate(trip.quote.id, trip.quote.route,
-    state === 'IN_PROGRESS' && age !== undefined && age < 20 ? sample?.coordinate : undefined,
+    state === 'IN_PROGRESS' && online && age !== undefined && age < 20 ? sample?.coordinate : undefined,
     sample?.capturedAt, trip.quote.durationMinutes*60);
   const settlement = trip.lifecycle?.settlement;
   const near = approaching !== undefined && approaching <= 30;
@@ -44,6 +63,7 @@ export function JourneyStatus({ trip, approaching }: { trip: PassengerTrip; appr
       {near && <VimaGlyph name="place" size={26} color={theme.roles.positiveStrong} />}
       <VimaText variant="h3" style={styles.center}>{title}</VimaText>
     </ElementEntrance>
+    {state === 'IN_PROGRESS' && estimate?.fraction !== undefined && !near && <JourneyProgress fraction={estimate.fraction} />}
     {settlement && <View style={{paddingVertical:10,borderRadius:18,backgroundColor:theme.roles.positiveWash,alignItems:'center'}}>
       <VimaText variant="caption">{settlement.kind === 'early' ? 'Cierre anticipado · Efectivo' : 'Total en efectivo · MXN'}</VimaText>
       <VimaText variant="h2" style={{color:theme.roles.positiveStrong}}>
@@ -54,7 +74,7 @@ export function JourneyStatus({ trip, approaching }: { trip: PassengerTrip; appr
       {approaching < 5 ? 'A unos pasos' : 'A ' + approaching + ' m'}
     </VimaText> : state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
       <VimaText variant="bodySmall" style={styles.center}>Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
-      : estimate && <VimaText variant="bodyMedium" style={{color: theme.roles.positiveStrong, textAlign: 'center'}}>
+      : estimate && <VimaText variant="h3" style={{fontVariant:["tabular-nums"],color: theme.roles.positiveStrong, textAlign: 'center'}}>
         {[estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
       </VimaText>}
     <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
@@ -72,9 +92,9 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
   const paymentProblem = trip.lifecycle?.paymentOutcome === 'cash_problem';
   const seconds = settlement?.metrics.durationSeconds ?? 0;
   const duration = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
-  return <View testID="passenger-journey-closure" style={styles.heading}>
-    <View style={[styles.symbol, { backgroundColor: completed ? theme.roles.positiveWash : theme.roles.subtleSurface }]}>
-      <VimaGlyph name={completed ? 'check' : 'info'} size={32} color={completed ? theme.roles.positiveStrong : theme.roles.control} />
+  return <ElementEntrance testID="passenger-journey-closure" style={styles.heading}>
+    <View style={[styles.symbol, { backgroundColor: paymentProblem ? theme.roles.dangerWash : completed ? theme.roles.positiveWash : theme.roles.subtleSurface }]}>
+      <VimaGlyph name={paymentProblem ? 'warning' : completed ? 'check' : 'info'} size={32} color={paymentProblem ? theme.roles.danger : completed ? theme.roles.positiveStrong : theme.roles.control} />
     </View>
     <VimaText variant="h3" style={styles.center}>{completed ? 'Viaje finalizado' : trip.phase === 'cancelled' ? 'Viaje cancelado' : 'No encontramos un conductor'}</VimaText>
     <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>
@@ -82,16 +102,16 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
     </VimaText>
     {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: theme.roles.subtleSurface, borderColor: theme.roles.border }]}>
       <VimaText variant="h3" style={styles.center}>{total} · Total en efectivo</VimaText>
-      {settlement.kind === 'early' && <VimaText variant="bodySmall">Cierre anticipado · {trip.quote.price && settlement.price.totalMinor === Math.round(trip.quote.price.amount * 100) ? 'Tarifa acordada' : 'Tarifa por recorrido'}</VimaText>}
-      <VimaText variant="bodySmall">{duration} · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
+      {settlement.kind === 'early' && <VimaText variant="bodySmall" style={styles.center}>Cierre anticipado · {trip.quote.price && settlement.price.totalMinor === Math.round(trip.quote.price.amount * 100) ? 'Tarifa acordada' : 'Tarifa por recorrido'}</VimaText>}
+      <VimaText variant="bodySmall" style={styles.center}>{duration} · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
       {paymentProblem ? <VimaText variant="bodySmall" style={{ color: theme.roles.danger }}>Pago con incidencia</VimaText> : null}
       {trip.lifecycle?.disputeId ? <VimaText variant="caption" selectable>Referencia de pago: {trip.lifecycle.disputeId}</VimaText> : null}
     </View> : null}
     <VimaButton label="Volver al inicio" onPress={onHome} />
-  </View>;
+  </ElementEntrance>;
 }
 const styles = StyleSheet.create({ fill: { flex: 1 }, center: { textAlign: 'center' },
   destination: { ...passengerSurfaces.card, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heading: { gap: 12 }, receipt: { ...passengerSurfaces.card, padding: 16, gap: 8 },
+  heading: { gap: 12 }, receipt: { ...passengerSurfaces.card, alignItems:"center", padding: 16, gap: 8 },
   symbol: { width: 72, height: 72, borderRadius: t.radii.pillPx, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
 });

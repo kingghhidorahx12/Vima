@@ -1,7 +1,11 @@
+import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { MatchingClient } from '../../services/matching/client';
-import { useCallback } from 'react';
-import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { driverPresentation } from './driverPresentation';
+import { cashActivity, fuelCostMinor, type CashFilter } from './cashActivity';
+import { JourneyLoading } from '../../motion/JourneyLoading';
+import { useCallback, useState } from 'react';
+import { BackHandler, Pressable, TextInput, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { VimaText } from '../../design/primitives';
 import { VimaButton } from '../../design/components/VimaButton';
@@ -25,19 +29,19 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
   return <ElementEntrance testID="driver-account-panel" timing={motionTimings.state}
     style={[styles.page, { backgroundColor: theme.roles.background }]}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <VimaText variant="h2">Mi cuenta de conductor</VimaText>
+      <VimaText variant="h2" style={{textAlign:"center"}}>Mi cuenta de conductor</VimaText>
       <View style={[styles.card, card]}>
-        <View style={styles.identity}><View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
+        <HorizonBanner /><View style={{alignItems:"center",gap:8}}><View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
           <VimaText variant="h3" style={{ color: theme.roles.positiveStrong }}>{initials}</VimaText></View>
-          <View style={styles.fill}><VimaText variant="bodyMedium">{profile.driver.name}</VimaText>
+          <View style={{alignItems:"center"}}><VimaText variant="h3" style={{textAlign:"center"}}>{profile.driver.name}</VimaText>
             <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{profile.driver.rating == null ? 'Nuevo conductor · Sin valoraciones' : `Calificación ${profile.driver.rating}`}</VimaText></View></View>
-        <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Datos de tu perfil autorizado. La edición no está disponible.</VimaText>
       </View>
       <View style={[styles.card, card]}><View style={styles.identity}><VimaGlyph name="car" color={theme.roles.control} />
         <VimaText variant="bodyMedium">Mi vehículo</VimaText></View>
+        <VimaText variant="caption" style={{color:theme.roles.textSecondary}}>Último estado · {driverPresentation(state).title}</VimaText>
         <VimaText variant="bodySmall">{profile.vehicle.name} · {profile.vehicle.color}</VimaText>
         <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText></View>
-      {cashClient && accountId ? <View style={[styles.card, card]}><CashHistory accountId={accountId} client={cashClient} /></View> : null}
+      {cashClient && accountId ? <View style={[styles.card, card]}><CashHistory key={accountId} accountId={accountId} client={cashClient} /></View> : null}
       <View style={[styles.card, card]}><VimaText variant="bodyMedium">Ajustes</VimaText>
         <VimaButton secondary icon={control.name === 'dark' ? 'sun' : 'moon'} label={control.name === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'} onPress={control.toggleTheme} />
         <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
@@ -63,18 +67,56 @@ function CashHistory({client, accountId}: {client: MatchingClient; accountId: st
     getNextPageParam: page => page.nextCursor ?? undefined,
     retry: false, gcTime: 0,
   });
-  const rows = history.data?.pages.flatMap(p => p.items) ?? [];
-  const amount = (n:number) => '$' + (n / 100).toFixed(2) + ' MXN';
-  const received = rows.reduce((sum,r) => sum + (r.cash?.outcome === 'cash_received' ? r.cash.totalMinor : 0), 0);
+  const [filter, setFilter] = useState<CashFilter>('all');
+  const [fuel, setFuel] = useState(false);
+  const [price, setPrice] = useState('23.99');
+  const [efficiency, setEfficiency] = useState('');
+  const items = history.data?.pages.flatMap(page => page.items) ?? [];
+  const summary = cashActivity(items, filter);
+  const cost = fuelCostMinor(summary.meters, price, efficiency);
+  const amount = (minor: number) => '$' + (minor / 100).toFixed(2) + ' MXN';
+  const labels = { all: 'Todos', cash_received: 'Recibidos', pending: 'Pendientes', cash_problem: 'Incidencias' };
+  const field = { flex: 1, minWidth: 112, gap: 4 };
+  const input = { color: roles.textPrimary, borderRadius: 14, borderWidth: 1, borderColor: roles.border, padding: 12, minHeight: 46 };
   return <>
-    <VimaText variant="h3">Cobros en efectivo</VimaText>
-    {history.isPending ? <VimaText variant="bodySmall">Cargando cobros…</VimaText> : null}
-    {history.isSuccess && !rows.length ? <VimaText variant="bodySmall">Aún no hay cobros.</VimaText> : null}
-    {rows.length ? <VimaText variant="bodyMedium" style={{color:roles.positiveStrong}}>Recibido en los viajes visibles · {amount(received)}</VimaText> : null}
-    {rows.map(r => r.cash ? <View key={r.id} style={{gap:4, borderTopWidth:1, borderColor:roles.border, paddingTop:10}}>
+    <VimaText variant="h3" style={{textAlign:'center'}}>Cobros en efectivo</VimaText>
+    {history.isPending && <JourneyLoading label="Cargando cobros…" />}
+    {history.isSuccess && !items.length && <VimaText variant="bodySmall">Aún no hay cobros.</VimaText>}
+    {!!items.length && <>
+      <View style={{borderRadius:20, backgroundColor:roles.positiveWash, alignItems:'center', gap:6, padding:14}}>
+        <VimaText variant="caption">Efectivo recibido</VimaText>
+        <VimaText variant="h2" style={{color:roles.positiveStrong,textAlign:'center'}}>{amount(summary.totals.cash_received)}</VimaText>
+        <VimaText variant="bodySmall">{(summary.meters / 1000).toFixed(1)} km · {Math.round(summary.seconds / 60)} min</VimaText>
+        <VimaText variant="caption" style={{textAlign:'center'}}>Distancia y tiempo de todos los viajes cargados</VimaText>
+      </View>
+      {(['pending','cash_problem'] as const).map(key => summary.counts[key] > 0 &&
+        <VimaText key={key} variant="bodySmall">{labels[key]} · {amount(summary.totals[key])}</VimaText>)}
+      {summary.meters > 0 && <VimaButton compact secondary label={fuel ? 'Ocultar estimación' : 'Estimar combustible'} onPress={()=>setFuel(!fuel)} />}
+      {fuel && summary.meters > 0 && <>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          <View style={field}><VimaText variant="caption">MXN por litro</VimaText>
+            <TextInput accessibilityLabel="Precio por litro" value={price} onChangeText={setPrice} style={input} keyboardType="decimal-pad" maxLength={6} /></View>
+          <View style={field}><VimaText variant="caption">Km por litro</VimaText>
+            <TextInput accessibilityLabel="Rendimiento en kilómetros por litro" value={efficiency} onChangeText={setEfficiency} style={input} keyboardType="decimal-pad" maxLength={6} /></View>
+        </View>
+        <VimaText variant="bodySmall">{cost === undefined ? 'Ingresa precio y rendimiento válidos.' : 'Combustible estimado · ' + amount(cost)}</VimaText>
+        <VimaText variant="caption">Precio de referencia editable. Solo considera los kilómetros registrados en los viajes cargados.</VimaText>
+      </>}
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+        {(Object.keys(labels) as CashFilter[]).map(key => <Pressable key={key} accessibilityRole="button"
+          accessibilityState={{selected:filter===key}} onPress={()=>setFilter(key)}
+          style={{minHeight:44,justifyContent:'center',paddingHorizontal:11,borderRadius:16,backgroundColor:filter===key?roles.positiveWash:roles.background}}>
+          <VimaText variant="bodySmall">{labels[key]}{key==='all'?'':' · '+summary.counts[key]}</VimaText>
+        </Pressable>)}
+      </View>
+      {!summary.rows.length && <VimaText variant="bodySmall">Sin coincidencias en los viajes cargados.</VimaText>}
+    </>}
+    {summary.rows.map(r => r.cash ? <View key={r.id} style={{gap:4,borderTopWidth:1,borderColor:roles.border,paddingTop:10}}>
       <VimaText variant="caption">{new Date(r.createdAt).toLocaleString('es-MX')}</VimaText>
       <VimaText variant="bodySmall">{r.origin} → {r.destination}</VimaText>
       <VimaText variant="bodyMedium">{r.cash.outcome === 'pending' ? 'Pendiente' : r.cash.outcome === 'cash_problem' ? 'Con incidencia' : 'Recibido'} · {amount(r.cash.totalMinor)}</VimaText>
+      <VimaText variant="caption">{(r.cash.distanceMeters/1000).toFixed(1)} km · {Math.round(r.cash.durationSeconds/60)} min</VimaText>
+      {r.cash.disputeId && <VimaText selectable variant="caption">Folio · {r.cash.disputeId}</VimaText>}
     </View> : null)}
     {history.isError ? <VimaButton secondary label="Reintentar cobros" onPress={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())} /> :
       history.hasNextPage ? <VimaButton secondary disabled={history.isFetching} label="Ver más cobros" onPress={() => void history.fetchNextPage()} /> : null}

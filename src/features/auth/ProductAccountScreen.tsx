@@ -1,5 +1,7 @@
+import { HorizonBanner } from '../../motion/JourneyHorizon';
+import { JourneyLoading } from '../../motion/JourneyLoading';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
@@ -49,26 +51,22 @@ export function ProductAccountScreen() {
   if (!account) return <AccessFrame title="Mi perfil" passengerTab="Perfil">
     {error ? <><AccessNotice>{error}</AccessNotice><VimaButton label="Reintentar" onPress={() => {
       setError(''); setAttempt(value => value + 1);
-    }} /></> : <AccessCard><View style={styles.identity} accessibilityState={{ busy: true }}>
-      <View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
-        <ActivityIndicator color={theme.roles.positiveStrong} />
-      </View><VimaText variant="bodySmall">Cargando perfil…</VimaText>
-    </View></AccessCard>}
+    }} /></> : <AccessCard><JourneyLoading label="Cargando perfil…" /></AccessCard>}
   </AccessFrame>;
   const initials = account.displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   const canDrive = account.capabilities.includes('driver');
   return <AccessFrame title="Mi perfil" passengerTab="Perfil">
     <AccessCard>
+      <HorizonBanner />
       <View style={styles.identity}>
         <View accessibilityLabel="Avatar con tus iniciales" style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
           <VimaText variant="h2" style={{ color: theme.roles.positiveStrong }}>{initials}</VimaText>
         </View>
-        <View style={styles.fill}><VimaText variant="bodyMedium">{account.displayName}</VimaText>
+        <View style={{alignItems:"center"}}><VimaText variant="h3" style={{textAlign:"center"}}>{account.displayName}</VimaText>
           <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Cuenta de pasajero</VimaText></View>
       </View>
-      <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Nombre de tu cuenta. La edición de perfil aún no está disponible.</VimaText>
     </AccessCard>
-    <VimaText variant="h3">Ajustes</VimaText>
+    <VimaText variant="h3" style={{textAlign:"center"}}>Ajustes</VimaText>
     <AccessCard>
       <AccessAction label="Cambiar apariencia" disabled={busy} onPress={control.toggleTheme} style={styles.row}>
         <VimaGlyph name={control.name === 'dark' ? 'sun' : 'moon'} color={theme.roles.control} />
@@ -104,7 +102,7 @@ export function ProductAccountScreen() {
     <AboutVima />
   </AccessFrame>;
 }
-const styles = StyleSheet.create({ fill: { flex: 1 }, identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+const styles = StyleSheet.create({ fill: { flex: 1 }, identity: { alignItems: "center", gap: 8 },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }, divider: { height: 1 },
 });

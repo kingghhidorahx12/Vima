@@ -1,3 +1,4 @@
+import { ElementEntrance } from '../../motion/ElementEntrance';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { VimaGlyph } from '../../design/components/VimaGlyph';
@@ -72,12 +73,21 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
   const index = options.findIndex(option => option.id === quote.id);
   const close = () => setDialog(null);
   return <View testID="passenger-compact-route-summary" style={styles.list}>
-    <View style={styles.summaryRow}>
-      <View style={styles.body}>
-        <VimaText variant="caption" style={{ color: roles.textSecondary }}>Tarifa estimada</VimaText>
-        <VimaText variant="h3" style={styles.numeric}>{estimate.price ?? 'Tarifa no disponible'}</VimaText>
-        <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{estimate.duration} · {estimate.distance}</VimaText>
+    <ElementEntrance style={styles.summaryRow}>
+      <View style={styles.side}>
+      {notices ? <Pressable accessibilityRole="button" accessibilityLabel="Avisos de la ruta"
+        onPress={() => setDialog('notices')} style={({ pressed }) => [styles.action,
+          { backgroundColor: pressed ? roles.pressedSurface : roles.warningWash }]}>
+        <VimaGlyph name="info" size={16} />
+        <VimaText variant="caption">Avisos</VimaText>
+      </Pressable> : null}
       </View>
+      <View style={[styles.body,{alignItems:"center"}]}>
+        <VimaText variant="caption" style={{ textAlign:"center",color: roles.textSecondary }}>Tarifa estimada</VimaText>
+        <VimaText variant="h2" style={[styles.numeric,{textAlign:"center"}]}>{estimate.price ?? 'Tarifa no disponible'}</VimaText>
+        <VimaText variant="bodySmall" style={{ textAlign:"center",color: roles.textSecondary }}>{estimate.duration} · {estimate.distance}</VimaText>
+      </View>
+      <View style={styles.side}>
       {options.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={'Cambiar ruta, ' + (index + 1) + ' de ' + options.length}
         accessibilityState={{ disabled }} disabled={disabled} onPress={() => setDialog('routes')}
         style={({ pressed }) => [styles.action, { backgroundColor: pressed ? roles.pressedSurface : roles.positiveWash }]}>
@@ -85,14 +95,9 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
           <VimaText variant="caption" style={styles.numeric}>{index + 1}/{options.length}</VimaText></View>
         <VimaText variant="caption">Cambiar</VimaText>
       </Pressable> : null}
-      {notices ? <Pressable accessibilityRole="button" accessibilityLabel="Avisos de la ruta"
-        onPress={() => setDialog('notices')} style={({ pressed }) => [styles.action,
-          { backgroundColor: pressed ? roles.pressedSurface : roles.warningWash }]}>
-        <VimaGlyph name="info" size={16} />
-        <VimaText variant="caption">Avisos</VimaText>
-      </Pressable> : null}
-    </View>
-    {road || quote.paymentMethod ? <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>
+      </View>
+    </ElementEntrance>
+    {road || quote.paymentMethod ? <VimaText variant="bodySmall" style={{ textAlign:"center", color: roles.textSecondary }}>
       {[road && 'Por ' + road, quote.paymentMethod].filter(Boolean).join(' · ')}
     </VimaText> : null}
     {dialog ? <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible onRequestClose={close}>
@@ -138,6 +143,7 @@ export function RouteSelectionSummary({ quote, options, disabled, onChoose }: {
 const styles = StyleSheet.create({
   list: { gap: 4 },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  side: { width: 62 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { minWidth: 48, minHeight: 48, borderRadius: t.radii.fieldPx, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', gap: 4 },
   actionSymbol: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -1,6 +1,9 @@
+import { JourneyLoading, LoadingLines } from '../../motion/JourneyLoading';
 import { landmarkArtwork } from '../../map/landmarkArtwork';
-import { RideBackdrop, panelGeometry } from '../../design/components/RideBackdrop';
+import { useJourneyPanel } from '../../design/components/useJourneyPanel';
+import { HorizonGlass, RideBackdrop, panelGeometry } from '../../design/components/RideBackdrop';
 import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
+import { reviewQueue } from '../../services/geospatial/reviewQueue';
 import { pointGroups, searchPoints } from '../../services/geospatial/pointSearch';
 import { usePublishPoints } from '../../services/storage/sharedPoints';
 import { usePersonalPoints, pointTypes } from '../../services/storage/personalPoints';
@@ -83,7 +86,6 @@ const confirmationPillHeight = 40;
 const homeSearchHeight = 44;
 const passengerPanelTopRadius = 40;
 const homeCardInset = 10;
-const homeBackingInset = homeCardInset + panelGeometry.inset;
 const homeCardBottomGap = 20;
 const homeCardCrownTop = 40;
 const homeCardCrownHeight = panelGeometry.crownHeight;
@@ -150,6 +152,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const catalog = usePublishPoints(personal.points);
   const [pointCategories,setPointCategories]=useState(()=>Object.keys(pointTypes));
   const [reviewOpen,setReviewOpen]=useState(false);
+  const [reviewSearch,setReviewSearch]=useState('');
+  const [reviewLimit,setReviewLimit]=useState(10);
+  const queue = useMemo(() => reviewOpen && catalog.canPublish
+    ? reviewQueue(catalog.review, catalog.published, reviewSearch, reviewLimit)
+    : {rows:[], count:0}, [reviewOpen,catalog.canPublish,catalog.review,catalog.published,reviewSearch,reviewLimit]);
   const proposing=catalog.shared && !catalog.canPublish;
   const proposalId=useRef<string|undefined>(undefined);
   const [filtersOpen,setFiltersOpen]=useState(false);
@@ -275,7 +282,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   // Previous physical heights keep the sheet continuous while the new generation is measured.
   const headerHeight = headerMeasure?.height ?? 0;
   const naturalHeight = contentMeasure && headerMeasure ? contentMeasure.height + headerHeight : 0;
-  const interaction = useMemo(() => {
+  const baseInteraction = useMemo(() => {
     if (sheetFrameHeight <= 0) return undefined;
     if (homeFloatingSearch) {
       const closed = sheetFrameHeight - homeRestHeight;
@@ -301,6 +308,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   }, [sheetFrameHeight, snap, flow.field, flow.phase, reviewing, naturalHeight, homeFloatingSearch,
     homeExpanded, homeRestHeight, homeOpenHeight,
     compactConfirmation, contentMeasure?.key, headerMeasure?.key, measureKey]);
+  const panel = useJourneyPanel(baseInteraction,
+    flow.trip?.requestState === 'IN_PROGRESS' && assignment && !flow.error && !flow.pending &&
+    flow.connection === 'online' && !flow.field ? flow.trip.id : undefined, bottomInset);
+  const { interaction } = panel;
   const measuredForCurrentGeneration = headerMeasure?.key === measureKey && contentMeasure?.key === measureKey &&
     viewportMeasure?.key === measureKey;
   const actualSheetHeight = measuredForCurrentGeneration ? viewportMeasure.height + headerHeight : undefined;
@@ -411,6 +422,16 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       void semanticHaptics('driverFound');
     }
   }, [assignment]);
+  const previousTrip = useRef(flow.trip);
+  useEffect(() => {
+    const before = previousTrip.current;
+    previousTrip.current = flow.trip;
+    if (!focused || !before || before.id !== flow.trip?.id) return;
+    if (flow.trip.requestState === 'ARRIVED_PICKUP' && before.requestState === 'ASSIGNED') void semanticHaptics('driverArrived');
+    if (flow.trip.phase === 'completed' && before.phase === 'assigned') {
+      void semanticHaptics(flow.trip.lifecycle?.paymentOutcome === 'cash_problem' ? 'paymentFailure' : 'tripCompleted');
+    }
+  }, [flow.trip, focused]);
   const openField = (target: 'origin' | 'destination') => {
     setRouteFitRequestId(undefined);
     setIncident(null); setMapUserControlled(false);
@@ -580,6 +601,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         accessibilityLabel={homeExpanded ? 'Contraer destinos' : 'Expandir destinos'}
         onPress={() => setHomeExpanded(open => !open)} hitSlop={{ top: 8, bottom: 8 }} style={styles.grab}>
         <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />
+      </Pressable> : panel.enabled ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: !panel.folded }}
+        accessibilityLabel={panel.folded ? 'Mostrar viaje' : 'Ocultar viaje'} onPress={panel.toggle}
+        style={{ width: '100%', alignItems: 'center', justifyContent: 'center', height: panel.folded ? 32 : 28 }} hitSlop={10}>
+        <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />
       </Pressable> : <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />}
       {homeFloatingSearch ? <Animated.View testID="passenger-home-search-frame"
         style={[styles.homeSearchFrame, homeSearchPress.style]}>
@@ -592,7 +617,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           <VimaGlyph name="search" color={theme.roles.positiveStrong} size={24} />
         </View>
         <VimaText variant="bodyRegular" adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1}
-          style={[styles.fill, { color: theme.roles.textSecondary }]}>¿A dónde vamos?</VimaText>
+          style={[styles.fill, { color: theme.roles.textSecondary, textAlign:'center', paddingRight:32 }]}>¿A dónde vamos?</VimaText>
       </Pressable></Animated.View> : null}
       {destinationSearchFloating ? searchField : null}
       {destinationSearchFloating ? null
@@ -757,8 +782,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}
           </View> : null}
           {flow.loadingPlaces && !flow.places.length ? <View accessible accessibilityLabel="Buscando lugares" style={[styles.searchSkeleton, presentation.field]}>
-            <View style={[styles.skeletonLine, { backgroundColor: theme.roles.disabledSurface }]} />
-            <View style={[styles.skeletonLineShort, { backgroundColor: theme.roles.disabledSurface }]} />
+            <LoadingLines active={focused} />
           </View> : null}
           {flow.settledQuery && !flow.places.length && (!visiblePoints.length || flow.savedPicker) && !flow.error ? <>
             <View style={[styles.emptyIcon, { backgroundColor: theme.roles.locationWash }]}><VimaGlyph name="search" color={theme.roles.locationStrong} /></View>
@@ -782,11 +806,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             dismissKeyboard();moving.current=false;resetPoint();setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
             setCategory('other');setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
           }} />
-          {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewOpen(true);}}/>}
+          {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewSearch('');setReviewLimit(10);setReviewOpen(true);}}/>}
         </>}
       </> : reviewing ? <>
         {addressFields}
-        {!reviewLocationsOnly && flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {!reviewLocationsOnly && flow.loadingQuote ? <JourneyLoading once label="Calculando ruta y tarifa" active={focused} /> : null}
         {reviewLocationsOnly ? <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>
           Confirma los puntos para ver las rutas sugeridas.
         </VimaText> : null}
@@ -830,9 +854,9 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           disambiguate={flow.recents.some(other => other.id !== place.id && other.name === place.name)}
           onPress={() => choosePlace(place, 'destination')} />)}
         {!homeExpanded && flow.recents.length > 1 ? <TextAction label="Ver todos" onPress={() => setHomePanel('recents')} /> : null}
-        {!flow.recents.length ? <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
+        {!flow.recents.length ? <VimaText variant="bodySmall" style={{ textAlign:"center", color: theme.roles.textSecondary }}>Tus destinos confirmados aparecerán aquí.</VimaText> : null}
       </> : compactConfirmation ? <>
-        {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {flow.loadingQuote ? <JourneyLoading once label="Calculando ruta y tarifa" active={focused} /> : null}
         {flow.quote ? <RouteSelectionSummary key={flow.quote.id} quote={flow.quote} options={mapRouteSelection?.options ?? []}
           disabled={!flow.canChooseRoute} onChoose={flow.chooseRoute} /> : null}
         <VimaButton label={flow.checkingPickup ? 'Verificando recogida…' : 'Solicitar viaje'} onPress={() => { void flow.submit().then(status => {
@@ -843,7 +867,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       </> : flow.phase === 'confirm' || flow.phase === 'requesting' ? <>
         {addressFields}
         {flow.destination ? <DestinationSummary place={flow.destination} resolveMedia={gateway.resolvePlaceMedia} /> : null}
-        {flow.loadingQuote ? <ActivityIndicator accessibilityLabel="Calculando ruta y tarifa" color={theme.roles.positiveStrong} /> : null}
+        {flow.loadingQuote ? <JourneyLoading once label="Calculando ruta y tarifa" active={focused} /> : null}
         {flow.quote ? <>
           <View style={styles.metrics}>
             <Metric icon="car" value={`${flow.quote.durationMinutes} min`} label="Duración" />
@@ -862,11 +886,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           }); }} haptic="requestRide"
           loading={flow.phase === 'requesting'} disabled={!flow.canSubmit} />
       </> : flow.trip && ['completed', 'cancelled', 'expired'].includes(flow.phase) ? <JourneyClosure trip={flow.trip} onHome={goHome} /> : assignment ? <>
-        <JourneyStatus approaching={approaching} key={flow.trip?.requestState} trip={flow.trip!} />
+        <JourneyStatus online={flow.connection === "online"} approaching={approaching} key={flow.trip?.requestState} trip={flow.trip!} />
         {['IN_PROGRESS','PAYMENT_PENDING'].includes(flow.trip?.requestState ?? '') ?
           <View style={[styles.driverCard, presentation.card]}>
-            <VimaText variant="bodyMedium">{assignment.driver.name} · {assignment.vehicle.plate}</VimaText>
-            <VimaText variant="bodySmall">{assignment.vehicle.name} · {assignment.vehicle.color}</VimaText>
+            <VimaText variant="bodyMedium" style={styles.center}>{assignment.driver.name} · {assignment.vehicle.plate}</VimaText>
+            <VimaText variant="bodySmall" style={styles.center}>{assignment.vehicle.name} · {assignment.vehicle.color}</VimaText>
           </View> : <View style={[styles.driverCard, presentation.card]}>
           <View style={styles.row}>
             <View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="profile" color={theme.roles.positiveStrong} /></View>
@@ -981,13 +1005,20 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           controlsRail={controlsRail && { ...controlsRail, left: controlsRail.left - passengerMapInset }}
           mapControlsVisible={controlsVisible}
           homeBottomOcclusion={homeFloatingSearch ? bottomFootprint : undefined}
-          sheetHeight={interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100} />}
+          sheetHeight={(interaction ? sheetFrameHeight - interaction.targetOffset : sheetFrameHeight * t.components.bottomSheetSnapPointsPercent[snap]! / 100) + (panel.enabled ? panelGeometry.rise : 0)} />}
         sheet={{ interaction, header, floating: homeFloatingSearch ? false : 'passenger',
           backdrop: homeFloatingSearch ? <HomeBackdrop /> : <RideBackdrop bottom={10} />,
-          onSnap: homeFloatingSearch ? settleHome : undefined,
+          onSnap: homeFloatingSearch ? settleHome : panel.enabled ? panel.onSnap : undefined,
+          folded: flow.trip?.requestState === "IN_PROGRESS" ? panel.folded : undefined, openHeight: panel.openHeight,
           waitForGeometry: true, hitTestPolicy: detachedPanel ? 'content-only' : 'sheet',
           style: styles.detachedSheet, onVisibleHeightChange: reportVisibleSheetHeight }}
         renderPhase={() => content} />
+      {panel.folded && assignment && flow.trip && <View style={{position:'absolute', left:16, bottom:bottomInset + 94}}>
+        <VimaButton secondary compact icon="shield" label="Seguridad" onPress={() => {
+          if (boundaries.tripSafety) boundaries.tripSafety(flow.trip!);
+          else boundaries.safety(assignment);
+        }} />
+      </View>}
       {detail && <Modal transparent animationType="none" onRequestClose={()=>setDetail(undefined)}>
         <View style={{flex:1,justifyContent:'flex-end',padding:16,paddingBottom:bottomInset+16,backgroundColor:'rgba(6,30,35,0.32)'}}>
           <Pressable accessibilityLabel="Cerrar" style={StyleSheet.absoluteFill} onPress={()=>setDetail(undefined)}/>
@@ -1016,21 +1047,27 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         {reviewOpen && catalog.canPublish && <Modal transparent animationType="none" onRequestClose={()=>setReviewOpen(false)}>
           <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,30,35,0.32)',padding:16,paddingBottom:bottomInset+16}}>
             <View style={{maxHeight:'85%',padding:16,gap:12,borderRadius:26,backgroundColor:theme.roles.elevatedSurface}}>
-              <VimaText variant="h3" style={styles.center}>Propuestas de lugares</VimaText>
-              <ScrollView style={{flexShrink:1}}>
+              <VimaText variant="h3" style={styles.center}>Propuestas de lugares · {queue.count}</VimaText>
+              <TextInput accessibilityLabel="Filtrar propuestas" value={reviewSearch} maxLength={80}
+                placeholder="Nombre, categoría o dirección" placeholderTextColor={theme.roles.textSecondary}
+                onChangeText={value=>{setReviewSearch(value);setReviewLimit(10);}}
+                style={{minHeight:46,paddingHorizontal:14,borderRadius:16,color:theme.roles.textPrimary,backgroundColor:theme.roles.background}} />
+              <ScrollView keyboardShouldPersistTaps="handled" style={{flexShrink:1}}>
+                {!!catalog.review.length && !queue.count && <VimaText variant="bodySmall" style={styles.center}>Sin coincidencias</VimaText>}
                 {!catalog.review.length && <VimaText variant="bodySmall" style={styles.center}>No quedan propuestas pendientes.</VimaText>}
-                {catalog.review.map(item=><View key={item.id} style={{paddingVertical:14,gap:8,borderBottomWidth:1,borderColor:theme.roles.border}}>
+                {queue.rows.map(({item,warning})=><View key={item.id} style={{paddingVertical:14,gap:8,borderBottomWidth:1,borderColor:theme.roles.border}}>
                   <View style={styles.row}>
                     <Image source={landmarkArtwork(item.category)} style={{width:30,height:30}} />
                     <VimaText variant="bodyMedium" style={styles.fill}>{item.name}</VimaText>
                   </View>
                   <VimaText variant="bodySmall">{pointTypes[item.category]} · {item.address}</VimaText>
+                  {warning && <VimaText variant="bodyMedium" style={{padding:10,borderRadius:12,backgroundColor:theme.roles.background}}>{warning}</VimaText>}
                   <VimaText variant="caption">Lugar · {item.coordinate[1]}, {item.coordinate[0]}</VimaText>
                   {item.entrance && <VimaText variant="caption">Acceso · {item.entrance.coordinate[1]}, {item.entrance.coordinate[0]}</VimaText>}
                   <View style={{flexDirection:'row',gap:8}}>
                     {(['reject','approve'] as const).map(action=><VimaButton key={action} style={styles.fill} compact disabled={savingPoint}
                       label={action==='approve'?'Aprobar':'Rechazar'} secondary={action==='reject'} onPress={()=>{
-                        Alert.alert(action==='approve'?'¿Publicar en Vima?':'¿Rechazar propuesta?',item.name,[
+                        Alert.alert(action==='approve'?'¿Publicar en Vima?':'¿Rechazar propuesta?',warning ? item.name+'\n'+warning : item.name,[
                           {text:'Cancelar',style:'cancel'},
                           {text:action==='approve'?'Publicar':'Rechazar',onPress:async()=>{
                             setSavingPoint(true);
@@ -1041,6 +1078,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
                       }}/>)}
                   </View>
                 </View>)}
+                {queue.rows.length < queue.count && <VimaButton secondary label="Ver más propuestas" onPress={()=>setReviewLimit(n=>n+10)} />}
               </ScrollView>
               <VimaButton secondary label="Cerrar" onPress={()=>setReviewOpen(false)}/>
             </View>
@@ -1112,7 +1150,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       {!mapFailed && flow.phase === 'home' && !flow.field && !reviewing && (flow.originStatus === 'loading' || flow.originStatus === 'unavailable') ?
         <ElementEntrance style={[styles.mapStatus, presentation.floating, { top: topFrameShift + chromeBottom + 12 }]}><Animated.View style={locationErrorPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Origen"
           onPressIn={locationErrorPress.onPressIn} onPressOut={locationErrorPress.onPressOut}
-          onPress={() => openField('origin')} style={styles.row}><VimaGlyph name="info" color={theme.roles.location} /><VimaText variant="caption" accessibilityLiveRegion="polite">
+          onPress={() => openField('origin')} style={styles.row}>{flow.originStatus === "loading" || flow.locationLoading ? <VimaGlyph name="recenter" color={theme.roles.location} /> : <VimaGlyph name="info" color={theme.roles.location} />}<VimaText variant="caption" accessibilityLiveRegion="polite">
           {flow.originStatus === 'loading' || flow.locationLoading ? 'Obteniendo tu ubicación...' :
             flow.locationIssue === 'permission' ? 'Activa el permiso de ubicación o elige en el mapa' :
             flow.locationIssue === 'services' ? 'Activa el GPS o elige en el mapa' :
@@ -1131,10 +1169,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
 function HomeBackdrop() {
   const theme = useVimaTheme();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-    <View testID="passenger-panel-backing" style={styles.homeBacking}>
-      <Image source={require('../../../assets/passenger/home-backing.png')} resizeMode="stretch"
-        style={[styles.homeBackingImage, { tintColor: theme.roles.homeCardBacking }]} />
-    </View>
+    <HorizonGlass home />
     <View testID="passenger-panel-background" pointerEvents="none" style={[styles.homePanelBackground,
       { backgroundColor: theme.roles.passengerPanel }]} />
     <View testID="passenger-panel-crown" style={styles.homeCardCrown}>
@@ -1315,8 +1350,6 @@ const styles = StyleSheet.create({
   detachedPanelBackground: { position: 'absolute', top: 0, left: 0, right: 0,
     borderTopLeftRadius: passengerPanelTopRadius,
     borderTopRightRadius: passengerPanelTopRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  homeBacking: { position: 'absolute', top: homeCardCrownTop - panelGeometry.rise, left: homeBackingInset, right: homeBackingInset },
-  homeBackingImage: { width: '100%', height: panelGeometry.backingHeight },
   homeCardCrown: { position: 'absolute', top: homeCardCrownTop, left: homeCardInset, right: homeCardInset },
   homeCardCrownImage: { width: '100%', height: homeCardCrownHeight },
   // The crown reaches vertical sides at 50 dp and overlaps the body by 8 dp.
@@ -1400,8 +1433,6 @@ const styles = StyleSheet.create({
   searchSkeleton: { ...surfaces.field, height: t.components.buttonPrimary.heightPx, justifyContent: 'center', gap: sm, paddingHorizontal: md },
   emptyIcon: { width: 64, height: 64, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.pillPx, marginTop: lg },
   successIcon: { width: 64, height: 64, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.pillPx, marginTop: lg },
-  skeletonLine: { width: '62%', height: sm, borderRadius: t.radii.pillPx },
-  skeletonLineShort: { width: '40%', height: xs, borderRadius: t.radii.pillPx },
   matchingActions: { flexDirection: 'row', alignItems: 'center', gap: sm },
   matchingCopy: { gap: md },
   matchingTitle: { textAlign: 'center', alignSelf: 'center', maxWidth: '88%' },

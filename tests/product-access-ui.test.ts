@@ -377,7 +377,11 @@ test('startup keeps one centered live status without the old checklist or duplic
     const tree: ReactTestRenderer = await h.renderRestoration(false);
     try {
       assert.equal(textNode(tree, 'Preferencias listas'), undefined);
-      assert.equal(tree.root.findAllByType('ActivityIndicator' as never).length, 1);
+      assert.equal(tree.root.findAllByType('ActivityIndicator' as never).length, 0);
+      const status = tree.root.findAllByType('View' as never).filter(node =>
+        node.props.accessibilityState?.busy && node.props.accessibilityLiveRegion === 'polite');
+      assert.equal(status.length, 1);
+      assert.equal(status[0]!.props.accessibilityLabel, 'Verificando tu cuenta');
       for (const value of ['Verificando tu cuenta']) {
         const text = textNode(tree, value);
         assert.ok(text);

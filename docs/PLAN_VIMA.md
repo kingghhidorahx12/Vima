@@ -2,6 +2,27 @@
 
 Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recibo, sin reiniciar ni requerir instrucciones externas. Escala de referencia de diseño: 100 pasajeros y 10 conductores, sin afirmar capacidad probada.
 
+## Bloque 5 · Operación del piloto
+
+- Cuenta de conductor muestra vehículo, último estado, efectivo recibido, pendientes, incidencias y folio si existe. El filtro cambia el detalle. Los totales y kilómetros corresponden a los recibos cargados, identificados por viaje, y se amplían al pedir más páginas.
+- Estimación opcional de combustible en MXN. Precio de referencia editable de 23.99 por litro, rendimiento introducido por el conductor. Valores temporales de la vista, sin inferir kilómetros de aproximación, ganancias netas ni cargos.
+- Administración de lugares con búsqueda y revisión por lotes de diez. Las coincidencias por categoría o nombre normalizado a 50 m o menos del lugar publicado son avisos. La decisión sigue siendo manual y se comprueba en el servidor.
+- Administración privada de conductores. Pasar el JSON por stdin a `node --experimental-strip-types scripts/preview-driver-decision.ts` para revisar formato y acción con el validador del Gateway. No comprueba la existencia de la cuenta ni escribe. Para ejecutar se conserva el mecanismo autenticado del contenedor activo. No se incluye ninguna credencial en la app.
+
+## Bloque 3 · Conducción y navegación
+
+- Recogida y destino comparten la guía. Flechas dibujadas y salida numerada de glorieta según datos del proveedor. Una maniobra anunciada con antelación admite un recordatorio próximo si han pasado al menos 8 s y se han descontado 60 m de distancia al giro. Las curvas inferidas del trazo no reciben ese segundo aviso.
+- El seguimiento vuelve tras 12 s sin mover el mapa. La cámara abre el encuadre al superar 65 km/h y lo conserva mientras se mantengan más de 55 km/h. Son umbrales de cámara, no límites de circulación.
+- Recálculo local del conductor. Verifica inicio, posición reciente, paradas pendientes en orden y final antes de sustituir la línea de guía. No escribe en la cotización ni en el medidor. Al interrumpir el recálculo se descarta su respuesta y se indica la falta de guía al reconectar fuera de ruta.
+- Validación física pendiente con dos Android. Revisar recogida, PIN, destino, voz silenciada y activa, última maniobra, glorieta, desvío con parada, pérdida de red y GPS, regreso al primer plano y mapa manual. El pasajero debe conservar el recorrido contratado y la última posición conocida durante la desconexión. Comprobar movimiento reducido con el vehículo detenido.
+
+## Bloque 4 · Horizonte y movimiento
+
+- Una sola máscara de cuatro montañas detrás del panel blanco. El fondo central, las dos laderas y el primer plano comparten proporciones entre Inicio, Pasajero y Conductor. Regenerar con `node scripts/horizon-mask.cjs` si cambia el dibujo.
+- Durante el trayecto, tocar o arrastrar el tirador permite ampliar el mapa. El estado se limita al viaje actual. Comprobar en ambos teléfonos que una incidencia o un cambio a cobro recuperen el panel y que se conserve la guía. Comprobar también el acceso a seguridad del pasajero con el panel plegado.
+- La carga tiene texto accesible y movimiento sin porcentaje simulado. El progreso del trayecto depende de datos recientes. Revisar señal intermitente, cambio de rol, tema oscuro, texto grande y movimiento reducido.
+- Pendientes de producto independientes del diseño visual: fotografías verificadas, geometría histórica para miniaturas y audio adicional. No inventar recorridos ni requerir un módulo nativo de sonido para esta entrega.
+
 ## Bloque 2 · Cartografía y búsqueda
 
 - 44 categorías en 11 grupos. Los filtros del mapa admiten selección por grupo o categoría. La búsqueda explícita incluye lugares ocultos en el mapa, con coincidencias de nombre y cercanía, acentos y sinónimos. El acceso vehicular permanece separado del punto del edificio.

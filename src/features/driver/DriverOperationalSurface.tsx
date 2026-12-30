@@ -1,7 +1,9 @@
+import { semanticHaptics } from '../../motion/haptics';
+import { useJourneyPanel } from '../../design/components/useJourneyPanel';
 import { observePreview, previewFix } from './localPreview';
 import { motionReading, type MotionReading } from './travelDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -146,6 +148,12 @@ export function DriverSurface({ navigate, client, accountId, available, product,
   }, [expiresAt]);
   const data = state.data; const offer = data?.offer;
   const unavailable = !!offer && actions.unavailableOffer.current === offer.id;
+  const notified = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!offer || !visible || connection !== 'online' || unavailable || offer.expiresAt <= Date.now() || notified.current === offer.id) return;
+    notified.current = offer.id;
+    void semanticHaptics('offerReceived');
+  }, [offer, visible, connection, unavailable]);
   const [accountFrame, setAccountFrame] = useState({ phase: '', open: false });
   const closeAccount = useCallback(() => setAccountFrame(current => ({ ...current, open: false })), []);
   const [frameHeight, setFrameHeight] = useState(0);
@@ -156,8 +164,12 @@ export function DriverSurface({ navigate, client, accountId, available, product,
   const accountOpen = accountFrame.phase === phase && accountFrame.open;
   if (accountFrame.phase !== phase) setAccountFrame({ phase, open: false });
   const reportMinimum = useCallback((height: number) => setMinimum({ phase, height: height + 34 }), [phase]);
-  const interaction = useMemo(() => driverSheetInteraction(frameHeight, phase,
+  const baseInteraction = useMemo(() => driverSheetInteraction(frameHeight, phase,
     minimum.phase === phase ? minimum.height : 0), [frameHeight, phase, minimum]);
+  const panel = useJourneyPanel(baseInteraction,
+    phase === 'IN_PROGRESS' && connection === 'online' && !error && !state.error && !tripLifecycle.error &&
+    !busy && !tripLifecycle.busy && !tripLifecycle.queued ? data?.assignment?.value.id : undefined);
+  const { interaction } = panel;
   const sheetHeight = visibleHeight?.phase === phase ? visibleHeight.height
     : interaction ? frameHeight - interaction.targetOffset : 0;
   const localMode = availability === 'OFFLINE' || availability === 'PAUSED' || availability === 'LOCATING';
@@ -172,11 +184,16 @@ export function DriverSurface({ navigate, client, accountId, available, product,
   return <SafeAreaView style={[styles.fill, { backgroundColor: theme.roles.background }]}>
     <KeyboardAvoidingView style={styles.fill} behavior="height" enabled={data?.assignment?.state === 'ARRIVED_PICKUP'}>
     <View testID="driver-useful-frame" style={styles.fill} onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}>
-    <DriverRideShell {...driverMap} sheet={{ interaction, floating: true, waitForGeometry: true, adjustableHeaderLabel: 'Panel del viaje',
+    <DriverRideShell {...driverMap} sheet={{ interaction, floating: true, waitForGeometry: true, adjustableHeaderLabel: panel.enabled ? undefined : 'Panel del viaje',
+      folded: phase === "IN_PROGRESS" ? panel.folded : undefined, openHeight: panel.openHeight, onSnap: panel.enabled ? panel.onSnap : undefined,
       onVisibleHeightChange: reportVisibleHeight,
-      header: <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.positiveStrong }]} /></View> }}
+      header: panel.enabled ? <Pressable testID="driver-sheet-handle" style={styles.dragArea}
+        accessibilityRole="button" accessibilityLabel={panel.folded ? 'Mostrar viaje' : 'Ocultar viaje'}
+        accessibilityState={{ expanded: !panel.folded }} onPress={panel.toggle} hitSlop={10}>
+        <View style={[styles.handle, { backgroundColor: theme.roles.handle }]} />
+      </Pressable> : <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.positiveStrong }]} /></View> }}
       renderPhase={() => offer ? <View onLayout={event => reportMinimum(event.nativeEvent.layout.height)}>
-    <DriverOffer offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current || unavailable}
+    <DriverOffer key={offer.id} offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current || unavailable}
       error={unavailable ? 'Esta oferta ya no está disponible.' : error} retryAvailable={!!pending.current} retryDisabled={busy}
       onAccept={() => { void actions.startDriverAction({ kind: 'offer_accept', offerId: offer.id, requestId: offer.requestId }); }}
       onReject={() => { void actions.startDriverAction({ kind: 'offer_reject', offerId: offer.id, requestId: offer.requestId }); }}
