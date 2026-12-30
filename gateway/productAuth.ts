@@ -231,6 +231,12 @@ export function createProductAuth(options: ProductAuthOptions) {
   };
   return {
     ready, authConfig: config,
+    sharingSession(header: string | undefined) {
+      const {id,accountId} = accessSession(header).session;
+      return {accountId, valid: () => !failed && !maintenance &&
+        state.sessions.some(s => s.id === id && !s.revokedAt && s.refreshExpiresAt > now()) &&
+        state.users.some(u => u.accountId === accountId && !u.driver?.blocked)};
+    },
     operations() {
       healthy();
       const counts = {accounts:state.users.length, approved:0, suspended:0, revoked:0, blocked:0};

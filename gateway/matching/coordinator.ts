@@ -305,6 +305,15 @@ export function validateSnapshot(raw: unknown, auth: AuthConfig, pricingConfig?:
 /** Single-process, durable commit authority. Network ETA never runs in the serialized section. */
 export class MatchingCoordinator {
   operations() { return summarizeTrips(Object.values(this.state.requests)); }
+  sharedSample(owner: string, id: string, assignment: string) {
+    if (!this.ready || !Object.hasOwn(this.state.requests,id)) return;
+    const trip = this.state.requests[id]!;
+    if (trip.owner !== owner || trip.state !== 'IN_PROGRESS' || !trip.assignment ||
+        trip.assignment.id !== assignment) return;
+    try { this.options.auth.authorizeDriver?.(trip.assignment.driverId, 'trip', true); }
+    catch { return; }
+    return trip.assignment.sample;
+  }
   private state: Snapshot;
   private tail: Promise<unknown> = Promise.resolve();
   private clock: MatchingClock;

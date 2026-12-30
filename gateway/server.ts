@@ -1,3 +1,5 @@
+import { sharedTripPage } from './sharedTripPage.ts';
+import { tripSharing } from './tripSharing.ts';
 import { pointCatalog } from './pointCatalog.ts';
 import { createServer, type IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -47,6 +49,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const legacyAuth = productAuth ? undefined : options.auth;
   const now = options.now ?? Date.now;
   const state = createGatewayState(config, now);
+  const sharing = tripSharing(now);
   const catalog = pointCatalog(config.runtimeDir ?? '.runtime',options.pointPublisherId);
   const contributions = createContributionRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
   const popularity = createPopularityRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
@@ -78,7 +81,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
     const image = place.provenance === 'vima-local' ? media.imageFor(place.canonicalId ?? place.id) : undefined;
     return image ? { ...place, image } : place;
   };
-  const cleanup = setInterval(() => { state.cleanup(); quotes.store.cleanup(); }, config.cleanupMs); cleanup.unref();
+  const cleanup = setInterval(() => { state.cleanup(); quotes.store.cleanup(); sharing.cleanup(); }, config.cleanupMs); cleanup.unref();
   const server = createServer({ maxHeaderSize: config.maxBodyBytes, requestTimeout: config.upstreamTimeoutMs * 2 }, async (request, response) => {
     const requestId = randomUUID(); const started = now(); const controller = new AbortController();
     const context: UpstreamContext = { signal: controller.signal };
@@ -110,6 +113,21 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
         if (request.headers['x-forwarded-proto'] !== 'https') throw new MatchingError(403, 'https_required');
       }
       await matchingReady;
+      if (productAuth && matching && path === '/viaje' && request.method === 'GET') {
+        endpoint = 'shared-trip-page'; sharedTripPage(response); return;
+      }
+      if (productAuth && matching && path === '/v1/shared-trip/read' && request.method === 'POST') {
+        endpoint = 'shared-trip';
+        const view = sharing.read(await readBody(request, 512), matching.sharedSample.bind(matching));
+        reply(view ? 200 : 410, view ?? {error:{code:'link_inactive'}}); return;
+      }
+      if (productAuth && matching && path === '/v1/passenger/share' && request.method === 'POST') {
+        endpoint = 'passenger-share';
+        if (request.headers['x-vima-operational-context'] !== 'passenger') throw new MatchingError(403,'forbidden');
+        const input = await readBody(request, 1024);
+        const {accountId,valid} = productAuth.sharingSession(request.headers.authorization);
+        reply(200,sharing.change(input,accountId,valid,(id,a)=>!!matching?.sharedSample(accountId,id,a))); return;
+      }
       if (productAuth && await productAuth.handle(request, path, () => readBody(request, config.maxBodyBytes), reply)) {
         endpoint = 'product-auth'; count = 1; return;
       }

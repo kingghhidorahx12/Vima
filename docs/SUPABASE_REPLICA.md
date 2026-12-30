@@ -1,5 +1,11 @@
 # Réplica privada de Vima en Supabase
 
+## Activación del 30 de diciembre de 2026
+
+En producción se verificó la igualdad de los estados de identidad y viajes antes de ampliar el esquema, con cero trayectos activos. Se hizo una copia de los archivos JSON dentro de /data con permisos privados y comprobación de contenido antes y después de copiar. La extensión SQL quedó instalada con RLS y permisos verificados dentro de la transacción. El cambio de variable se reservó para el arranque del Gateway compatible, evitando reiniciar la versión anterior.
+
+Con el Gateway actualizado se ensayó la recuperación del corte en una carpeta temporal independiente del escritor. La réplica confirmó las tres huellas de contenido normalizado, las dos fechas coinciden y la copia inicial se mantuvo intacta. El ensayo usó los archivos de Railway y se cotejaron con JSONB. No se sustituyó el volumen ni se activaron sesiones desde un respaldo. No equivale a un ensayo de pérdida total del proveedor. La copia interna comparte el riesgo de pérdida del volumen. Preservar por separado el secreto de autenticación y la configuración del servicio.
+
 Railway mantiene la autoridad de escritura en el volumen del Gateway productivo. Solo una réplica del Gateway. Supabase no participa en login, autorización, matching ni cobros.
 
 El proceso con VIMA_REPLICA y autenticación productiva revisa cada 15 segundos los dos archivos de estado por reemplazo atómico. Si cambiaron, envía ambos a vima.save_checkpoint por TLS. Una transacción conserva initial sin sobrescribirlo, actualiza current y sincroniza accounts, drivers, sessions y trips. El rol vima_replica solo necesita uso del esquema y ejecución de la función. El certificado raíz es público. La clave del rol se mantiene en Railway.

@@ -1,5 +1,12 @@
 # Vima · Seguimiento
 
+## 30 diciembre · Operación real y seguimiento privado
+
+- Gateway a9d28e47-dcbb-4cb8-a0f0-4af70da4c567 activo con respaldo de catálogo. Ensayo aislado y cotejo de cuentas, viajes y catálogo contra Supabase correctos. El informe se puede regenerar en Windows con `./scripts/corte-vima.ps1` desde un equipo autorizado en Railway. Guarda el corte agregado en la carpeta local Vima/Informes del operador y admite -SinAbrir.
+- Durante el trayecto tras validar PIN, el pasajero puede elegir resumen o enlace en Seguridad. Solo un enlace por cuenta, revocable. Se invalida al finalizar, cambiar de sesión, generar otro enlace, reiniciar el servidor o cumplir 15 minutos. No hay enlaces almacenados en disco ni restauración de enlaces. No compartir los enlaces en registros de soporte.
+- Enlace con fragmento de alta entropía y consulta por POST. La página no carga mapas externos automáticamente. Solo al pulsar se comparte con OpenStreetMap la coordenada del vehículo redondeada a tres decimales. La vista se renueva cada 15 s mientras está visible y descarta posiciones de más de 30 s. Una vista abierta puede conservar el último dato hasta la siguiente comprobación. No hay acceso al PIN, vehículo, domicilio, identidad, cobros ni historial a través del enlace. El resumen elegido manualmente sigue incluyendo nombres, recorrido y vehículo.
+- Preparar la carpeta de envío limpia con `node scripts/package-gateway.cjs <directorio-nuevo>`. Solo archivos de ejecución, herramientas de operación y dependencias del Gateway fijadas en el lock del proyecto. Verificar npm ci y npm audit en otra copia antes de enviar. No subir node_modules ni archivos de estado.
+
 ## 30 diciembre · Cierre y continuidad del piloto
 
 - Conductor confirma el resultado del cobro, distingue incidencias y ve la espera para declarar ausencia. Seguridad accesible con el panel plegado. Probar los dos Android con pérdida de señal y retorno, recibo único y ambos resultados del efectivo. Para la prueba de seguridad verificar el menú sin llamar a emergencias.

@@ -127,7 +127,9 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
     tripSafety: trip => {
       const message = tripSummary(trip);
       if (!message) return;
-      showTripSafety(message);
+      const assignmentId = trip.assignment?.id;
+      showTripSafety(message, false, trip.requestState === 'IN_PROGRESS' && assignmentId
+        ? {api:scope.api,requestId:trip.id,assignmentId} : undefined);
     },
     account: () => router.push('/account' as Href),
     trips: () => router.push('/trips' as Href),

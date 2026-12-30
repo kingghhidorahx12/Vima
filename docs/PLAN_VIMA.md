@@ -7,9 +7,9 @@ Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recib
 ### Cierre, seguridad y continuidad
 
 - A6. El conductor verifica efectivo o incidencia antes de enviarla. Solo se habilita con liquidación del viaje y sin órdenes pendientes. El contador para ausencia es informativo. La decisión de los cinco minutos sigue en el servidor.
-- A7. Seguridad funciona también con el panel de conducción plegado. El conductor puede compartir su vehículo o abrir el marcador. No comparte al pasajero, el PIN ni la ubicación en vivo. Siguen pendientes los enlaces con caducidad, los avisos en segundo plano y probar ambos dispositivos.
-- C1. Ver SUPABASE_REPLICA.md. Ensayo con datos ficticios y SQL aislado. La ampliación del respaldo se activa por separado del despliegue. Aún falta comprobar un corte real.
-- C2 y C3. Tras desplegar el Gateway, ejecutar `node scripts/driver-admin.cjs operations` dentro del contenedor activo. Pasar solo el JSON a `node scripts/operations-report.cjs corte.html` por entrada estándar en el equipo privado del operador. El archivo debe ser nuevo. No publicar el informe. Es un resumen de lectura sin datos individuales. Los intentos, fallos y bytes de TomTom se reinician con el proceso y no miden facturación ni consumo móvil. Pendientes gestión de documentos y roles, batería y medición de costos reales.
+- A7. Seguridad funciona también con el panel de conducción plegado. El conductor puede compartir su vehículo o abrir el marcador. El pasajero puede compartir un enlace privado de ubicación aproximada durante el recorrido. Probar en ambos dispositivos. Los avisos en segundo plano requieren integración nativa.
+- C1. Ver SUPABASE_REPLICA.md. Respaldo ampliado activo en producción y ensayo aislado de recuperación verificado.
+- C2 y C3. Ejecutar `./scripts/corte-vima.ps1` en el equipo autorizado para consultar el informe privado. No publicar el informe. Es un resumen de lectura sin datos individuales. Los intentos, fallos y bytes de TomTom se reinician con el proceso y no miden facturación ni consumo móvil. Pendientes gestión de documentos y roles, batería y medición de costos reales.
 
 ### Funciones anteriores
 
@@ -86,7 +86,7 @@ Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recib
 
 ## C · Operación del negocio
 
-- [ ] C1 Ensayar recuperación de cuentas, viajes y catálogo desde respaldo aislado. Verificar qué cubre la réplica Supabase, consistencia, reversión, RLS, auditoría y persistencia antes de migrar.
+- [x] C1 Ensayo aislado de recuperación de cuentas, viajes y catálogo, reglas de acceso, huellas contra Supabase y reversión verificada en PostgreSQL de prueba. El volumen del Gateway conserva la autoridad. Ver SUPABASE_REPLICA.md.
 - [ ] C2 Administración web privada. Roles, aprobación de conductores y vehículos, documentos, vigencia, suspensión, catálogo moderado, incidencias, tarifas y zonas con historial. Métricas de viajes y finanzas.
 - [ ] C3 Calidad. Medir batería, datos, consultas TomTom, errores y costos por viaje. Automatizar dos clientes y fallos de red. Extraer secciones de PassengerScreen por cambio probado, sin reescritura global.
 - Después del piloto: pagos electrónicos, promociones, suscripciones, iPhone y expansión.
