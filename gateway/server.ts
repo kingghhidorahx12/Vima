@@ -113,10 +113,10 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
       if (productAuth && await productAuth.handle(request, path, () => readBody(request, config.maxBodyBytes), reply)) {
         endpoint = 'product-auth'; count = 1; return;
       }
-      if (productAuth && path==='/v1/geospatial/catalog-points' && (request.method==='GET' || request.method==='POST')) {
+      if (productAuth && (path==='/v1/geospatial/catalog-points' || (path==='/v1/geospatial/catalog-points?version=2' && request.method==='GET')) && (request.method==='GET' || request.method==='POST')) {
         endpoint='catalog-points';
         const {accountId}=productAuth.authConfig.authenticate(request.headers.authorization);
-        const result=request.method==='GET' ? await catalog.list(accountId)
+        const result=request.method==='GET' ? await catalog.list(accountId,path==='/v1/geospatial/catalog-points')
           : await catalog.publish(accountId,await readBody(request,config.maxBodyBytes));
         reply(200,result); return;
       }

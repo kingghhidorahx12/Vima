@@ -4,7 +4,8 @@ import { mkdtemp,rm,writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pointCatalog } from '../gateway/pointCatalog.ts';
-import { pointTypes, stopForPoint } from '../src/services/geospatial/pointCatalog.ts';
+import { pointGroups, searchPoints } from '../src/services/geospatial/pointSearch.ts';
+import { legacyTypes, pointTypes, stopForPoint } from '../src/services/geospatial/pointCatalog.ts';
 
 test('only publisher can add points, retries converge, other accounts read after restart',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'points-'));
@@ -29,6 +30,7 @@ test('only publisher can add points, retries converge, other accounts read after
     await assert.rejects(catalog.publish('owner',{...point,name:'Otro'}),/point_conflict/);
     await Promise.all(Object.keys(pointTypes).map((category,i)=>catalog.publish('owner',{...point,id:'personal-'+(1800000000000+i),name:category,category})));
     assert.equal((await catalog.list('reader')).points.length,Object.keys(pointTypes).length+1);
+    assert.equal((await catalog.list('reader',true)).points.length,Object.keys(legacyTypes).length+1);
     await writeFile(join(dir,'public-points.v1.json'),'bad');
     await assert.rejects(catalog.publish('owner',point),/catalog_unavailable/);
   }finally{await rm(dir,{recursive:true,force:true});}
@@ -83,4 +85,14 @@ test('passenger proposals stay private until an owner decision, including across
     assert.deepEqual((await resumed.list('admin')).review,[]);
     assert.deepEqual((await resumed.list('p')).points,[expected]);
   } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('all categories grouped once, aliases ignore accents and rank nearby buildings before remote ones',()=>{
+  assert.deepEqual(Object.values(pointGroups).flat().sort(),Object.keys(pointTypes).sort());
+  const pool={name:'Club Sol',id:'1',category:'pool',coordinate:[-99.88,19.79],address:'Centro'} as const;
+  const points=[{...pool,id:'2',coordinate:[-99.8,19.79] as const},pool];
+  assert.equal(searchPoints(points,'natacion centro',pool.coordinate)[0]?.id,'1');
+  assert.equal(searchPoints(points,'piscina').length,2);
+  assert.equal(searchPoints(points,'cines').length,0);
+  assert.equal(searchPoints([{...pool,category:'cinema'}],'cines').length,1);
 });

@@ -2,6 +2,13 @@
 
 Objetivo inicial: completar un viaje con dos teléfonos, de la apertura al recibo, sin reiniciar ni requerir instrucciones externas. Escala de referencia de diseño: 100 pasajeros y 10 conductores, sin afirmar capacidad probada.
 
+## Bloque 2 · Cartografía y búsqueda
+
+- 44 categorías en 11 grupos. Los filtros del mapa admiten selección por grupo o categoría. La búsqueda explícita incluye lugares ocultos en el mapa, con coincidencias de nombre y cercanía, acentos y sinónimos. El acceso vehicular permanece separado del punto del edificio.
+- 26 pictogramas originales de 24 dp con tres densidades. Las referencias urbanas tienen prioridad sobre servicios de barrio al alejar la cámara. Sin dependencias nuevas.
+- Gateway primero. GET /v1/geospatial/catalog-points?version=2 incluye el catálogo ampliado. Los clientes antiguos reciben las 18 categorías que pueden interpretar. La escritura y la aprobación conservan identidad y autorización existentes. Tras guardar categorías nuevas, mantener un lector compatible en el servidor para cualquier rollback.
+- Pendiente de ubicación comprobada antes de incorporar negocios. Cineplex publica Isidro Fabela Norte 601, diferente de la referencia de Plaza Atlacomulco en Vima. No reutilizar ese pin ni inventar entradas. Revisar con el administrador cualquier ficha escolar mal categorizada.
+
 ## Prueba de dos teléfonos del 29 de diciembre · A2, A4, A5, A6 y B3
 
 - A2. El aviso del pasajero a 02:53 era una renovación de GPS que siempre exigía otra pulsación. Se distingue permiso, servicio apagado y señal insuficiente. Se conserva la carrera entre la lectura reciente y el GPS. Al revisar puntos se renueva una lectura automática antigua. Tras 30 s la solicitud vuelve a comprobarla y solo continúa con coordenadas idénticas, borrador vigente y tarifa válida. Se conservan el pin manual y los reintentos de una solicitud incierta.

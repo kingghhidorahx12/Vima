@@ -1271,7 +1271,7 @@ test('personal map point can be selected directly and does not submit a public c
     assert.equal(nativeNode(tree,'PassengerMapContent').props.placingPoint,true);
     await harness.act(async () => nativeNode(tree,'NativeMapBoundary').props.onPress({nativeEvent:{lngLat:[-99.82,19.82]}}));
     await harness.act(async () => press(tree,'Continuar'));
-    await harness.act(async () => press(tree,'Gasolinera  ▾'));
+    await harness.act(async () => press(tree,'Otro  ▾'));
     await harness.act(async () => press(tree,'Iglesia'));
     await harness.act(async () => nativeNodes(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Nombre del lugar')!.props.onChangeText('Templo'));
     harness.projection.unproject=()=>[-99.821,19.82];

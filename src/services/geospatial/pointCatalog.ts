@@ -1,10 +1,19 @@
 import type { Coordinate } from '../../map/models.ts';
 
-export const pointTypes = {
+export const legacyTypes = {
   fuel:'Gasolinera', place_of_worship:'Iglesia', university:'Escuela', mall:'Centro comercial',
   terminal:'Terminal de autobuses', cafe:'Café', bank:'Banco', gym:'Gimnasio', theater:'Teatro',
   museum:'Museo', cityHall:'Presidencia', hospital:'Hospital', pharmacy:'Farmacia',
   market:'Mercado', park:'Parque', restaurant:'Restaurante', hotel:'Hotel', other:'Otro',
+};
+export const pointTypes = {
+  ...legacyTypes, parking:'Estacionamiento', busStop:'Paradero', supermarket:'Supermercado',
+  convenience:'Tienda de conveniencia', bar:'Bar', bakery:'Panadería', cinema:'Cine',
+  events:'Salón de eventos', club:'Discoteca', pool:'Alberca', stadium:'Estadio', court:'Cancha',
+  sports:'Unidad deportiva', clinic:'Clínica', lab:'Laboratorio', vet:'Veterinaria',
+  campus:'Universidad', library:'Biblioteca', atm:'Cajero automático', monument:'Monumento',
+  attraction:'Atractivo turístico', government:'Oficinas públicas', police:'Policía',
+  fire:'Bomberos', cemetery:'Cementerio', square:'Plaza pública',
 };
 export type PointCategory = keyof typeof pointTypes;
 export const accessLabel='Acceso vehicular';

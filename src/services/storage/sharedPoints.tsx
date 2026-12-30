@@ -17,7 +17,7 @@ export function SharedPoints({api,children}:{api:ApiClient;children:ReactNode}) 
   useEffect(()=>{
     const controller=new AbortController();
     const signal=controller.signal;
-    void api.request({path,method:'GET',signal,decode(raw){
+    void api.request({path:path+'?version=2',method:'GET',signal,decode(raw){
       const result=raw as Catalog;
       return {review:result.review?.map(parsePoint),retired:result.retired,points:result.points.map(parsePoint),canPublish:result.canPublish===true};
     }}).then(value=>{if (!signal.aborted) setCatalog(value);}).catch(()=>{});

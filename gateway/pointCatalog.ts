@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { parsePoint, samePoint, type CatalogPoint } from '../src/services/geospatial/pointCatalog.ts';
+import { legacyTypes, parsePoint, samePoint, type CatalogPoint } from '../src/services/geospatial/pointCatalog.ts';
 import { MatchingError } from './matching/auth.ts';
 
 type Proposal={author:string;point:CatalogPoint};
@@ -25,9 +25,10 @@ export function pointCatalog(directory:string, owner?:string) {
     }
   }
   return {
-    async list(account:string) { const {points,retired,proposals}=await read();
+    async list(account:string, legacy = false) { const {points,retired,proposals}=await read();
       const canPublish=!!owner && owner===account;
-      return {canPublish,points,...(canPublish?{retired,review:proposals.map(p=>p.point)}: {})}; },
+      const visible = (p: CatalogPoint) => !legacy || Object.hasOwn(legacyTypes,p.category);
+      return {canPublish,points:points.filter(visible),...(canPublish?{retired,review:proposals.map(p=>p.point).filter(visible)}: {})}; },
     async publish(account:string,raw:unknown) {
       const operation=(raw as {operation?:unknown})?.operation;
       const submit=operation==='propose';

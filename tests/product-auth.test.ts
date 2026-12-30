@@ -142,6 +142,8 @@ test('only exact product auth methods are routed publicly; matching remains bear
     assert.equal((await call('/v1/auth/me', 'GET', undefined, access)).body.capabilities[0], 'passenger');
     const catalogPath='/v1/geospatial/catalog-points';
     assert.equal((await call(catalogPath)).status,401);
+    assert.equal((await call(catalogPath+'?version=2')).status,401);
+    assert.deepEqual((await call(catalogPath+'?version=2','GET',undefined,access)).body,{canPublish:false,points:[]});
     assert.deepEqual((await call(catalogPath,'GET',undefined,access)).body,{canPublish:false,points:[]});
     assert.equal((await call(catalogPath,'POST',{canPublish:true},access)).status,403);
     assert.equal((await call('/v1/auth/refresh', 'GET')).status, 404);

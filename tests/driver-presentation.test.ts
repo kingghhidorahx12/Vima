@@ -201,7 +201,8 @@ test('Driver controller stays functional and presentation contains no debug iden
   assert.doesNotMatch(panel, /surface:\s*\{[^}]*\bheight:/s);
   assert.equal((screen.match(/<SafeAreaView/g) ?? []).length, 1);
   assert.match(screen, /renderPhase=\{\(\) => offer \? <View[\s\S]*?<DriverOffer/);
-  assert.match(screen, /error=\{error\} retryAvailable=\{!!pending\.current\} retryDisabled=\{busy\}/);
+  assert.match(screen, /disabled=\{busy \|\| !!pending\.current \|\| unavailable\}/);
+  assert.match(screen, /error=\{unavailable \? 'Esta oferta ya no está disponible\.' : error\} retryAvailable=\{!!pending\.current\} retryDisabled=\{busy\}/);
   assert.doesNotMatch(panel + offer, /<VimaText[^>]*>[^<]*(?:accountId|revision|requestId|operationId)|Driver P0/i);
   assert.doesNotMatch(screen, /assigned\.value\.id|accountId\} ·|Driver P0/);
   assert.doesNotMatch(offer, /ganancia/i);

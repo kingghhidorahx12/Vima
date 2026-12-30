@@ -1,7 +1,7 @@
 import { landmarkArtwork } from '../../map/landmarkArtwork';
 import { RideBackdrop, panelGeometry } from '../../design/components/RideBackdrop';
 import { accessLabel, parsePoint, stopForPoint, type CatalogPoint } from '../../services/geospatial/pointCatalog';
-import { normalizeSearchText as pointSearch } from '../../services/geospatial/regionalRanking';
+import { pointGroups, searchPoints } from '../../services/geospatial/pointSearch';
 import { usePublishPoints } from '../../services/storage/sharedPoints';
 import { usePersonalPoints, pointTypes } from '../../services/storage/personalPoints';
 import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
@@ -153,8 +153,11 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const proposing=catalog.shared && !catalog.canPublish;
   const proposalId=useRef<string|undefined>(undefined);
   const [filtersOpen,setFiltersOpen]=useState(false);
-  const pointQuery=pointSearch(flow.search);
-  const visiblePoints=catalog.points.filter(p=>pointCategories.includes(p.category) && pointSearch([p.name,p.address,pointTypes[p.category]].join(' ')).includes(pointQuery)).slice(0,pointQuery?20:3);
+  const pointQuery=flow.search.trim();
+  const bias=flow.currentLocation?.coordinate ?? flow.origin?.coordinate;
+  const visiblePoints=useMemo(()=>searchPoints(catalog.points,pointQuery,bias)
+    .filter(p=>pointQuery || pointCategories.includes(p.category)).slice(0,pointQuery?20:3),
+    [catalog.points,pointQuery,bias,pointCategories]);
   const [chooseCategory,setChooseCategory] = useState(false);
   const [building,setBuilding]=useState<Coordinate>();
   const [entrance,setEntrance]=useState<Coordinate>();
@@ -232,7 +235,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   }, [homeOpenHeight, homeRestHeight, sheetFrameHeight]);
   const adjusting = searchAction === 'map' && flow.field === 'origin' ? adjustFrom : undefined;
   const outside = !!(adjusting && selectedCoordinate && !withinPickupArea(adjusting.coordinate, selectedCoordinate));
-  const pickingMap = searchAction === 'map' || searchAction === 'contribute-map';
+  const pickingMap = !!flow.field && (searchAction === 'map' || searchAction === 'contribute-map');
   const snap: SheetSnap = pickingMap ? 0 : flow.field ? 2 : 1;
   // A measurement generation is not React identity: the visible header and viewport stay mounted.
   const measureKey = JSON.stringify(flow.field ? ['search', flow.field, searchAction] :
@@ -336,7 +339,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const pinRevision = useRef(0);
   const moving = useRef(false);
   const [pinFailed, setPinFailed] = useState(false);
-  const fixedPin = searchAction === 'map' || (privatePoint && searchAction === 'contribute-map');
+  const fixedPin = pickingMap && (searchAction === 'map' || privatePoint);
   const capturePin = useCallback(() => {
     const rev = ++pinRevision.current;
     if (!fixedPin || moving.current || !mapReady || mapFailed || !nativeMap.current ||
@@ -424,7 +427,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
       { backgroundColor: theme.roles.elevatedSurface, borderColor: theme.roles.border }]}>
     <VimaGlyph name="search" color={theme.roles.positiveStrong} size={22} />
       <TextInput ref={input} autoFocus
-        onTouchStart={(event) => event.stopPropagation()} accessibilityLabel={sheetTitle} placeholder="Buscar un lugar o dirección"
+        onTouchStart={(event) => event.stopPropagation()} accessibilityLabel={sheetTitle} placeholder={flow.field === 'origin' ? '¿Dónde te recogemos?' : 'Buscar un lugar o dirección'}
         value={flow.search} onChangeText={flow.setSearch} onSubmitEditing={() => { dismissKeyboard(); void flow.submitSearch(); }}
         returnKeyType="search" style={[styles.searchInput, { color: theme.roles.textPrimary }]} placeholderTextColor={theme.roles.textSecondary} />
       {flow.loadingPlaces ? <ActivityIndicator size="small" color={theme.roles.positiveStrong} /> : null}</View>;
@@ -504,14 +507,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const confirmMapSelection = () => {
     if (!selectedCoordinate) return;
     dismissKeyboard();
-    setSearchAction('results'); setMapUserControlled(false);
+    setMapUserControlled(false);
     void flow.chooseMapCoordinate(selectedCoordinate, flow.field ?? 'destination', adjusting);
   };
   const editPoint=(item:CatalogPoint)=>{
     setDetail(undefined);
     if(!flow.field) openField('destination');
     resetPoint();setEditing(item);setBuilding(item.coordinate);setEntrance(item.entrance?.coordinate);
-    setContributionName(item.name);setCategory(item.category);setContributionReference(item.address);
+    setContributionName(item.name);setCategory(item.category);setContributionReference(item.address === pointTypes[item.category] ? '' : item.address);
     setPrivatePoint(true);setSearchAction('contribute-form');
   };
   const deletePoint=(item:CatalogPoint, shared:boolean)=>{
@@ -658,8 +661,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         !homeFloatingSearch && { paddingBottom: Math.max(4, base - 10) + (navVisible ? 0 : bottomInset) }]}
         onLayout={(event) => { if (currentMeasureKey.current === measureKey) setContentMeasure({ key: measureKey, height: event.nativeEvent.layout.height }); }}>
       {flow.field && pickingMap ? <>
-        <VimaText variant="bodySmall" style={styles.center}>{!fixedPin ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : searchAction==='contribute-map' && placingEntrance ? 'Coloca el pin en la calle donde puede detenerse el vehículo' : 'Mueve el mapa para colocar el pin'}</VimaText>
-        <VimaButton label={searchAction === 'map' ? 'Confirmar ubicación' : 'Continuar'}
+        <VimaText variant="bodySmall" style={styles.center}>{!fixedPin ? 'Toca el mapa para elegir la ubicación' : pinFailed || mapFailed ? 'No se pudo leer el mapa. Mueve el mapa o vuelve a buscar.' : adjusting && selectedCoordinate ? (outside ? 'Fuera del área · ' : 'Recogida · ') + Math.ceil(pickupDistanceMeters(adjusting.coordinate, selectedCoordinate) - 1e-7) + ' de ' + pickupAdjustmentMaxMeters + ' m' : searchAction==='contribute-map' && placingEntrance ? 'Coloca el pin en la calle donde puede detenerse el vehículo' : searchAction==='map' ? (flow.field==='origin' ? 'Mueve el mapa hasta el punto de recogida' : 'Mueve el mapa hasta tu destino') : 'Mueve el mapa para colocar el pin'}</VimaText>
+        <VimaButton label={searchAction === 'map' ? flow.pending ? 'Buscando dirección…' : 'Confirmar ubicación' : 'Continuar'}
           disabled={outside || !selectedCoordinate || flow.pending || mapFailed || !mapReady} onPress={() => { if (searchAction === 'map') confirmMapSelection();
             else {
               if(privatePoint && selectedCoordinate) {
@@ -673,9 +676,20 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           <VimaText variant="bodyMedium" style={styles.center}>Tipo de lugar</VimaText>
           <VimaButton secondary compact label={pointTypes[category] + (chooseCategory ? '  ▴' : '  ▾')} onPress={()=>{dismissKeyboard();setChooseCategory(v=>!v);}} />
           {chooseCategory ?
-          <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:8}}>
-            {(Object.keys(pointTypes) as (keyof typeof pointTypes)[]).map(key =>
-              <VimaButton key={key} style={{width:"49%",minHeight:52}} compact secondary={category !== key} label={pointTypes[key]} onPress={()=>{setCategory(key);setChooseCategory(false);}} />)}
+          <View style={{gap:12}}>
+            {Object.entries(pointGroups).map(([group,keys])=><View key={group} style={{gap:6}}>
+              <VimaText variant="bodyMedium" accessibilityRole="header">{group}</VimaText>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:8}}>
+                {keys.map(key=><Pressable key={key} accessibilityRole="radio" accessibilityLabel={pointTypes[key]}
+                  accessibilityState={{checked:category===key}} onPress={()=>{setCategory(key);setChooseCategory(false);}}
+                  style={{width:'49%',minHeight:52,padding:8,borderRadius:14,flexDirection:'row',gap:6,alignItems:'center',
+                    borderWidth:1,borderColor:category===key?theme.roles.positiveStrong:theme.roles.border,
+                    backgroundColor:category===key?theme.roles.positiveWash:theme.roles.elevatedSurface}}>
+                  <Image source={landmarkArtwork(key)} accessible={false} style={{width:24,height:24}}/>
+                  <VimaText variant="bodySmall" style={styles.fill}>{pointTypes[key]}</VimaText>
+                </Pressable>)}
+              </View>
+            </View>)}
           </View> : null}
         </> : null}
         <VimaText variant="bodySmall">Nombre del lugar *</VimaText>
@@ -713,11 +727,6 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             disabled={flow.pending || flow.locationLoading} onPress={() => { dismissKeyboard(); void flow.chooseFreshLocation(); }} /> : null}
         </View>
         {personal.points && !flow.savedPicker ? <>
-          <TextAction label="Agregar punto de interés" onPress={()=>{
-            dismissKeyboard();moving.current=false;resetPoint();setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
-            setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
-          }} />
-          {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewOpen(true);}}/>}
           {visiblePoints.length ? <VimaText variant="bodyMedium">Puntos de interés</VimaText> : null}
           {catalog.canPublish && personal.points.length > 0 ? <VimaText variant="caption" style={styles.center}>
             {catalog.pending ? 'Pendiente de sincronizar' : 'Tus puntos están publicados en Vima'}
@@ -751,7 +760,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <View style={[styles.skeletonLine, { backgroundColor: theme.roles.disabledSurface }]} />
             <View style={[styles.skeletonLineShort, { backgroundColor: theme.roles.disabledSurface }]} />
           </View> : null}
-          {flow.settledQuery && !flow.places.length && !flow.error ? <>
+          {flow.settledQuery && !flow.places.length && (!visiblePoints.length || flow.savedPicker) && !flow.error ? <>
             <View style={[styles.emptyIcon, { backgroundColor: theme.roles.locationWash }]}><VimaGlyph name="search" color={theme.roles.locationStrong} /></View>
             <VimaText variant="h3" style={styles.center}>No encontramos resultados</VimaText>
 
@@ -767,6 +776,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             {flow.recents.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
           {flow.popular.length ? <><VimaText variant="bodyMedium">Populares en tu zona</VimaText>
             {flow.popular.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
+        </>}
+        {personal.points && !flow.savedPicker && <>
+          <TextAction label="Agregar punto de interés" onPress={()=>{
+            dismissKeyboard();moving.current=false;resetPoint();setChooseCategory(false);setPrivatePoint(true);setSelectedCoordinate(null);setPointError('');
+            setCategory('other');setContributionName(flow.search.trim());setContributionReference('');setSearchAction('contribute-map');
+          }} />
+          {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewOpen(true);}}/>}
         </>}
       </> : reviewing ? <>
         {addressFields}
@@ -1035,12 +1051,26 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <Pressable accessibilityLabel="Cerrar filtros" style={StyleSheet.absoluteFill} onPress={()=>setFiltersOpen(false)}/>
             <View style={{maxHeight:'82%',padding:16,gap:12,borderRadius:26,backgroundColor:theme.roles.elevatedSurface}}>
               <VimaText variant="h3" style={styles.center}>Lugares en el mapa</VimaText>
+              <VimaText variant="caption" style={styles.center}>{pointCategories.length} de {Object.keys(pointTypes).length} categorías activas</VimaText>
               <View style={{flexDirection:'row',gap:10}}>
                 <VimaButton style={styles.fill} compact secondary label="Todos" onPress={()=>setPointCategories(Object.keys(pointTypes))}/>
                 <VimaButton style={styles.fill} compact secondary label="Ninguno" onPress={()=>setPointCategories([])}/>
               </View>
               <ScrollView style={{flexShrink:1}}>
-                {Object.entries(pointTypes).sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([key,label])=>{
+                {Object.entries(pointGroups).map(([group,keys])=>{
+                const count=keys.filter(key=>pointCategories.includes(key)).length;
+                return <View key={group}>
+                <Pressable accessibilityRole="checkbox" accessibilityLabel={group}
+                  accessibilityState={{checked: count===keys.length ? true : count ? 'mixed' : false}}
+                  onPress={()=>setPointCategories(current=>keys.every(k=>current.includes(k)) ?
+                    current.filter(k=>!keys.some(v=>v===k)) : [...new Set([...current,...keys])])}
+                  style={{minHeight:46,flexDirection:'row',alignItems:'center',paddingHorizontal:12,
+                    borderRadius:14,backgroundColor:theme.roles.locationWash}}>
+                  <VimaText variant="bodyMedium" style={styles.fill}>{group}</VimaText>
+                  <VimaText variant="bodySmall" style={{color:theme.roles.positiveStrong}}>{count} / {keys.length}</VimaText>
+                </Pressable>
+                {keys.map(key=>{
+                  const label=pointTypes[key];
                   const checked=pointCategories.includes(key);
                   return <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{checked}}
                     onPress={()=>setPointCategories(current=>current.includes(key)?current.filter(k=>k!==key):[...current,key])}
@@ -1053,6 +1083,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
                     </View>
                   </Pressable>;
                 })}
+                </View>;})}
               </ScrollView>
               <VimaButton label="Ver mapa" onPress={()=>setFiltersOpen(false)}/>
             </View>
@@ -1206,6 +1237,7 @@ function PlaceRow({ place, onPress, resolveMedia, rich = false, highlighted = fa
       pressed && presentation === 'card' && styles.pressedElevation]}>
     {shortcut ? <View style={[styles.recentShortcutIcon, { backgroundColor: theme.roles.positiveWash }]}>
       <VimaGlyph name="clock" color={theme.roles.positiveStrong} size={18} /></View>
+      : place.id.startsWith('personal-') && place.category ? <Image source={landmarkArtwork(place.category)} accessible={false} style={{width:32,height:32}} />
       : <PlaceThumbnail place={place} resolveMedia={resolveMedia} size={rich ? 64 : 48} />}
     <View style={styles.fill}><VimaText variant="bodyMedium" numberOfLines={shortcut ? 1 : undefined}>{place.name}</VimaText>
       {shortcut && !disambiguate ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Reciente</VimaText> : null}

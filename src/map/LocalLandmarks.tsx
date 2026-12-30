@@ -10,7 +10,10 @@ import type { PointCategory } from '../services/geospatial/pointCatalog';
 const rank: Record<PointCategory,number> = {
   hospital:0, terminal:1, cityHall:2, mall:3, market:4, place_of_worship:5,
   university:6, fuel:7, museum:8, theater:9, park:10, hotel:11,
-  pharmacy:12, bank:13, restaurant:14, cafe:15, gym:16, other:17,
+  pharmacy:12, bank:13, restaurant:14, cafe:15, gym:16, other:19,
+  parking:15,busStop:13,supermarket:8,convenience:17,bar:15,bakery:16,cinema:8,events:12,
+  club:15,pool:13,stadium:5,court:15,sports:9,clinic:11,lab:15,vet:16,campus:6,library:11,
+  atm:17,monument:6,attraction:7,government:9,police:8,fire:9,cemetery:10,square:5,
 };
 const levels = [12,11,10] as const;
 export function LocalLandmarks({ categories, onSelect, personal = [] }: { categories?:readonly string[]; center?: Coordinate; onSelect?:(place:Place)=>void; personal?: readonly Place[] }) {
