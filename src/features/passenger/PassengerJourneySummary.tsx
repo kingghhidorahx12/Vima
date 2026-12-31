@@ -42,18 +42,19 @@ function JourneyProgress({ fraction }: { fraction: number }) {
 
 export function JourneyStatus({ trip, approaching, online = true }: { trip: PassengerTrip; online?: boolean; approaching?: number }) {
   const theme = useVimaTheme(); const state = trip.requestState;
+  const pickup = state === 'ASSIGNED';
   const eta = trip.assignment?.etaMinutes;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (state !== 'IN_PROGRESS') return;
+    if (state !== 'IN_PROGRESS' && state !== 'ASSIGNED') return;
     const timer = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(timer);
   }, [state]);
   const sample = trip.assignment?.sample;
-  const age = sample?.capturedAt ? Math.max(0, Math.floor((now-sample.capturedAt)/1000)) : undefined;
-  const estimate = useArrivalEstimate(trip.quote.id, trip.quote.route,
-    state === 'IN_PROGRESS' && online && age !== undefined && age < 20 ? sample?.coordinate : undefined,
-    sample?.capturedAt, trip.quote.durationMinutes*60);
+  const age = sample?.capturedAt ? Math.max(0,Math.floor((now-sample.capturedAt)/1000)) : undefined;
+  const estimate = useArrivalEstimate(trip.id + ':' + state, pickup ? trip.assignment?.routeToOrigin : trip.quote.route,
+    (pickup || state === 'IN_PROGRESS') && online && age !== undefined && age >= 0 && age < 20 ? sample?.coordinate : undefined,
+    sample?.capturedAt, pickup ? (eta || 0)*60 : trip.quote.durationMinutes*60);
   const settlement = trip.lifecycle?.settlement;
   const near = approaching !== undefined && approaching <= 30;
   const title = state === 'IN_PROGRESS' ? near ? 'Destino cerca' : approaching !== undefined ? 'Ya casi llegas' : 'Viaje en curso' : state === 'PAYMENT_PENDING' ? 'Pago pendiente'
@@ -63,7 +64,7 @@ export function JourneyStatus({ trip, approaching, online = true }: { trip: Pass
       {near && <VimaGlyph name="place" size={26} color={theme.roles.positiveStrong} />}
       <VimaText variant="h3" style={styles.center}>{title}</VimaText>
     </ElementEntrance>
-    {state === 'IN_PROGRESS' && estimate?.fraction !== undefined && !near && <JourneyProgress fraction={estimate.fraction} />}
+    {(pickup || state === 'IN_PROGRESS') && estimate?.fraction !== undefined && !near && <JourneyProgress fraction={estimate.fraction} />}
     {settlement && <View style={{paddingVertical:10,borderRadius:18,backgroundColor:theme.roles.positiveWash,alignItems:'center'}}>
       <VimaText variant="caption">{settlement.kind === 'early' ? 'Cierre anticipado · Efectivo' : 'Total en efectivo · MXN'}</VimaText>
       <VimaText variant="h2" style={{color:theme.roles.positiveStrong}}>
@@ -72,7 +73,7 @@ export function JourneyStatus({ trip, approaching, online = true }: { trip: Pass
     </View>}
     {approaching !== undefined ? <VimaText variant="bodyMedium" style={[styles.center,{color:theme.roles.positiveStrong}]}>
       {approaching < 5 ? 'A unos pasos' : 'A ' + approaching + ' m'}
-    </VimaText> : state === 'IN_PROGRESS' && age !== undefined && age >= 20 ?
+    </VimaText> : (pickup || state === 'IN_PROGRESS') && age !== undefined && age >= 20 ?
       <VimaText variant="bodySmall" style={styles.center}>Última ubicación hace {age < 60 ? age + ' s' : Math.floor(age/60) + ' min'}</VimaText>
       : estimate && <VimaText variant="h3" style={{fontVariant:["tabular-nums"],color: theme.roles.positiveStrong, textAlign: 'center'}}>
         {[estimate.minutes ? '≈ ' + estimate.minutes + ' min' : '', estimate.meters < 1000 ? estimate.meters + ' m' : (estimate.meters/1000).toFixed(1) + ' km'].filter(Boolean).join(' · ')}
@@ -80,8 +81,9 @@ export function JourneyStatus({ trip, approaching, online = true }: { trip: Pass
     <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>
       {state === 'IN_PROGRESS' ? `Hacia ${trip.quote.destination.name}` : state === 'PAYMENT_PENDING'
         ? 'El conductor confirmará el pago en efectivo.' : state === 'ARRIVED_PICKUP'
-          ? 'Comparte tu código al encontrarte con el conductor.' : eta === undefined ? 'Esperando información del conductor.'
-            : eta > 0 ? `Tiempo estimado de recogida: ${eta} min` : 'El conductor está cerca del punto de recogida.'}
+          ? 'Comparte tu código al encontrarte con el conductor.' : !online ? 'Sin conexión'
+            : estimate ? 'Hasta el punto de recogida' : sample?.capturedAt || !eta ? 'Actualizando ubicación del conductor…'
+            : `Tiempo estimado de recogida: ${eta} min al asignar`}
     </VimaText>
   </View></ElementEntrance>;
 }

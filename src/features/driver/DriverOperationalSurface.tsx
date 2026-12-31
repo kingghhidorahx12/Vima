@@ -170,7 +170,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
     minimum.phase === phase ? minimum.height : 0), [frameHeight, phase, minimum]);
   const panel = useJourneyPanel(baseInteraction,
     phase === 'IN_PROGRESS' && connection === 'online' && !error && !state.error && !tripLifecycle.error &&
-    !busy && !tripLifecycle.busy && !tripLifecycle.queued ? data?.assignment?.value.id : undefined);
+    !busy && !tripLifecycle.busy && !tripLifecycle.pendingCommands.length ? data?.assignment?.value.id : undefined);
   const { interaction } = panel;
   const sheetHeight = visibleHeight?.phase === phase ? visibleHeight.height
     : interaction ? frameHeight - interaction.targetOffset : 0;
@@ -198,7 +198,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       </Pressable> : <View testID="driver-sheet-handle" style={styles.dragArea}><View style={[styles.handle, { backgroundColor: theme.roles.positiveStrong }]} /></View> }}
       renderPhase={() => offer ? <View onLayout={event => reportMinimum(event.nativeEvent.layout.height)}>
     <DriverOffer key={offer.id} offer={offer} revision={data!.revision} now={now} disabled={busy || !!pending.current || unavailable}
-      error={unavailable ? 'Esta oferta ya no está disponible.' : error} retryAvailable={!!pending.current} retryDisabled={busy}
+      error={unavailable ? 'Esta oferta ya no está disponible.' : error} retryAvailable={!!pending.current} retryDisabled={busy} submitting={busy}
       onAccept={() => { void actions.startDriverAction({ kind: 'offer_accept', offerId: offer.id, requestId: offer.requestId }); }}
       onReject={() => { void actions.startDriverAction({ kind: 'offer_reject', offerId: offer.id, requestId: offer.requestId }); }}
       onRetry={() => { void actions.retryPendingDriverAction(); }} /></View>

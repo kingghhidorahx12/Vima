@@ -14,9 +14,9 @@ import { matchingDevTrace, type MatchingTrace } from '../../services/matching/de
 
 /** Product offer surface. Context and actions are bounded and never participate in a ScrollView. */
 export function DriverOffer({ offer, revision, now, disabled, error = '', retryAvailable = false,
-  retryDisabled = false, onAccept, onReject, onRetry = () => {}, trace = matchingDevTrace }: {
+  submitting = false, retryDisabled = false, onAccept, onReject, onRetry = () => {}, trace = matchingDevTrace }: {
   offer: NonNullable<DriverState['offer']>; revision: number; now: number; disabled: boolean;
-  error?: string; retryAvailable?: boolean; retryDisabled?: boolean; onAccept: () => void; onReject: () => void;
+  error?: string; retryAvailable?: boolean; submitting?: boolean; retryDisabled?: boolean; onAccept: () => void; onReject: () => void;
   onRetry?: () => void; trace?: MatchingTrace;
 }) {
   const theme = useVimaTheme();
@@ -31,7 +31,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
       <View style={styles.header}>
         <View style={styles.titleGroup}>
           <View style={[styles.stateMark, { backgroundColor: theme.roles.positiveStrong }]} />
-          <VimaText variant="h3" accessibilityRole="header" style={styles.title}>Nueva solicitud</VimaText>
+          <VimaText variant="h3" accessibilityRole="header" style={styles.title} accessibilityLiveRegion="polite">{submitting ? 'Confirmando…' : 'Nueva solicitud'}</VimaText>
         </View>
         <View style={[styles.countdown, { backgroundColor: theme.roles.elevatedSurface, borderColor: timerTone }]} accessible accessibilityLabel={`${seconds} segundos restantes`}>
           <VimaText variant="h3" style={[styles.timerNumber, { color: expired ? theme.roles.danger : theme.roles.textPrimary }]}>{seconds} s</VimaText>
@@ -41,7 +41,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
         accessibilityHint={offer.preview ? summary(offer.preview) : undefined} style={[styles.pickup, { backgroundColor: theme.roles.locationWash,
           ...elevationStyle('level1', theme.roles.shadow) }]}>
         <View style={styles.pickupCopy}>
-          <View style={styles.leg}>
+          <View style={[styles.leg,offer.legs && {borderLeftWidth:4,borderLeftColor:'#4385EA',paddingLeft:8}]}>
             <PinArt small origin />
             <View style={{flex:1}}>
               <VimaText variant="caption" style={{color:theme.roles.positiveStrong}}>Recogida · A {offer.etaMinutes} min</VimaText>
@@ -50,7 +50,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
             </View>
           </View>
           {offer.preview && <>
-            <View style={[styles.leg, {paddingTop: 6, borderTopWidth: 1, borderColor: theme.roles.border}]}>
+            <View style={[styles.leg, offer.legs && {borderLeftWidth:4,borderLeftColor:theme.roles.positiveStrong,paddingLeft:8}, {paddingTop: 6, borderTopWidth: 1, borderColor: theme.roles.border}]}>
               <PinArt small origin={false} />
               <VimaText variant="bodyMedium" numberOfLines={2} style={{flex:1}}>Destino · {offer.preview.destinationName}</VimaText>
             </View>
@@ -61,7 +61,7 @@ export function DriverOffer({ offer, revision, now, disabled, error = '', retryA
     </View>
     <View testID="driver-offer-critical-actions" style={[styles.actionZone, { borderTopColor: theme.roles.border }]}>
       {error ? <VimaNotice tone="danger" numberOfLines={2} style={styles.error}>{error}</VimaNotice> : null}
-      {retryAvailable ? <VimaButton secondary label="Reintentar acción" disabled={retryDisabled} onPress={onRetry} /> : null}
+      {retryAvailable && !submitting ? <VimaButton secondary label="Reintentar acción" disabled={retryDisabled} onPress={onRetry} /> : null}
       <View style={styles.decisions}>
         <VimaButton style={styles.decision} label="Aceptar" disabled={disabled || expired} onPress={onAccept} />
         <VimaButton style={styles.decision} secondary danger label="Rechazar" disabled={disabled || expired} onPress={onReject} />

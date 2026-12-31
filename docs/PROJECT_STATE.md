@@ -1,5 +1,13 @@
 # Estado real del proyecto
 
+## Conducción y recogida · 30 de diciembre de 2026
+
+- Oferta con dos tramos disponibles. Centrar recupera ambos trazos con margen para el panel. Al confirmar se oculta el reintento hasta conocer el resultado.
+- En el PIN con menos de 215 puntos de mapa libre se compacta el vehículo y se retiran los controles secundarios. La preferencia de panel plegado se recupera tras interrupciones del mismo viaje.
+- La guía prioriza la primera maniobra a 180 m o menos. El aviso de llegada requiere cercanía por ruta y distancia directa. La pregunta de llegada requiere además velocidad de 0 km/h y hasta 15 m. El conductor conserva la confirmación manual.
+- Passenger estima la recogida con progreso en ruta y muestras recientes. A los 20 s de antigüedad muestra la edad de la posición. En pago se retira la ruta prevista. Sin cambios en Gateway, telemetría ni tarifas.
+- 566 pruebas aprobadas. TypeScript, lint de archivos afectados, worklets y diff sin errores. Pendiente comprobar en dos Android el audio con música, PIN con teclado, pan y centrado de oferta, recuperación de señal y llegada. El cierre con red intermitente requiere investigación independiente.
+
 ## Passenger · búsqueda cercana y comparación de rutas
 
 - En `SVID_20261227_094621_1.mp4`, «Iglesia del Señor del Huerto» colocó primero un templo de Ciudad de México. En el Gateway publicado se reprodujo el santuario local a 615 m, detrás de tres homónimos a más de 60 km. Passenger usa la ubicación del dispositivo como referencia de búsqueda, muestra la distancia cuando se conoce y distingue la caché por posición. El Gateway prioriza coincidencias cercanas sin excluir destinos lejanos. Si faltan coincidencias próximas, intenta una consulta complementaria a TomTom en un radio de 15 km, con 1.6 s de plazo y conservando la respuesta nacional.

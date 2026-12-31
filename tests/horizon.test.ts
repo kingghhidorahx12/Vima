@@ -47,7 +47,11 @@ for(const reduced of [true,false]) test('Both roles fold, restore by tap and res
   await act(async()=>panel.toggle());
   assert.equal(panel.interaction.targetOffset,460);
   await act(async()=>panel.toggle());
-  for(const id of ['B',undefined,'B']){
+  await act(async()=>tree.update(React.createElement(Harness,{})));
+  assert.equal(panel.folded,false);
+  await act(async()=>tree.update(React.createElement(Harness,{id:'A'})));
+  assert.equal(panel.folded,true);
+  for(const id of ['B',undefined,'C']){
     await act(async()=>tree.update(React.createElement(Harness,{id})));
     assert.equal(panel.folded,false);
     assert.equal(panel.enabled,!!id);

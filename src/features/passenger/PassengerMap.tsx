@@ -153,7 +153,7 @@ export function PassengerMap({ nearby, pointCategories, placingPoint, onPointPre
       id={'passenger-alternative-' + option.id} data={option.route} width={config.route.width} />) : null}
     {!searchPresentationActive ? <VehicleMarker key={assignment?.id} id="passenger-assigned-vehicle"
       location={location} sequence={vehicle?.sequence ?? 0} /> : null}
-    {!searchPresentationActive && remaining ? <RouteLayer beforeId="passenger-assigned-vehicle-acquisition" id="passenger-route" data={remaining}
+    {!searchPresentationActive && requestState !== 'PAYMENT_PENDING' && requestState !== 'COMPLETED' && remaining ? <RouteLayer beforeId="passenger-assigned-vehicle-acquisition" id="passenger-route" data={remaining}
       activeTone="accentBlue" state="active" appearance={config.route} active={active} /> : null}
 
     {showCurrentLocation ? <PassengerUserLocation place={currentLocation!} active={active} /> : null}

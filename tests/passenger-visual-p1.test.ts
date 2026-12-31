@@ -49,6 +49,23 @@ test('completion uses settlement meter and total, never estimated quote metrics 
   }
 });
 
+test('pickup estimate follows fresh progress and stops reporting minutes on stale GPS', async () => {
+  const h = createHarness();
+  const {JourneyStatus} = h.load('src/features/passenger/PassengerJourneySummary.tsx');
+  const view = (capturedAt:number) => React.createElement(JourneyStatus,{trip:{...base,assignment:{
+    ...assignment,sample:{...assignment.sample,coordinate:quote.origin.coordinate,capturedAt}
+  }}});
+  let tree!: ReactTestRenderer;
+  await act(async()=>{tree=create(view(Date.now()));});
+  try {
+    assert.ok(text(tree).includes('Hasta el punto de recogida'));
+    assert.ok(!text(tree).includes('4 min'));
+    await act(async()=>tree.update(view(Date.now()-40000)));
+    assert.ok(text(tree).includes('Última ubicación hace'));
+    assert.ok(!text(tree).includes('Hasta el punto de recogida'));
+  } finally { await act(async()=>tree.unmount()); }
+});
+
 test('assigned, arrival, in progress and completion revisions preserve shell/map and gate pre-PIN actions', async () => {
   const f = createPassengerFixtureGateway({ after: () => () => {}, delay: async () => {} });
   let current = { ...base, assignment: { ...assignment, vehicle: { name: 'Honda City 2020', color: 'Azul Marino', plate: 'TEST-ONLY' } } };

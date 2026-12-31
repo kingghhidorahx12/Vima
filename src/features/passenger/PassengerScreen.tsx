@@ -484,8 +484,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const openSearch = (query = '') => { dismissKeyboard(); openField('destination'); flow.setSearch(query); };
   const sheetTitle = flow.field ? pickingMap ? (placingEntrance && searchAction==='contribute-map' ? 'Acceso vehicular' : 'Elegir en el mapa') : searchAction === 'contribute-form' ? editing?'Editar lugar':'Agregar lugar' :
     searchAction === 'contribute-done' ? '' : flow.field === 'origin' ? '¿Desde dónde?' : '¿A dónde vamos?'
-    : assignment ? (flow.trip?.requestState && flow.trip.requestState !== 'ASSIGNED' ? undefined
-      : assignment.etaMinutes > 0 ? `Llegará en ${assignment.etaMinutes} min` : 'Recogida cercana')
+    : assignment ? undefined
       : homePanel === 'favorites' ? 'Favoritos' : homePanel === 'recents' ? 'Destinos recientes' : '';
   const blocked = flow.pending || flow.connection !== 'online';
   const searchField = <View testID="passenger-search-field" style={[styles.searchField,

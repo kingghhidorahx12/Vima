@@ -92,6 +92,21 @@ test('Driver camera uses measured occlusion, preserves manual inspection and rec
     await h.act(async () => control.props.onPress());
     assert.deepEqual(stops().at(-1)[1].center, state('OFFER', 2).location!.coordinate);
     assert.equal(stops().at(-1)[1].padding.bottom, 400);
+    const full = state('OFFER', 3);
+    full.offer = {...full.offer!, id:'both', legs:{pickup:route, trip:route,
+      destination:{...pickup,coordinate:[-99.84,19.82]}}};
+    await h.act(async () => tree.update(element(full, 300)));
+    assert.ok(tree.root.findByProps({id:'driver-offer-trip'}));
+    assert.ok(tree.root.findByProps({id:'driver-pickup-route'}));
+    const fit = stops().at(-1)[1];
+    assert.equal(fit.padding.bottom,376);
+    assert.ok(Math.abs(fit.bounds[2] + 99.84) < 1e-9);
+    await h.act(async () => tree.root.findByType('Scene' as never).props.onRegionIsChanging({nativeEvent:{userInteraction:true,bearing:20}}));
+    await h.act(async () => rail.findByProps({testID:'map-recenter-slot'}).findByType('Pressable' as never).props.onPress());
+    assert.deepEqual(stops().at(-1)[1].bounds,fit.bounds);
+    await h.act(async () => tree.update(element(state('ARRIVED_PICKUP', 3), 480)));
+    assert.ok(tree.root.findByProps({testID:'driver-camera-car'}));
+    assert.equal(tree.root.findAllByProps({testID:'driver-map-controls'}).length,0);
     await h.act(async () => tree.update(element(state('ASSIGNED', 3), 180)));
     assert.ok(tree.root.findByProps({ id: 'driver-pickup-route' }));
     assert.equal(stops().at(-1)[1].padding.bottom, 220);

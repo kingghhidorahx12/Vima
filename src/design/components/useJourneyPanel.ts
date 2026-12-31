@@ -7,7 +7,8 @@ export const foldedHeight = 32;
 
 export function useJourneyPanel(base: RideSheetInteraction | undefined, tripId?: string, inset = 0) {
   const [hiddenId, setHiddenId] = useState<string>();
-  if (hiddenId !== undefined && hiddenId !== tripId) setHiddenId(undefined);
+  // A temporary lock (sync, offline, critical action) must not erase the trip preference.
+  if (tripId && hiddenId !== undefined && hiddenId !== tripId) setHiddenId(undefined);
   const height = base?.height ?? 0;
   const foldOffset = height - foldedHeight - inset;
   const enabled = !!tripId && !!base && foldOffset > Math.max(...base.allowedOffsets);

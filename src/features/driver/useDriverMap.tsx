@@ -43,9 +43,12 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     setCamera({ state, intent });
   }
   const viewportSheetHeight = viewport?.sheetHeight;
-  const target = useMemo(() => ({ ...intent.target, pitch:0, bearing:0, padding: viewportSheetHeight !== undefined
-    ? { top: 112, bottom: viewportSheetHeight + 40, left: 32, right: intent.target.center ? 32 : 76 } : intent.target.padding }),
-    [intent.target, viewportSheetHeight]);
+  const offerFit = !!state?.offer?.legs && !!intent.target.coordinates;
+  const [fitRevision, refit] = useState(0);
+  const target = useMemo(() => ({ fitRevision, ...intent.target, pitch:0, bearing:0, padding: viewportSheetHeight !== undefined
+    ? { top: 112, bottom: viewportSheetHeight + (offerFit ? 76 : 40), left: offerFit ? 44 : 32, right: intent.target.center ? 32 : 76 } : intent.target.padding }),
+    [intent.target, viewportSheetHeight, offerFit, fitRevision]);
+  if (recenter && (offerFit || state?.assignment)) setRecenter(undefined);
   const [layers, setLayers] = useState(defaultTrafficLayers);
   const [open, setOpen] = useState(false); const [bearing, setBearing] = useState(0);
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [north, setNorth] = useState<number>();
@@ -100,16 +103,19 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
   const [wideLeg, setWideLeg] = useState<string>();
   const fast = live?.speed !== undefined && live.speed > (wideLeg === leg ? 55 : 65);
   if (wideLeg !== (fast ? leg : undefined)) setWideLeg(fast ? leg : undefined);
+  const room = height - (viewportSheetHeight ?? 0);
+  const compactPin = waiting && room < 215;
   const follow = useMemo<CameraTarget | undefined>(() => x === undefined || y === undefined ? undefined : {
     center: [x, y], bearing: course, ...driveView(height,viewportSheetHeight ?? 0,northUp,fast),
-  }, [x, y, height, viewportSheetHeight, course, northUp, fast]);
+    ...(compactPin ? {padding:{left:0,right:0,top:0,bottom:viewportSheetHeight ?? 0}} : {}),
+  }, [x, y, height, viewportSheetHeight, course, northUp, fast, compactPin]);
   const fresh=useFreshVehicleLocation(tracking?content.location:undefined);
   const pinned=!!(follow && usable && navigationFresh && fresh && ready && !failed && height>0 && !northUp && controlledTarget!==intent.target);
   const carY=(height+(follow?.padding?.top??0)-(follow?.padding?.bottom??0))/2;
   return { map, mapContent: <>
     <Camera target={follow ?? target} motion={follow ? followMotion : undefined} initialTarget={intent.target} ready={ready && (!viewport || viewport.height > 0)}
       mode={controlledTarget === intent.target ? 'user-controlled' : 'automatic'}
-      recenter={ready ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
+      recenter={ready && !offerFit && !tracking ? recenter : undefined} recenterPadding={follow?.padding ?? target.padding} northRequest={ready ? north : undefined} />
     {ready && !state?.offer && !state?.assignment ? <LocalLandmarks personal={shared.points} center={content.location?.coordinate} /> : null}
     <DriverVehicleMarker pinned={pinned} color={state?.profile?.vehicle?.color} driving={tracking && !northUp && controlledTarget !== intent.target} key={state?.accountId} location={content.location} sequence={state?.revision ?? 0} online={online} />
     {(capabilities.traffic || capabilities.incidents) ? <TrafficOrder beforeId="driver-vehicle-acquisition" /> : null}
@@ -123,9 +129,12 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
     {content.destination ? <MapPlacePin place={content.destination} kind="destination" nearby={nearEnd} id="driver-destination" /> : null}
 
   </>, mapOverlay: <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    {pinned && <View pointerEvents="none" style={{position:'absolute',top:carY-40,left:0,right:0,alignItems:'center'}}>
+    {pinned && nearEnd && !compactPin && <View pointerEvents="none" testID="vehicle-arrival-ring"
+      style={{position:'absolute',top:carY-48,alignSelf:'center',width:96,height:96,borderRadius:48,
+        borderWidth:3,borderColor:'#0BA578',backgroundColor:'rgba(18,194,135,0.16)'}} />}
+    {pinned && <View pointerEvents="none" style={{position:'absolute',top:carY-(compactPin ? 27 : 40),left:0,right:0,alignItems:'center'}}>
       <Image testID="driver-camera-car" source={drivingArtwork(state?.profile?.vehicle?.color)} resizeMode="contain"
-        fadeDuration={0} style={{width:65,height:80}} />
+        fadeDuration={0} style={compactPin ? {width:44,height:54} : {width:65,height:80}} />
     </View>}
     {tracking && !waiting && state?.assignment ? <VoiceGuide enabled={voiceEnabled} setEnabled={setVoiceEnabled} key={leg} state={state} route={guidance.route} status={guidance.status} active={usable} approaching={approaching} speed={live?.speed} /> : null}
     {tracking && usable && navigationFresh && !open && (viewport?.height ?? 0) - (viewport?.sheetHeight ?? 0) > 290 &&
@@ -136,14 +145,15 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
             (estimate.meters/1000).toFixed(1) + ' km' : '', approaching === undefined && estimate?.minutes ? '≈ ' + estimate.minutes + ' min' : ''].filter(Boolean).join(' · ')}
         </VimaText>
       </View> : null}
-    <View pointerEvents="box-none" style={styles.theme}>
+    {!compactPin && <><View pointerEvents="box-none" style={styles.theme}>
       <VimaThemeToggle segmented touchSize={44} />
     </View>
     <View testID="driver-map-controls" pointerEvents="box-none" style={[styles.chrome, { bottom: (viewport?.sheetHeight ?? 0) + 12 }]}>
     <MapControls roundedSquare available={capabilities.traffic || capabilities.incidents} capabilities={capabilities} layers={layers} open={open}
       compass={<MapCompass roundedSquare bearing={bearing} ready={ready && !failed} onPress={() => { if (tracking) lock(leg); setNorth(value => (value ?? 0) + 1); }} />}
-      recenter={{ label: follow ? 'Seguir vehículo' : 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
+      recenter={{ label: offerFit ? 'Ver ambas rutas' : follow ? 'Seguir vehículo' : 'Centrar ubicación', disabled: !ready || failed || !content.location, onPress: () => {
         lock(undefined);
+        if (offerFit) { setControlledTarget(undefined); refit(n=>n+1); return; }
         if (follow) { setControlledTarget(undefined); return; }
         const coordinate = content.location?.coordinate;
         if (coordinate) setRecenter(value => ({ coordinate, sequence: (value?.sequence ?? 0) + 1, zoom: locationRecenterZoom }));
@@ -153,6 +163,7 @@ export function useDriverMap(state: DriverState | undefined, online: boolean, vi
         const next = { ...layers, [layer]: !layers[layer] }; setLayers(next); void mapLayerStorage.write(next).catch(() => {});
       }} />
     </View>
+    </>}
     {failed ? <View pointerEvents="none" style={[styles.notice, { backgroundColor: theme.roles.surface }]}>
       <VimaText variant="bodySmall">No se pudo cargar el mapa. Revisa tu conexión.</VimaText>
     </View> : null}

@@ -59,6 +59,8 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
   const path = useMemo(() => route && guidancePath(route.geometry), [route]);
   const raw = route?.properties?.vimaTurns;
   const circles = route?.properties?.vimaCircles;
+  // Equivalent snapshots can recreate the arrays while speech is playing.
+  const instructionKey = useMemo(() => JSON.stringify([raw,circles]),[raw,circles]);
   const steps = useMemo(() => [...readTurns(raw), ...readTurns(circles)].sort((a,b) => a.offset-b.offset), [raw, circles]);
   const bends = useMemo(() => !steps.length && path ? routeBends(path) : [], [steps, path]);
   const arrived = useRef(false);
@@ -84,7 +86,8 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
   // A final turn still takes precedence over a proximity cue.
   const approach = active && !status && progress && !preview && approaching !== undefined;
   const nearEnd = approach && approaching <= 30;
-  const arrivalTitle = pickup ? 'Recogida cerca' : 'Destino cerca';
+  const stoppedNearGoal = nearEnd && approaching <= 15 && speed === 0;
+  const arrivalTitle = stoppedNearGoal ? (pickup ? '¿Ya estás en la recogida?' : '¿Llegaste al destino?') : pickup ? 'Recogida cerca' : 'Destino cerca';
   const straight = !!preview && preview.meters > 300 && !routeBendsAhead(progress?.feature);
   const waiting = !active || stale || !!status || !route || !progress;
   const opened=useRef(false);
@@ -102,7 +105,7 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
     previous.current = undefined;
     announced.current = turnAnnouncements();
     if (enabled && active && voice) return () => { void voice.stop().catch(() => {}); };
-  }, [enabled, active, raw, circles, voice]);
+  }, [enabled, active, instructionKey, voice]);
   useEffect(() => {
     if (waiting || !fix || !route || !progress) {
       previous.current = undefined;
@@ -127,7 +130,7 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
       const intro=pickup?'Vamos a recoger al pasajero.':'Viaje iniciado.';
       const instruction=preview ? (straight ? 'Continúa derecho. ' : '') + spoken(preview) : (goal?'Sigue la ruta hacia '+goal:'Sigue la ruta marcada');
       if (preview && preview.meters <= 180) announced.current(preview, fix.receivedAt, speed);
-      voice.speak(intro+' '+instruction,{language:'es-MX',onError:()=>{setFailed(true);setEnabled(false);}});
+      voice.speak(preview && preview.meters <= 180 ? instruction : intro+' '+instruction,{language:'es-MX',onError:()=>{setFailed(true);setEnabled(false);}});
     }
     const before = previous.current;
     if (before && fix.receivedAt <= before.receivedAt) return;
