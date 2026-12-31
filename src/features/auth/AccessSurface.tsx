@@ -1,7 +1,7 @@
 import { JourneyLoading } from '../../motion/JourneyLoading';
-import { JourneyHorizon, useHorizonHeight } from '../../motion/JourneyHorizon';
+import { JourneyBrand, JourneyHorizon, useHorizonHeight } from '../../motion/JourneyHorizon';
 import { type PropsWithChildren } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { PassengerBottomNavigation } from '../passenger/PassengerBottomNavigation';
@@ -40,10 +40,10 @@ export function AccessFrame({ children, onBack, title, passengerTab, passenger =
         contentContainerStyle={[styles.scroll, passengerSurface && styles.passengerScroll]}>
         {!passengerSurface ? <><View style={styles.top}>
           {back}
-          <VimaThemeToggle touchSize={44} />
+          <VimaThemeToggle segmented touchSize={44} />
         </View>
         {title ? <VimaText variant="h2">{title}</VimaText> : <View style={styles.brand}>
-          <Image source={require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain" style={styles.logo} accessibilityLabel="Vima" />
+          <JourneyBrand />
         </View>}</> : null}
         {children}
       </ScrollView>
@@ -97,9 +97,7 @@ export function RestorationSurface({ stage = 'account', error = '', onRetry, onB
     <ScrollView contentContainerStyle={[styles.scroll, styles.restoring, !closing && { paddingBottom: horizon * 0.65 }]}>
       {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack}
         style={[styles.back, styles.restoreBack]}><VimaGlyph name="back" color={theme.roles.control} /></Pressable> : null}
-      <ElementEntrance timing={motionTimings.focus}><Image source={theme.name === 'dark' ? require('../../../assets/brand/vima_app_icon_final_1024.png')
-        : require('../../../assets/brand/vima_header_lockup_final.png')} resizeMode="contain"
-        style={theme.name === 'dark' ? styles.darkLogo : styles.launchLogo} accessibilityLabel="Vima" /></ElementEntrance>
+      <JourneyBrand />
       {error ? <>
         <AccessNotice>{error}</AccessNotice>
         {onRetry ? <VimaButton label="Reintentar" onPress={onRetry} /> : null}
@@ -118,11 +116,8 @@ const styles = StyleSheet.create({
   passengerScroll: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   brand: { alignSelf: 'center', padding: 8, borderRadius: t.radii.cardPx },
-  logo: { width: 140, height: 44 }, card: { ...passengerSurfaces.panel, padding: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 },
+  card: { ...passengerSurfaces.panel, padding: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 },
   grouped: { padding: 0, gap: 0 },
   restoring: { justifyContent: 'center', gap: 18 },
   restoreBack: { position: 'absolute', top: 8, left: 16 },
-  launchLogo: { alignSelf: 'center', width: 174, height: 56 },
-  darkLogo: { alignSelf: 'center', width: 64, height: 64, borderRadius: 16 },
-
 });

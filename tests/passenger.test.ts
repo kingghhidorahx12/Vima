@@ -391,7 +391,7 @@ test('clearing or whitespace-only search cancels Suggest, removes loading and ig
     closePlaces() { closes++; } };
   const harness = createHarness(); const tree: ReactTestRenderer = await harness.render(gateway);
   // The independent launch-progress indicator is not a Suggest loading state.
-  const searchSpinners = () => tree.root.findByProps({ testID: 'passenger-sheet-header' }).findAllByType('ActivityIndicator' as never);
+  const searchSpinners = () => tree.root.findByProps({ testID: 'passenger-sheet-header' }).findAllByProps({ testID: 'vima-busy' });
   try {
     await settle(harness);
     await harness.act(async () => press(tree, '¿A dónde vamos?'));

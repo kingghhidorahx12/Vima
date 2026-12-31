@@ -1,4 +1,4 @@
-import { JourneyLoading, LoadingLines } from '../../motion/JourneyLoading';
+import { JourneyLoading, LoadingLines, VimaBusy } from '../../motion/JourneyLoading';
 import { landmarkArtwork } from '../../map/landmarkArtwork';
 import { useJourneyPanel } from '../../design/components/useJourneyPanel';
 import { HorizonGlass, RideBackdrop, panelGeometry } from '../../design/components/RideBackdrop';
@@ -10,7 +10,7 @@ import { usePersonalPoints, pointTypes } from '../../services/storage/personalPo
 import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
 import { PinArt } from '../../map/PinArt';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { VimaMapRef } from '../../map/VimaMap';
 import type { RecenterIntent } from '../../map/Camera';
@@ -494,7 +494,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         onTouchStart={(event) => event.stopPropagation()} accessibilityLabel={sheetTitle} placeholder={flow.field === 'origin' ? '¿Dónde te recogemos?' : 'Buscar un lugar o dirección'}
         value={flow.search} onChangeText={flow.setSearch} onSubmitEditing={() => { dismissKeyboard(); void flow.submitSearch(); }}
         returnKeyType="search" style={[styles.searchInput, { color: theme.roles.textPrimary }]} placeholderTextColor={theme.roles.textSecondary} />
-      {flow.loadingPlaces ? <ActivityIndicator size="small" color={theme.roles.positiveStrong} /> : null}</View>;
+      {flow.loadingPlaces ? <VimaBusy once color={theme.roles.positiveStrong} /> : null}</View>;
   const addressFields = <View testID="passenger-address-frame" style={styles.addressFrame}>
     {!routingOnMap ? <View testID="passenger-address-halo" pointerEvents="none" style={[styles.addressHalo,
       { backgroundColor: theme.roles.positiveWash, boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 16,
@@ -660,7 +660,10 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
           <VimaGlyph name="search" color={theme.roles.positiveStrong} size={24} />
         </View>
         <VimaText variant="bodyRegular" adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1}
-          style={[styles.fill, { color: theme.roles.textSecondary, textAlign:'center', paddingRight:32 }]}>¿A dónde vamos?</VimaText>
+          style={[styles.fill, { color: theme.roles.textSecondary, textAlign:'center' }]}>¿A dónde vamos?</VimaText>
+        <View style={[styles.homeSearchIconFrame,{borderRadius:12,backgroundColor:theme.roles.positiveWash}]}>
+          <VimaGlyph name="forward" color={theme.roles.positiveStrong} size={18}/>
+        </View>
       </Pressable></Animated.View> : null}
       {destinationSearchFloating ? searchField : null}
       {destinationSearchFloating ? null
@@ -792,6 +795,8 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <VimaButton style={styles.fill} compact icon="place" secondary label="En el mapa" disabled={flow.pending}
             onPress={() => { dismissKeyboard(); moving.current = false; setAdjustFrom(undefined); setSelectedCoordinate(null); setSearchAction('map'); }} />
+          {flow.field === 'destination' && personal.points && !flow.savedPicker &&
+            <VimaButton style={styles.fill} compact secondary label="Agregar punto de interés" disabled={flow.pending} onPress={addPlace} />}
           {flow.field==='origin' && !flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'GPS…' : 'Mi ubicación'}
             disabled={flow.pending || flow.locationLoading} onPress={() => { dismissKeyboard(); void flow.chooseFreshLocation(); }} /> : null}
         </View>
@@ -846,7 +851,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             {flow.popular.map(place => <PlaceRow key={place.id} place={place} presentation="list" resolveMedia={gateway.resolvePlaceMedia} onPress={() => choosePlace(place)} />)}</> : null}
         </>}
         {personal.points && !flow.savedPicker && <>
-          <TextAction label="Agregar punto de interés" onPress={addPlace} />
+          {flow.field !== 'destination' && <TextAction label="Agregar punto de interés" onPress={addPlace} />}
           {catalog.canPublish && catalog.review.length>0 && <TextAction label={'Revisar propuestas ('+catalog.review.length+')'} onPress={()=>{dismissKeyboard();setReviewSearch('');setReviewLimit(10);setReviewOpen(true);}}/>}
         </>}
       </> : reviewing ? <>
@@ -933,22 +938,22 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             <VimaText variant="bodyMedium" style={styles.center}>{assignment.driver.name} · {assignment.vehicle.plate}</VimaText>
             <VimaText variant="bodySmall" style={styles.center}>{assignment.vehicle.name} · {assignment.vehicle.color}</VimaText>
           </View> : <View style={[styles.driverCard, presentation.card]}>
-          <View style={styles.row}>
+          <View style={[styles.row,{flexWrap:'wrap',justifyContent:'center'}]}>
             <View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}><VimaGlyph name="profile" color={theme.roles.positiveStrong} /></View>
-            <View style={styles.fill}><VimaText variant="bodyMedium">{assignment.driver.name}</VimaText>
+            <View style={{flexGrow:1,flexShrink:1,flexBasis:108}}><VimaText variant="bodyMedium">{assignment.driver.name}</VimaText>
               <View style={styles.rating}>{assignment.driver.rating != null ? <VimaGlyph name="star" color={theme.roles.warning} /> : null}
-                <VimaText variant="bodySmall">{assignment.driver.rating ?? 'Nuevo conductor · Sin valoraciones'}</VimaText></View>
+                <VimaText variant="bodySmall" style={{flexShrink:1,color:theme.roles.textSecondary}}>{assignment.driver.rating ?? 'Nuevo conductor · Sin valoraciones'}</VimaText></View>
             </View>
+          {['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED') ? <View style={[styles.pin, { backgroundColor: theme.roles.positiveWash }]}><VimaText variant="caption" style={{ color: theme.roles.positiveStrong }}>PIN</VimaText>
+            <VimaText variant="h2" style={{letterSpacing:3,fontVariant:['tabular-nums']}} selectable accessibilityLabel={`PIN ${assignment.pin.split('').join(' ')}`}>{assignment.pin}</VimaText></View> : null}
           </View>
-          {['ASSIGNED', 'ARRIVED_PICKUP'].includes(flow.trip?.requestState ?? 'ASSIGNED') ? <View style={[styles.pin, { backgroundColor: theme.roles.positiveWash }]}><VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>PIN</VimaText>
-            <VimaText variant="h1" selectable accessibilityLabel={`PIN ${assignment.pin.split('').join(' ')}`}>{assignment.pin}</VimaText></View> : null}
-          <View style={styles.vehicle}>
+          <View style={[styles.vehicle,{paddingTop:10,borderTopWidth:1,borderTopColor:theme.roles.border}]}>
             {vehicleImage ? <Image source={vehicleImage} style={styles.vehicleImage} resizeMode="contain"
               accessibilityLabel={boundaries.vehicleImage ? 'Imagen del vehículo' : 'Ilustración del modelo del vehículo'} />
               : <View style={[styles.vehicleImage, { backgroundColor: theme.roles.subtleSurface }]} accessible accessibilityLabel="Imagen del vehículo no disponible"><VimaGlyph name="car" color={theme.roles.control} /></View>}
             <View style={styles.fill}><VimaText variant="bodyMedium">{assignment.vehicle.name}</VimaText>
               <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{assignment.vehicle.color}</VimaText>
-              <VimaText variant="h3" selectable>{assignment.vehicle.plate}</VimaText>
+              <VimaText variant="h3" style={{letterSpacing:1,color:theme.roles.positiveStrong}} selectable>{assignment.vehicle.plate}</VimaText>
               {!boundaries.vehicleImage && modelImage ? <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ilustración del modelo</VimaText> : null}
             </View>
           </View>
@@ -982,15 +987,13 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
               ? 'Aún no hay un conductor asignado. Puedes cancelar en cualquier momento.' : 'Buscamos conductores disponibles. Puedes cancelar en cualquier momento.'}</VimaText>
         </ElementEntrance>
         {flow.phase === 'prolonged' ? <>
-          <MatchingProgress />
           <View style={styles.matchingActions}>
           <VimaButton style={styles.fill} secondary compact label="Editar" onPress={() => { void edit(); }} disabled={blocked} />
           {boundaries.schedule ? <VimaButton style={styles.fill} secondary compact label="Programar" onPress={() => { void schedule(); }} disabled={blocked} /> : null}
           <VimaButton style={styles.fill} secondary danger label="Cancelar" onPress={() => { void flow.act('cancel'); }} disabled={blocked} />
           </View>
         </> : <View style={styles.matchingActions}>
-          <View style={styles.fill}><MatchingProgress /></View>
-          <VimaButton secondary danger label="Cancelar" onPress={() => { void flow.act('cancel'); }} disabled={blocked} />
+          <VimaButton style={styles.fill} secondary danger label="Cancelar" onPress={() => { void flow.act('cancel'); }} disabled={blocked} />
         </View>}
       </> : null}
       </View>
@@ -1266,16 +1269,6 @@ function FloatingScreenTitle({ title, top, width, testID }: { title: string; top
 function StatusNotice({ children, retry = false }: { children: string; retry?: boolean }) {
   return <VimaNotice icon={retry ? 'refresh' : 'info'} variant="caption" style={styles.notice}>{children}</VimaNotice>;
 }
-function MatchingProgress() {
-  const theme = useVimaTheme();
-  return <View accessible={false} style={styles.progress}>
-    <View style={[styles.progressActive, { backgroundColor: theme.roles.positiveStrong }]} />
-    <View style={[styles.progressDot, { backgroundColor: theme.roles.positiveStrong, borderColor: theme.roles.surface }]} />
-    <View style={[styles.progressRest, { backgroundColor: theme.roles.disabledSurface }]} />
-    <View style={[styles.progressIdle, { backgroundColor: theme.roles.disabledSurface }]} />
-    <View style={[styles.progressIdle, { backgroundColor: theme.roles.disabledSurface }]} />
-  </View>;
-}
 function OriginField({ place, status, onPress, embedded = false }: {
   place: Place | null; status: OriginStatus; onPress: () => void; embedded?: boolean;
 }) {
@@ -1506,20 +1499,13 @@ const styles = StyleSheet.create({
   matchingActions: { flexDirection: 'row', alignItems: 'center', gap: sm },
   matchingCopy: { gap: md },
   matchingTitle: { textAlign: 'center', alignSelf: 'center', maxWidth: '88%' },
-  progress: { height: t.components.iconSizesPx[1], flexDirection: 'row', alignItems: 'center', marginVertical: sm },
-  progressActive: { flex: 1, height: t.borders.standardWidthPx * 2 },
-  progressDot: { width: t.components.iconSizesPx[0], height: t.components.iconSizesPx[0], borderRadius: t.radii.pillPx,
-    borderWidth: t.borders.standardWidthPx * 2 },
-  progressRest: { flex: 1, height: t.borders.standardWidthPx * 2 },
-  progressIdle: { width: t.spacing.scalePx[2], height: t.spacing.scalePx[2], borderRadius: t.radii.pillPx,
-    marginLeft: md },
   textAction: { minHeight: 44, paddingVertical: sm, paddingHorizontal: xs, justifyContent: 'center', borderRadius: t.radii.smallPx },
   link: {}, dangerText: {},
   notice: { marginHorizontal: base, marginBottom: sm },
   driverCard: { ...surfaces.card, gap: md, padding: md },
   avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.radii.pillPx },
   rating: { flexDirection: 'row', alignItems: 'center', gap: xs },
-  pin: { alignItems: 'center', paddingVertical: sm, gap: xs, borderRadius: t.radii.fieldPx },
+  pin: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4, gap: xs, borderRadius: t.radii.fieldPx },
   vehicle: { flexDirection: 'row', alignItems: 'center', gap: md },
   vehicleImage: { width: 88, height: 72, borderRadius: t.radii.fieldPx, alignItems: 'center', justifyContent: 'center', padding: sm },
   mapStatus: { ...surfaces.floating, position: 'absolute', top: lg, alignSelf: 'center', padding: md,

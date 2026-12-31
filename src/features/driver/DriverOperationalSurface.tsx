@@ -104,6 +104,22 @@ export function DriverSurface({ navigate, client, accountId, available, product,
   const assigned = availability === 'ASSIGNED';
   const tracksLocation = availability === 'LOCATING' || availability === 'AVAILABLE' || availability === 'ASSIGNED';
   useEffect(() => { if (realtimeAllowed && connection === 'online') void syncTrip(); }, [realtimeAllowed, connection, syncTrip]);
+  const awaitingReceipt = tripLifecycle.pendingCommands.some(c =>
+    c.name === 'finish' || c.name === 'cash_received' || c.name === 'cash_problem');
+  // A request can time out while the event stream remains online.
+  useEffect(() => {
+    if (!realtimeAllowed || connection !== 'online' || !awaitingReceipt || tripLifecycle.busy) return;
+    let cancelled = false;
+    let delay = 4000;
+    const retry = async () => {
+      await syncTrip();
+      if (cancelled) return;
+      delay = Math.min(30000, delay * 2);
+      timer = setTimeout(retry, delay);
+    };
+    let timer = setTimeout(retry, delay);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [realtimeAllowed, connection, awaitingReceipt, tripLifecycle.busy, syncTrip]);
   useLayoutEffect(() => {
     lifecycle.current = { accountId, client, available, focused, foreground, permissionPromptActive, tracksLocation };
   }, [accountId, client, available, focused, foreground, permissionPromptActive, tracksLocation]);
@@ -124,7 +140,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
           setMotion(old => old && old.captured >= capturedAt ? old : reading);
         }
         if (latest.current?.assignment?.state === 'IN_PROGRESS') {
-          await tripOps.current.telemetry(latest.current, coordinate, capturedAt ?? Date.now(), heading);
+          if (!tripOps.current.pendingCommands.some(c => c.name === 'finish')) await tripOps.current.telemetry(latest.current, coordinate, capturedAt ?? Date.now(), heading);
           return { availability: latest.current.availability, revision: latest.current.revision };
         }
         const snapshot = await client.location(coordinate, heading, id, signal);
@@ -204,7 +220,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       onRetry={() => { void actions.retryPendingDriverAction(); }} /></View>
     : <DriverMapPanel onSafety={onSafety} restricted={restricted} state={mapState} onMinimumHeight={reportMinimum} connection={connection as DriverConnection} configured={available}
     onAccount={() => setAccountFrame({ phase, open: true })}
-    busy={busy || tripLifecycle.busy} error={error || tripLifecycle.error || (state.error ? 'No se pudo leer el estado.' : '')} retryAvailable={!!pending.current}
+    busy={busy || tripLifecycle.busy} error={tripLifecycle.error || error || (state.error ? 'No se pudo leer el estado.' : '')} retryAvailable={!!pending.current}
     lifecycleControls={renderLifecycle('primary')} lifecycleSecondary={renderLifecycle('secondary')}
     onAvailable={() => { void actions.startDriverAction({ kind: 'availability_available' }); }}
     onOffline={() => { void actions.startDriverAction({ kind: 'availability_offline' }); }}

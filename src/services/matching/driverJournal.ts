@@ -68,6 +68,16 @@ export function createDriverJournal(storage: Storage, accountId: string, client:
       await storage.removeItem(key); return snapshot;
     }
     if (!['IN_PROGRESS', 'PAYMENT_PENDING'].includes(assignment.state)) throw new Error('journal_state_mismatch');
+    // A lost receipt can be reconciled with the exact server settlement.
+    const first = journal.entries[0];
+    const bill = assignment.lifecycle.settlement;
+    if (assignment.state === 'PAYMENT_PENDING' && journal.entries.length === 1 &&
+      first?.kind === 'command' && first.command.name === 'finish' && bill &&
+      bill.assignmentId === journal.assignmentId && bill.kind === first.command.kind &&
+      bill.finalTelemetrySequence === first.command.finalTelemetrySequence) {
+      await storage.removeItem(key);
+      return snapshot;
+    }
     let confirmed = latest(snapshot);
     while (journal.entries.length) {
       const entry = journal.entries[0]!;
@@ -126,6 +136,11 @@ export function createDriverJournal(storage: Storage, accountId: string, client:
         if (!frozen.finalTelemetrySequence) throw new Error('journal_telemetry_pending');
       }
       journal.entries.push({ kind: 'command', commandId, command: frozen }); await write(journal);
+    }),
+    status: () => serial(async () => {
+      const journal = await read();
+      return { count: journal?.entries.length ?? 0,
+        commands: journal?.entries.flatMap(e => e.kind === 'command' ? [e.command] : []) ?? [] };
     }),
     pending: () => serial(async () => (await read())?.entries.length ?? 0),
     pendingCommands: () => serial(async () => (await read())?.entries.filter(e => e.kind === 'command').map(e => e.command) ?? []),

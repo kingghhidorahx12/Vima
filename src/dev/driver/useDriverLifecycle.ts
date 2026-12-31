@@ -15,13 +15,20 @@ export function useDriverLifecycle(client: MatchingClient, accountId: string, re
   const [queued, setQueued] = useState(0); const [error, setError] = useState('');
   const [pendingCommands, setPendingCommands] = useState<PostPinCommand[]>([]);
   const pending = useRef<{ assignmentId: string; command: LifecycleCommand; id: string } | undefined>(undefined);
-  const sync = useCallback(async () => {
-    try { await journal.sync(); setError(''); }
-    catch (e) { setError(e instanceof ApiError && e.code === 'destination_not_confirmed'
-      ? 'Falta GPS reciente a 150 m del destino. Acércate o elige finalizar antes.' : 'Viaje guardado en el teléfono. Reintentando…'); }
-    finally { try { setQueued(await journal.pending()); setPendingCommands(await journal.pendingCommands()); }
-      catch { setError('No se pudo leer el registro local. No se ha borrado.'); } }
+  const readPending = useCallback(async () => {
+    const status = await journal.status();
+    setQueued(status.count);
+    setPendingCommands(status.commands);
   }, [journal]);
+  const sync = useCallback(async (sampleOnly = false) => {
+    try {
+      if (!sampleOnly) await readPending();
+      await journal.sync(); setError(''); }
+    catch (e) { setError(e instanceof ApiError && e.code === 'destination_not_confirmed'
+      ? 'Falta GPS reciente a 150 m del destino. Acércate o elige finalizar antes.' : 'No se pudo sincronizar el viaje. Reintentando…'); }
+    finally { try { await readPending(); }
+      catch { setError('No se pudo leer el registro local. No se ha borrado.'); } }
+  }, [journal, readPending]);
   const command = async (snapshot: DriverState, input: LifecycleCommand) => {
     if (busyRef.current || !snapshot.assignment) return;
     busyRef.current = true; setBusy(true); setError('');
@@ -34,7 +41,7 @@ export function useDriverLifecycle(client: MatchingClient, accountId: string, re
       } else {
         const postPin = input as PostPinCommand;
         await journal.enqueueCommand(snapshot, driverOperationId('lifecycle'), postPin);
-        setQueued(await journal.pending()); await sync();
+        await sync();
       }
     } catch (e) {
       if (e instanceof ApiError) pending.current = undefined;
@@ -43,7 +50,14 @@ export function useDriverLifecycle(client: MatchingClient, accountId: string, re
   };
   const telemetry = async (snapshot: DriverState, coordinate: Coordinate, capturedAt: number, heading?: number) => {
     if (snapshot.assignment?.state !== 'IN_PROGRESS' || capturedAt < snapshot.assignment.lifecycle.startedAt!) return;
-    await journal.enqueueTelemetry(snapshot, coordinate, capturedAt, heading); setQueued(await journal.pending()); await sync();
+    try {
+      await journal.enqueueTelemetry(snapshot, coordinate, capturedAt, heading);
+    } catch (cause) {
+      // A GPS callback may already be in flight when the user confirms the close.
+      if (cause instanceof Error && cause.message === 'finish_already_queued') return;
+      throw cause;
+    }
+    await sync(true);
   };
   return { busy, queued, pendingCommands, error, sync, command, telemetry };
 }

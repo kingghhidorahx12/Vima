@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Image, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { VimaBusy } from '../../motion/JourneyLoading';
+import { HorizonBanner } from '../../motion/JourneyHorizon';
+import { AppState, BackHandler, Image, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaText } from '../../design/primitives';
@@ -105,6 +107,7 @@ export function ProductAuthScreen() {
       {notice === 'session_storage' ? <AccessNotice>No pudimos completar la operación de sesión. Reintenta el acceso seguro antes de continuar.</AccessNotice> : null}
       {step === 'name' ? <View accessibilityLabel={googleAccess ? 'Cuenta de Google verificada' : 'Teléfono verificado'} style={[styles.progress, { backgroundColor: theme.roles.border }]}>
         <View style={[styles.progressComplete, { backgroundColor: theme.roles.positiveStrong }]} /></View> : null}
+      {step === 'google' && <HorizonBanner />}
       <View style={styles.heading}><VimaText variant="h2" style={styles.center}>{title}</VimaText>
         <VimaText variant="bodyRegular" style={[styles.center, { color: theme.roles.textSecondary }]}>
           {step === 'google' ? 'Elige tu cuenta de Google para entrar o registrarte.' :
@@ -113,7 +116,7 @@ export function ProductAuthScreen() {
         </VimaText></View>
       {step === 'google' ? <AccessAction label="Continuar con Google" disabled={busy} onPress={google}
         style={[styles.google, { backgroundColor: theme.roles.elevatedSurface, borderColor: theme.roles.controlMuted }]}>
-        {busy ? <ActivityIndicator color={theme.roles.positiveStrong} /> :
+        {busy ? <VimaBusy color={theme.roles.positiveStrong} /> :
           <Image source={require('../../../assets/brand/google-sign-in.png')} style={styles.googleIcon} accessible={false} />}
         <VimaText variant="bodyMedium">{busy ? 'Verificando tu cuenta…' : 'Continuar con Google'}</VimaText>
       </AccessAction> : step === 'phone' ? <>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { JourneyLoading } from '../../motion/JourneyLoading';
 import { VimaButton } from '../../design/components/VimaButton';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
@@ -38,8 +39,13 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
   const pendingStops = pendingCommands.filter(c => c.name === 'complete_stop' && c.stopIndex >= life.completedStops);
   const nextStop = life.completedStops + pendingStops.length;
   const finishing = pendingCommands.some(c => c.name === 'finish');
+  const collecting = pendingCommands.some(c => c.name === 'cash_received' || c.name === 'cash_problem');
   const primary = section !== 'secondary'; const secondary = section !== 'primary';
   return <View testID="driver-lifecycle-controls" style={{ gap: t.spacing.scalePx[1] }}>
+    {primary && (finishing || collecting) && <>
+      <JourneyLoading label={finishing ? 'Confirmando el cierre…' : 'Confirmando el registro del pago…'} />
+      {!busy && <VimaButton secondary compact icon="refresh" label="Reintentar ahora" onPress={onSync} />}
+    </>}
     {primary && state === 'ASSIGNED' ? <VimaButton label="Llegué" disabled={busy} onPress={() => onCommand({ name: 'arrive' })} /> : null}
     {state === 'ARRIVED_PICKUP' ? <>
       {primary ? <TextInput accessibilityLabel="PIN del pasajero" value={pin} editable={!busy} onChangeText={value => setPin(value.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4}
@@ -51,9 +57,9 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
       {primary ? <VimaButton label="Iniciar viaje" disabled={busy || pin.length !== 4} onPress={() => onCommand({ name: 'start', pin })} /> : null}
       {secondary && <PassengerWait arrivedAt={life.arrivedAt} busy={busy} onNoShow={() => onCommand({name:'no_show'})} />}
     </> : null}
-    {state === 'IN_PROGRESS' ? <>
+    {state === 'IN_PROGRESS' && !finishing ? <>
       {primary ? <VimaText variant="bodySmall" style={{textAlign:'center', fontVariant:['tabular-nums']}}>
-        {finishing ? 'Confirmando el cierre…' : 'Recorrido · ' + ((life.meter?.distanceMeters ?? 0)/1000).toFixed(2) + ' km' + (queued ? ' · Sincronizando…' : '')}
+        {'Recorrido · ' + ((life.meter?.distanceMeters ?? 0)/1000).toFixed(2) + ' km'}
       </VimaText> : null}
       {secondary && pendingStops.length ? <VimaText variant="caption">{pendingStops.length} paradas pendientes de confirmar.</VimaText> : null}
       {primary && assignment.stops[nextStop] ? <VimaButton secondary label={`Completar parada: ${assignment.stops[nextStop]!.name}`}
@@ -64,7 +70,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         onPress={() => setConfirmFinish(true)} /> : null}
       {primary && confirmFinish && !finishing ? <>
         <VimaText variant="bodyMedium" style={{textAlign:'center'}}>¿Llegaste al destino acordado?</VimaText>
-        <VimaText variant="bodySmall">Si terminas antes, se calcula el recorrido con la tarifa mínima, sin superar el precio acordado en viajes nuevos.</VimaText>
+        <VimaText variant="bodySmall" style={{textAlign:'center',color:theme.roles.textSecondary}}>Si terminas antes, se calcula el recorrido con la tarifa mínima, sin superar el precio acordado en viajes nuevos.</VimaText>
         <VimaButton label="Sí, llegué al destino" disabled={busy || finishing || nextStop !== assignment.stops.length}
           onPress={() => onCommand({ name: 'finish', kind: 'normal', finalTelemetrySequence: life.meter?.lastSequence ?? 0 })} />
         <VimaButton secondary label="Finalizar anticipadamente" disabled={busy || finishing}
@@ -72,11 +78,11 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         <VimaButton secondary label="Continuar viaje" disabled={busy || finishing} onPress={() => setConfirmFinish(false)} />
       </> : null}
     </> : null}
-    {state === 'PAYMENT_PENDING' ? <>
+    {state === 'PAYMENT_PENDING' && !collecting && !finishing ? <>
       {primary ? <View style={{alignItems:"center", backgroundColor:theme.roles.positiveWash,borderRadius:20,padding:12,gap:4}}>
-        <VimaText variant="caption">Total en efectivo · MXN</VimaText>
+        <VimaText variant="caption" style={{fontWeight:'600',letterSpacing:0.5}}>Total en efectivo · MXN</VimaText>
         <VimaText variant="h1" style={{textAlign:"center",color:theme.roles.positiveStrong}}>{life.settlement ? "$" + (life.settlement.price.totalMinor / 100).toFixed(2) : "Verificando importe"}</VimaText>
-        {life.settlement && <VimaText variant="bodySmall">{(life.settlement.metrics.distanceMeters/1000).toFixed(2)} km · {Math.floor(life.settlement.metrics.durationSeconds/60)} min · {life.settlement.kind === 'early' ? 'Cierre anticipado' : 'Tarifa acordada'}</VimaText>}
+        {life.settlement && <VimaText variant="bodySmall" style={{textAlign:'center',color:theme.roles.textSecondary}}>{(life.settlement.metrics.distanceMeters/1000).toFixed(2)} km · {Math.floor(life.settlement.metrics.durationSeconds/60)} min · {life.settlement.kind === 'early' ? 'Cierre anticipado' : 'Tarifa acordada'}</VimaText>}
       </View> : null}
       {primary && !payment && <>
         <VimaButton label="Efectivo recibido" disabled={paymentDisabled} onPress={() => setPayment('cash_received')} />
@@ -92,7 +98,7 @@ export function DriverLifecycleControls({ assignment, busy, queued, pendingComma
         <VimaButton secondary compact label="Volver al cobro" disabled={busy || queued > 0} onPress={() => setPayment(undefined)} />
       </>}
     </> : null}
-    {primary && state !== 'IN_PROGRESS' && queued > 0 ? <VimaText variant="caption">{finishing ? 'Confirmando el cierre…' : 'Sincronización pendiente…'}</VimaText> : null}
+    {primary && !finishing && !collecting && state !== 'IN_PROGRESS' && queued > 0 && <VimaText variant="caption">Sincronización pendiente…</VimaText>}
     {secondary ? <VimaButton secondary label="Sincronizar viaje" disabled={busy} onPress={onSync} /> : null}
   </View>;
 }

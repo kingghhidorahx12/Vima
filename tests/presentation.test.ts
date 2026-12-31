@@ -49,12 +49,12 @@ test('button loading crossfades in one frame, remains visible under Reduced Moti
       assert.equal(busy.props.accessibilityLabel, 'Llamar');
       assert.equal(busy.props.accessibilityState.busy, true);
       assert.equal(busy.props.disabled, true);
-      assert.equal(tree.root.findAllByType('ActivityIndicator' as never).length, 1);
-      const spinner = tree.root.findByType('ActivityIndicator' as never);
+      const spinner = tree.root.findByProps({testID:'vima-busy'});
+      const frame = tree.root.findByProps({testID:'button-progress'});
       assert.equal(busy.props.onPress, undefined);
       assert.equal(spinner.props.accessible, false);
-      assert.equal(spinner.parent!.props.importantForAccessibility, 'no-hide-descendants');
-      assert.equal(spinner.parent!.props.style.at(-1).opacity, 1);
+      assert.equal(frame.props.importantForAccessibility, 'no-hide-descendants');
+      assert.equal(frame.props.style.at(-1).opacity, 1);
       const labelLayer = () => tree.root.findAllByType('AnimatedView' as never).find(node =>
         node.props.style?.[0]?.flexDirection === 'row')!;
       assert.equal(labelLayer().props.style.at(-1).opacity, 0);
@@ -66,7 +66,8 @@ test('button loading crossfades in one frame, remains visible under Reduced Moti
       const ready = tree.root.findByType('Pressable' as never);
       assert.equal(ready.props.disabled, false);
       assert.equal(Object.assign({}, ...ready.props.style({ pressed: false }).filter(Boolean)).minHeight, height);
-      assert.equal(tree.root.findByType('ActivityIndicator' as never).parent!.props.style.at(-1).opacity, 0);
+      assert.equal(tree.root.findAllByProps({testID:'vima-busy'}).length,0);
+      assert.equal(tree.root.findByProps({testID:'button-progress'}).props.style.at(-1).opacity, 0);
       assert.equal(labelLayer().props.style.at(-1).opacity, 1);
       assert.ok(h.animations.some((animation: { duration: number }) => animation.duration === 180));
       await h.act(async () => ready.props.onPress());

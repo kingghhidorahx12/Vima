@@ -117,20 +117,24 @@ test('Profile offers the Driver switch only when the server confirms the capabil
   }
 });
 
-test('access logo uses transparent master and an undecorated frame in both themes without resizing', async () => {
-  const surface = readFileSync(new URL('../src/features/auth/AccessSurface.tsx', import.meta.url), 'utf8');
-  assert.match(surface, /require\('\.\.\/\.\.\/\.\.\/assets\/brand\/vima_header_lockup_final\.png'\)/);
+test('access shares the launch artwork with a high contrast symbol at night', async () => {
+  const surface = readFileSync(new URL('../src/motion/JourneyHorizon.tsx', import.meta.url), 'utf8');
+  assert.match(surface, /assets\/brand\/vima_header_lockup_final\.png/);
+  assert.match(surface, /assets\/brand\/vima_app_icon_final_1024\.png/);
   for (const dark of [false, true]) {
     const h = harness({ current: async () => null }, dark);
     const tree = await h.renderAuth();
     try {
       const logo = tree.root.findByProps({ accessibilityLabel: 'Vima' });
       assert.ok(logo.props.source);
-      assert.deepEqual(logo.props.style, { width: 140, height: 44 });
+      assert.deepEqual(logo.props.style, dark ? {alignSelf:'center',width:64,height:64,borderRadius:16} :
+        {alignSelf:'center',width:174,height:56});
+      assert.equal(logo.props.fadeDuration, 0);
       assert.equal(logo.props.resizeMode, 'contain');
-      assert.equal(logo.parent!.props.style.alignSelf, 'center');
-      assert.equal(logo.parent!.props.style.padding, 8);
-      assert.equal(logo.parent!.props.style.backgroundColor, undefined);
+      const frame = logo.parent!.parent!;
+      assert.equal(frame.props.style.alignSelf, 'center');
+      assert.equal(frame.props.style.padding, 8);
+      assert.equal(frame.props.style.backgroundColor, undefined);
       assert.equal(logo.props.style.backgroundColor, undefined);
     } finally { await h.act(async () => tree.unmount()); }
   }

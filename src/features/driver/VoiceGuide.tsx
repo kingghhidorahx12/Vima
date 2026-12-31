@@ -8,6 +8,7 @@ import { Pressable, View } from 'react-native';
 import type { DriverState } from '../../services/matching/contracts';
 import { nextTurn, upcomingTurn, readTurns, routeBends } from '../../services/geospatial/guidance';
 import { ElementEntrance } from '../../motion/ElementEntrance';
+import { VimaGlyph } from '../../design/components/VimaGlyph';
 import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
 import type { RouteFeature } from '../../map/routeGeometry';
@@ -154,7 +155,7 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
     fix.receivedAt>=cue.time && distanceMeters(cue.fix.coordinate,fix.coordinate)<5 ? cue.turn : preview;
   return <ElementEntrance style={{ position: 'absolute', left: 16, top: 10, right: 104, alignItems: 'center', gap: 4 }}>
     {!notice && turn ? <ElementEntrance key={turn.id} style={{alignSelf:'stretch'}}><View accessibilityLiveRegion="polite">
-        <View style={{flexDirection:'row',alignItems:'center',backgroundColor:'#005546',borderRadius:18,padding:12,gap:10}}>
+        <View style={{flexDirection:'row',alignItems:'center',backgroundColor:'#07483F',borderRadius:18,padding:12,gap:10}}>
           <Maneuver turn={turn} straight={straight} />
           <View style={{flex:1}}>
             <VimaText variant="caption" style={{textAlign:'center',color:'#C7FFEC'}}>{title}</VimaText>
@@ -166,10 +167,13 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
         {!straight && turn.then && <VimaText variant="bodySmall" style={{textAlign:'center',color:'#FFFFFF',backgroundColor:'#073D36',alignSelf:'center',padding:8,borderBottomLeftRadius:12,borderBottomRightRadius:12}}>Luego · {turn.then}</VimaText>}
       </View></ElementEntrance> : approach ? <ElementEntrance key={nearEnd ? 'near' : 'approach'}
         testID="driver-arrival" style={{alignSelf:'stretch',padding:14,borderRadius:20,backgroundColor:'#064C42',borderWidth:1,borderColor:'#75E9BA'}}>
-        <VimaText variant="caption" style={{textAlign:'center',color:'#BFFFE4'}}>{notice}</VimaText>
+        <View style={{flexDirection:'row',gap:6,alignItems:'center',justifyContent:'center'}}>
+          <VimaGlyph name="place" size={19} color="#75E9BA"/>
+          <VimaText variant="caption" style={{textAlign:'center',flexShrink:1,color:'#BFFFE4'}}>{notice}</VimaText>
+        </View>
         <VimaText variant="h2" style={{textAlign:'center',color:'#FFFFFF'}}>{approaching < 5 ? 'Aquí cerca' : 'A ' + approaching + ' m'}</VimaText>
         {goal && <VimaText variant="bodySmall" numberOfLines={2} style={{textAlign:'center',color:'#E0FFF5'}}>{goal}</VimaText>}
-      </ElementEntrance> : <View style={{alignSelf:'stretch',padding:14,borderRadius:18,backgroundColor:'#005546'}}>
+      </ElementEntrance> : <View style={{alignSelf:'stretch',padding:14,borderRadius:18,backgroundColor:'#07483F'}}>
         <VimaText variant="bodyMedium" style={{textAlign:'center',color:'#BAFFE7'}}>{title}</VimaText>
         <VimaText variant="h3" numberOfLines={2} style={{textAlign:'center',color:'#FFFFFF'}}>{notice ?? goal ?? 'Sigue la ruta marcada'}</VimaText>
         {!notice && <VimaText variant="caption" style={{textAlign:'center',color:'#D1FFEE'}}>{progress?'Sigue la ruta marcada':'Ubicando sobre la ruta…'}</VimaText>}
@@ -177,13 +181,19 @@ export function VoiceGuide({ state, active, route, status, approaching, speed, e
     <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: enabled }} accessibilityLabel="Avisos de navegación"
       onPress={() => { setFailed(false); setEnabled(!enabled); }}
-      style={{ borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: theme.roles.elevatedSurface }}>
-      <VimaText variant="bodySmall">{failed ? 'Voz no disponible' : enabled ? 'Silenciar voz' : 'Activar voz'}</VimaText>
+      style={({pressed})=>({ flexDirection:'row',gap:8,alignItems:'center',borderRadius: 16, minHeight: 44,
+        justifyContent: 'center', paddingHorizontal: 12, backgroundColor: theme.roles.elevatedSurface,opacity:pressed?0.8:1 })}>
+      <View accessible={false} style={{height:20,flexDirection:'row',alignItems:'center',gap:2}}>
+        {[6,12,20,14,8].map((height,i)=><View key={i} style={{width:3,borderRadius:2,height:enabled && !failed ? height : 4,
+          backgroundColor:failed ? theme.roles.danger : enabled ? theme.roles.positiveStrong : theme.roles.controlMuted}}/>)}
+      </View>
+      <VimaText variant="bodySmall" style={{flexShrink:1,textAlign:'center'}}>{failed ? 'Voz no disponible' : enabled ? 'Silenciar voz' : 'Activar voz'}</VimaText>
     </Pressable>
     {turn && enabled && voice && <Pressable accessibilityRole="button" accessibilityLabel="Repetir indicación"
       onPress={() => { if (fix && Date.now()-fix.receivedAt < 10000) voice.speak(spoken(turn),{language:'es-MX'}); }}
-      style={{minHeight:44,borderRadius:22,paddingHorizontal:12,justifyContent:'center',backgroundColor:theme.roles.elevatedSurface}}>
-      <VimaText variant="bodySmall">Repetir</VimaText>
+      style={({pressed})=>({minHeight:44,width:44,borderRadius:16,alignItems:'center',justifyContent:'center',
+        backgroundColor:pressed?theme.roles.pressedSurface:theme.roles.elevatedSurface})}>
+      <VimaGlyph name="refresh" color={theme.roles.positiveStrong} size={24}/>
     </Pressable>}
     </View>
   </ElementEntrance>;

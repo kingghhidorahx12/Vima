@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Image, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
-import { VimaGlyph } from '../design/components/VimaGlyph';
 import { useMotionPolicy } from './ReducedMotion';
 import { motionEasings } from './timing';
 import { motionTokens as m } from './tokens';
@@ -53,8 +52,9 @@ export function SearchPulse({ visible, expanded, cycle }: { visible: boolean; ex
     <View style={styles.rings}>
       <Animated.View style={[styles.ring, { backgroundColor: theme.roles.positiveWash, borderColor: theme.roles.positiveStrong }, first]} />
       <Animated.View style={[styles.ring, { backgroundColor: theme.roles.positiveWash, borderColor: theme.roles.positiveStrong }, second]} />
-      <View style={[styles.vehicle, { backgroundColor: theme.roles.positiveWash, borderColor: theme.roles.border }]}>
-        <VimaGlyph name="car" color={theme.roles.positiveStrong} /></View>
+      <View style={[styles.vehicle, { backgroundColor: '#07483F', borderColor: theme.roles.passengerPanel }]}>
+        <Image source={require('../../assets/driver/vehicle-approved.png')} accessible={false} fadeDuration={0}
+          style={{width:27,height:42,transform:[{rotate:'25deg'}]}} resizeMode="contain" /></View>
     </View>
   </View>;
 }

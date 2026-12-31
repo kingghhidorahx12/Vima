@@ -2,6 +2,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'rea
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { moveTo } from '../../motion/helpers';
 import { motionTimings } from '../../motion/timing';
+import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { useEffect, useState } from 'react';
 import { useArrivalEstimate } from '../driver/useArrivalEstimate';
@@ -95,15 +96,17 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
   const seconds = settlement?.metrics.durationSeconds ?? 0;
   const duration = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
   return <ElementEntrance testID="passenger-journey-closure" style={styles.heading}>
-    <View style={[styles.symbol, { backgroundColor: paymentProblem ? theme.roles.dangerWash : completed ? theme.roles.positiveWash : theme.roles.subtleSurface }]}>
+    {completed && <HorizonBanner />}
+    <ElementEntrance distance={6} style={[styles.symbol, completed && {marginTop:-38,borderWidth:4,borderColor:theme.roles.passengerPanel}, { backgroundColor: paymentProblem ? theme.roles.dangerWash : completed ? theme.roles.positiveWash : theme.roles.subtleSurface }]}>
       <VimaGlyph name={paymentProblem ? 'warning' : completed ? 'check' : 'info'} size={32} color={paymentProblem ? theme.roles.danger : completed ? theme.roles.positiveStrong : theme.roles.control} />
-    </View>
+    </ElementEntrance>
     <VimaText variant="h3" style={styles.center}>{completed ? 'Viaje finalizado' : trip.phase === 'cancelled' ? 'Viaje cancelado' : 'No encontramos un conductor'}</VimaText>
     <VimaText variant="bodySmall" style={[styles.center, { color: theme.roles.textSecondary }]}>
       {completed ? 'Gracias por viajar con Vima.' : 'Puedes regresar al inicio para preparar otro viaje.'}
     </VimaText>
-    {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: theme.roles.subtleSurface, borderColor: theme.roles.border }]}>
+    {completed && settlement ? <View testID="passenger-settlement-summary" style={[styles.receipt, { backgroundColor: paymentProblem ? theme.roles.dangerWash : theme.roles.positiveWash, borderColor: theme.roles.border }]}>
       <VimaText variant="h3" style={styles.center}>{total} · Total en efectivo</VimaText>
+      <View style={{alignSelf:'stretch',height:1,borderTopWidth:1,borderStyle:'dashed',borderColor:theme.roles.controlMuted}}/>
       {settlement.kind === 'early' && <VimaText variant="bodySmall" style={styles.center}>Cierre anticipado · {trip.quote.price && settlement.price.totalMinor === Math.round(trip.quote.price.amount * 100) ? 'Tarifa acordada' : 'Tarifa por recorrido'}</VimaText>}
       <VimaText variant="bodySmall" style={styles.center}>{duration} · {(settlement.metrics.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} km confirmados</VimaText>
       {paymentProblem ? <VimaText variant="bodySmall" style={{ color: theme.roles.danger }}>Pago con incidencia</VimaText> : null}
@@ -115,5 +118,5 @@ export function JourneyClosure({ trip, onHome }: { trip: PassengerTrip; onHome: 
 const styles = StyleSheet.create({ fill: { flex: 1 }, center: { textAlign: 'center' },
   destination: { ...passengerSurfaces.card, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   heading: { gap: 12 }, receipt: { ...passengerSurfaces.card, alignItems:"center", padding: 16, gap: 8 },
-  symbol: { width: 72, height: 72, borderRadius: t.radii.pillPx, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
+  symbol: { width: 56, height: 56, borderRadius: t.radii.pillPx, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
 });

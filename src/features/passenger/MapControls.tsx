@@ -6,7 +6,8 @@ import { fadeTo } from '../../motion/helpers';
 import { mapPersonality } from '../../motion/mapPersonality';
 import { motionDistances, motionTimings } from '../../motion/timing';
 import { usePressFeedback } from '../../motion/usePressFeedback';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { VimaBusy } from '../../motion/JourneyLoading';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { elevationStyle } from '../../design/themes/light';
 import { passengerControlShadow, passengerSurfaces as surfaces, usePassengerPresentation } from '../../design/presentation';
 import { useVimaTheme } from '../../design/themes';
@@ -99,16 +100,24 @@ function LayerMenuRow({ layer, available, checked, onPress }: {
   const feedback = usePressFeedback();
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
+  const ink = layer === 'traffic' ? theme.roles.positiveStrong : theme.roles.mapPlaces;
   return <Animated.View style={feedback.style}><Pressable accessibilityRole="switch"
     accessibilityLabel={layer === 'traffic' ? 'Tráfico' : 'Incidentes'}
     accessibilityState={{ checked: available && checked, disabled: !available }} disabled={!available}
     onPressIn={available ? feedback.onPressIn : undefined} onPressOut={available ? feedback.onPressOut : undefined} onPress={onPress}
-    style={({ pressed }) => [styles.menuRow, { backgroundColor: checked && available ? theme.roles.positiveWash : theme.roles.elevatedSurface },
-      layer === 'incidents' && [styles.menuDivider, { borderTopColor: theme.roles.border }], pressed && presentation.pressed]}>
-    <VimaGlyph name={layer === 'traffic' ? 'traffic' : 'warning'}
-      color={available && checked ? theme.roles.positive : theme.roles.control} />
+    style={({ pressed }) => [styles.menuRow, {opacity:available ? 1 : 0.5},
+      pressed && presentation.pressed]}>
+    <View style={[styles.layerBadge,{backgroundColor:layer === 'traffic' ? theme.roles.positiveWash : theme.roles.subtleSurface}]}>
+      {layer === 'traffic' ? <View style={{gap:3,transform:[{rotate:'-32deg'}]}}>
+        <View style={{width:21,height:4,borderRadius:3,backgroundColor:ink}}/>
+        <View style={{flexDirection:'row'}}>
+          <View style={{width:12,height:4,borderRadius:2,backgroundColor:'#EF9333'}}/>
+          <View style={{width:9,height:4,borderRadius:2,backgroundColor:'#DF5145'}}/>
+        </View>
+      </View> : <VimaGlyph name="warning" size={20} color={ink}/>}
+    </View>
     <VimaText variant="bodySmall" numberOfLines={1} style={styles.menuLabel}>{layer === 'traffic' ? 'Tráfico' : 'Incidentes'}</VimaText>
-    <LayerSwitch checked={checked && available} />
+    <LayerSwitch checked={checked && available} ink={ink} />
   </Pressable></Animated.View>;
 }
 
@@ -128,16 +137,17 @@ function CenteredToast() {
   </Animated.View>;
 }
 
-function LayerSwitch({ checked }: { checked: boolean }) {
+function LayerSwitch({ checked, ink }: { checked: boolean; ink:string }) {
   const { reducedMotion } = useMotionPolicy(); const progress = useSharedValue(checked ? 1 : 0);
   const theme = useVimaTheme();
   useEffect(() => { progress.set(reducedMotion ? Number(checked) : fadeTo(Number(checked), mapPersonality.layer));
     return () => cancelAnimation(progress); }, [checked, progress, reducedMotion]);
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * 14 }] }));
-  return <View style={[styles.switch, { backgroundColor: checked ? theme.roles.positive : theme.roles.disabledSurface }]}>
-    <Animated.View style={[styles.knob, { backgroundColor: theme.roles.elevatedSurface, alignItems:'center', justifyContent:'center' }, knob]}>
-      {checked && <VimaGlyph name="check" size={14} color={theme.roles.positiveStrong} />}
-    </Animated.View></View>;
+  const knob = useAnimatedStyle(() => ({ opacity:progress.get(),
+    transform: [{ scale: reducedMotion ? 1 : 0.65 + progress.get() * 0.35 }] }));
+  return <View style={[styles.switch, {borderColor:checked ? ink : theme.roles.controlMuted,
+    backgroundColor:checked ? ink : 'transparent'}]}>
+    <Animated.View style={knob}><VimaGlyph name="check" size={16} color={theme.roles.elevatedSurface}/></Animated.View>
+  </View>;
 }
 function MapControl({ label, icon, onPress, disabled = false, active = false, expanded = false, busy = false, confirmed = false,
   roundedSquare = false }: {
@@ -157,7 +167,7 @@ function MapControl({ label, icon, onPress, disabled = false, active = false, ex
       style={({ pressed }) => [styles.button, presentation.floating, roundedSquare && styles.roundedSquare,
         active && (!roundedSquare || expanded || icon === 'recenter' || icon==='place') && { borderColor: accent },
         pressed && { backgroundColor: theme.roles.pressedSurface, boxShadow: [] }, disabled && styles.buttonDisabled]}>
-      {busy && !reducedMotion ? <ActivityIndicator accessible={false} size="small" color={accent} />
+      {busy && !reducedMotion ? <VimaBusy color={accent} />
         : icon === 'recenter' && !confirmed ? <MapLocator color={accent} monochrome={roundedSquare} />
         : <VimaGlyph name={confirmed ? 'check' : icon === 'layers' && expanded ? 'close' : icon}
           color={confirmed || roundedSquare ? accent : active ? theme.roles.positive : theme.roles.control} />}
@@ -186,11 +196,8 @@ const styles = StyleSheet.create({
     ...elevationStyle('level1', t.colors.carbon), flexDirection: 'row', gap: t.spacing.scalePx[1], alignItems: 'center' },
   menu: { ...surfaces.floating, position: 'absolute', right: 0, bottom: mapControlGap,
     minWidth: mapLayersMenuWidth, padding: t.spacing.scalePx[2] },
-  menuRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[2],
-    borderRadius: t.radii.fieldPx, ...elevationStyle('level1', t.colors.carbon) },
-  menuDivider: { borderTopWidth: t.borders.standardWidthPx },
+  menuRow: { minHeight: 48, flexDirection:'row', alignItems:'center',gap:8,borderRadius:12,paddingHorizontal:4 },
+  layerBadge:{width:32,height:32,borderRadius:11,alignItems:'center',justifyContent:'center'},
   menuLabel: { flex: 1 },
-  switch: { width: 36, height: 22, borderRadius: t.radii.pillPx,
-    padding: 2, justifyContent: 'center' },
-  knob: { width: 18, height: 18, borderRadius: t.radii.pillPx },
+  switch: { width:22,height:22,borderWidth:1.5,borderRadius:8,alignItems:'center',justifyContent:'center' },
 });

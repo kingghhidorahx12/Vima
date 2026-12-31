@@ -97,6 +97,7 @@ for (const at of ['telemetry', 'finish', 'cash'] as const) test(`lost ${at} rece
     h.loseReceipt(); await assert.rejects(j.sync(), /lost receipt/); assert.equal(await j.pending(), 1);
     const before = await h.f.c.fetch(p, h.trip.id); await h.f.restart(); j = h.journal(); h.events.length = 0;
     await j.sync(); assert.equal(h.events[0], 'GET'); assert.equal(await j.pending(), 0);
+    if (at === 'finish') assert.deepEqual(h.events,['GET'], 'a matching settlement already confirms the close');
     assert.equal((await h.f.c.fetch(p, h.trip.id)).revision, before.revision);
     if (at === 'cash') assert.equal(h.state.lastTrip?.lifecycle.disputeId, before.lifecycle.disputeId);
   } finally { h.f.close(); }

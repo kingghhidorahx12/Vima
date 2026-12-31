@@ -1,6 +1,8 @@
 import { QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore, type PropsWithChildren } from 'react';
-import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { JourneyBrand, JourneyHorizon, useHorizonHeight } from '../motion/JourneyHorizon';
+import { VimaBusy } from '../motion/JourneyLoading';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,6 +17,7 @@ import { localStorage } from '../services/storage/local';
 import { withDeadline } from '../services/api/deadline';
 
 export function RootProviders({ children }: PropsWithChildren) {
+  const horizon = useHorizonHeight();
   const [control] = useState(() => createThemeControl(localStorage, process.env.EXPO_PUBLIC_VIMA_THEME));
   const preference = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
   const theme = resolveVimaTheme(__DEV__, preference.name);
@@ -55,11 +58,10 @@ export function RootProviders({ children }: PropsWithChildren) {
           <VimaThemeControlContext.Provider value={{ name: preference.name, setTheme: control.setTheme, toggleTheme: control.toggleTheme }}>
             <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
             <ReducedMotionProvider preference={preference.reducedMotion}>{ready ? children :
-              <View testID="app-startup-progress" style={styles.startup} accessibilityLiveRegion="polite">
-                <Image source={theme.name === 'dark' ? require('../../assets/brand/vima_app_icon_final_1024.png')
-                  : require('../../assets/brand/vima_header_lockup_final.png')}
-                  style={theme.name === 'dark' ? styles.darkLogo : styles.logo} resizeMode="contain" accessibilityLabel="Vima" />
-                <ActivityIndicator color={theme.roles.positiveStrong} />
+              <View testID="app-startup-progress" style={[styles.startup, {paddingBottom:32 + (stalled || fontError ? 0 : horizon * 0.65)}]} accessibilityLiveRegion="polite">
+                <JourneyHorizon height={stalled || fontError ? 0 : horizon} />
+                <JourneyBrand />
+                <VimaBusy color={theme.roles.positiveStrong} />
                 {/* Bootstrap cannot depend on the fonts whose loading it reports. */}
                 <Text style={[styles.message, { color: theme.roles.textPrimary }]}>Preparando Vima…</Text>
                 {(stalled || fontError) && !retrying ? <>
@@ -79,7 +81,6 @@ export function RootProviders({ children }: PropsWithChildren) {
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1 },
-  darkLogo: { width: 64, height: 64, borderRadius: 16 }, logo: { width: 174, height: 56 },
   startup: { flex: 1, padding: 32, gap: 16, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
   retry: { minHeight: 48, borderRadius: 16, padding: 12, justifyContent: 'center' },

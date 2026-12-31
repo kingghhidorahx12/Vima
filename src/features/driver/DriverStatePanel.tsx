@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { usePressFeedback } from '../../motion/usePressFeedback';
 import { VimaButton } from '../../design/components/VimaButton';
@@ -9,6 +9,7 @@ import { VimaText } from '../../design/primitives';
 import { useVimaTheme } from '../../design/themes';
 import { elevationStyle } from '../../design/themes/light';
 import { visualTokens as t } from '../../design/tokens';
+import { useHorizonArt } from '../../motion/JourneyHorizon';
 import { ElementEntrance } from '../../motion/ElementEntrance';
 import { motionTimings } from '../../motion/timing';
 import type { DriverState } from '../../services/matching/contracts';
@@ -22,6 +23,7 @@ export function DriverStatePanel({ measureCompact, state, connection, configured
   onCancelAssignment: (requestId: string) => void; onRetry: () => void; onAccount?: () => void;
 }) {
   const theme = useVimaTheme();
+  const artwork = useHorizonArt();
   const accountPress = usePressFeedback();
   const presentation = driverPresentation(state);
   const [contextHeight, setContextHeight] = useState(0);
@@ -41,17 +43,22 @@ export function DriverStatePanel({ measureCompact, state, connection, configured
     else if (presentation.action === 'assignment_cancel' && assignment) onCancelAssignment(assignment.requestId);
   };
   const context = <View testID="driver-state-context" style={[styles.context,compact && {flexShrink:0}]}>
-      <View style={[styles.headingRow, { backgroundColor: theme.roles.locationWash }]}>
-        {onAccount && state && !assignment ? <View style={[styles.account,{backgroundColor:theme.roles.elevatedSurface,borderRadius:16}]}>
-          <VimaGlyph name="car" color={theme.roles.positiveStrong} size={26} />
+      <View style={[styles.headingRow, { backgroundColor: presentation.tone === 'positive' ? '#07483F' : '#162F41' }]}>
+        <Image accessible={false} fadeDuration={0} resizeMode="cover"
+          source={artwork}
+          style={{position:'absolute',left:0,width:'100%',height:'140%',bottom:0,opacity:0.15}} />
+        {onAccount && state && !assignment ? <View style={[styles.account,{backgroundColor:"#FFFFFF1F",borderRadius:22}]}>
+          <Image source={require('../../../assets/driver/vehicle-approved.png')} accessible={false} fadeDuration={0}
+            resizeMode="contain" style={{width:24,height:36,transform:[{rotate:'25deg'}]}} />
+          <View style={[styles.beacon, {backgroundColor:presentation.tone==='positive'?'#5FF0B4':'#CED9E4'}]}/>
         </View> : null}
         <View style={styles.headingCopy}>
-          <VimaText variant="h3" style={{ textAlign: 'center' }}>{presentation.title}</VimaText>
-          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary, textAlign: 'center' }}>{presentation.copy}</VimaText>
+          <VimaText variant="h3" style={{ textAlign: 'center', color:'#FFFFFF' }}>{presentation.title}</VimaText>
+          <VimaText variant="bodySmall" style={{ color: '#E0F5F0', textAlign: 'center' }}>{presentation.copy}</VimaText>
         </View>
         {onAccount && state && !assignment ? <Animated.View style={accountPress.style}><Pressable accessibilityRole="button" accessibilityLabel="Mi cuenta y ajustes"
           onPress={onAccount} onPressIn={accountPress.onPressIn} onPressOut={accountPress.onPressOut}
-          style={[styles.account, { borderRadius: 16, backgroundColor: theme.roles.locationWash }]}><VimaGlyph name="profile" color={theme.roles.control} /></Pressable></Animated.View> : null}
+          style={[styles.account, { borderRadius: 16, backgroundColor: '#FFFFFF1F' }]}><VimaGlyph name="profile" color="#FFFFFF" /></Pressable></Animated.View> : null}
       </View>
       <View style={styles.statusRow}>
         <DriverStatus icon="recenter" label={gps.label} tone={gps.tone} />
@@ -112,9 +119,9 @@ const styles = StyleSheet.create({
   context: { gap: t.spacing.scalePx[2], flexShrink: 1 },
   actionZone: { gap: t.spacing.scalePx[1], paddingTop: t.spacing.scalePx[2], borderTopWidth: t.borders.standardWidthPx,
     flexShrink: 0 },
-  headingRow: { padding: 12, borderRadius: 22, flexDirection: 'row', gap: 10, alignItems: 'center' },
+  headingRow: { overflow:'hidden',paddingHorizontal:10,paddingVertical:16, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center' },
   headingCopy: { flex: 1, alignItems: 'stretch', gap: t.spacing.scalePx[1] },
-  stateMark: { width: 6, minHeight: 52, borderRadius: t.radii.pillPx },
+  beacon: { position:'absolute',right:0,bottom:0,width:14,height:14,borderRadius:7,borderWidth:2,borderColor:'#123C38' },
   statusRow: { justifyContent: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.scalePx[1] },
   status: { minHeight: 36, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: t.spacing.scalePx[1],
     paddingHorizontal: t.spacing.scalePx[2], borderRadius: t.radii.pillPx },

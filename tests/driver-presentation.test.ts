@@ -28,6 +28,31 @@ const state = (availability: DriverState['availability']): DriverState => ({ acc
         coordinates: [place.coordinate, [-99.87, 19.8]] },
     } } } } : {}) });
 
+test('pending finish and cash keep retry visible without offering duplicate confirmations', async () => {
+  const h = createHarness({});
+  const { DriverLifecycleControls } = h.load('src/features/driver/DriverLifecycleControls.tsx');
+  const assignment = state('ASSIGNED').assignment!;
+  let retries = 0;
+  const render = (command: LifecycleCommand) => React.createElement(DriverLifecycleControls, {
+    assignment, section:'primary', pendingCommands:[command], busy:false, queued:1,
+    onSync:()=>{ retries++; }, onCommand:()=>assert.fail('duplicate command'),
+  });
+  assignment.state = 'IN_PROGRESS';
+  let tree!: ReactTestRenderer;
+  await act(async () => { tree = create(render({name:'finish',kind:'normal',finalTelemetrySequence:1})); });
+  try {
+    const buttons = () => tree.root.findAllByType('Pressable' as never);
+    assert.deepEqual(buttons().map(b=>b.props.accessibilityLabel),['Reintentar ahora']);
+    await act(async()=>buttons()[0]!.props.onPress());
+    assert.equal(retries,1);
+    assignment.state = 'PAYMENT_PENDING';
+    for (const name of ['cash_received','cash_problem'] as const) {
+      await act(async()=>tree.update(render({name})));
+      assert.deepEqual(buttons().map(b=>b.props.accessibilityLabel),['Reintentar ahora']);
+    }
+  } finally { await act(async()=>tree.unmount()); h.client.clear(); }
+});
+
 test('lifecycle controls share themes, emit typed actions and never fabricate confirmation', async () => {
   for (const themeName of ['light', 'dark'] as const) {
     const h = createHarness({}, { themeName });

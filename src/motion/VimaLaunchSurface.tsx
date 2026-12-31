@@ -1,7 +1,7 @@
 import { JourneyLoading } from './JourneyLoading';
-import { JourneyHorizon, useHorizonHeight } from './JourneyHorizon';
+import { JourneyBrand, JourneyHorizon, useHorizonHeight } from './JourneyHorizon';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence } from 'react-native-reanimated';
 import { visualTokens as t } from '../design/tokens';
 import { fadeTo } from './helpers';
@@ -52,9 +52,7 @@ export function VimaLaunchSurface({ ready: contentReady, active = true }: { read
     style={[styles.surface, { paddingBottom: horizon * 0.65, backgroundColor: theme.roles.background }, surfaceStyle]}>
     {showArt && <JourneyHorizon height={horizon} />}
     <Animated.View style={[styles.brand, brandStyle]}>
-      <Image source={theme.name === 'dark' ? require('../../assets/brand/vima_app_icon_final_1024.png')
-        : require('../../assets/brand/vima_header_lockup_final.png')} style={theme.name === 'dark' ? styles.darkLogo : styles.symbol}
-        resizeMode="contain" accessibilityLabel="Vima" />
+      <JourneyBrand />
     </Animated.View>
     <View style={styles.status}>
       {!ready && <JourneyLoading once active={active} label="Preparando el mapa…" />}
@@ -72,6 +70,4 @@ const styles = StyleSheet.create({
   continue: { minHeight: 48, padding: 12, justifyContent: 'center' },
   status: { minHeight: 56, alignItems: 'center', gap: 12 },
   brand: { width: 174, height: 56, alignItems: 'center', justifyContent: 'center' },
-  darkLogo: { width: 64, height: 64, borderRadius: 16 },
-  symbol: { width: '100%', height: '100%' },
 });

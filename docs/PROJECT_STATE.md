@@ -1,5 +1,14 @@
 # Estado real del proyecto
 
+## Identidad visual y cierre con conexión intermitente · 30 de diciembre de 2026
+
+- Inicio de la app, restauración y mapa comparten marca y paisaje día/noche. Se mantiene el splash nativo instalado. El acceso con Google y el recibo usan el paisaje en formato horizontal. Indicador Vima, ruta de espera sin porcentajes ficticios, pausas en segundo plano y compatibilidad con movimiento reducido.
+- Passenger muestra las acciones de mapa y alta de lugar juntas al elegir destino, una búsqueda con el Mustang, PIN junto al conductor y un recibo que separa el importe de los datos de recorrido. Capas conserva controles accesibles para tráfico e incidentes.
+- Driver comparte cabecera de viaje, atajos de voz y llegada con mayor contraste. Si ya se guardó un cierre, el envío de muestras deja de competir con él. El cobro sigue requiriendo acción expresa del conductor.
+- Ante respuesta perdida, el registro local coteja la asignación, tipo y secuencia de cierre con la liquidación del servidor. El cierre o la declaración de pago pendientes se reintentan en primer plano con conexión, a intervalos crecientes de 4 a 30 segundos. Se conservan las claves de operación. Sin cambios en tarifas, Gateway, esquema, credenciales ni dependencias.
+- 567 pruebas aprobadas, TypeScript, ESLint, worklets, splash y diff correctos. Hermes Android/iOS y aislamiento de ambos paquetes verificados.
+- Validación física pendiente en dos Android. Revisar arranque claro/oscuro y movimiento reducido, capas y PIN con texto grande, llegada, pérdida de señal durante el cierre, recuperación sin reiniciar y un único recibo de pago.
+
 ## Conducción y recogida · 30 de diciembre de 2026
 
 - Oferta con dos tramos disponibles. Centrar recupera ambos trazos con margen para el panel. Al confirmar se oculta el reintento hasta conocer el resultado.

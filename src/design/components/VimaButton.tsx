@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { VimaBusy } from '../../motion/JourneyLoading';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { semanticHaptics } from '../../motion/haptics';
 import type { HapticEvent } from '../../motion/hapticEvents';
@@ -58,8 +59,8 @@ export function VimaButton({ label, onPress, disabled = false, loading = false, 
           <VimaText variant={compact ? 'caption' : 'bodyMedium'} style={[styles.label, { color: labelColor }]}>{label}</VimaText>
         </Animated.View>
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.spinnerFrame, spinnerFade]}>
-          <ActivityIndicator accessible={false} animating={loading} color={labelColor} />
+          testID="button-progress" style={[styles.spinnerFrame, spinnerFade]}>
+          {loading && <VimaBusy color={labelColor} />}
         </Animated.View>
       </View>
     </Pressable>
@@ -67,7 +68,7 @@ export function VimaButton({ label, onPress, disabled = false, loading = false, 
 }
 const styles = StyleSheet.create({
   pressed: { opacity: 0.9, boxShadow: [] },
-  compact: { paddingHorizontal: t.spacing.scalePx[1] },
+  compact: { minHeight:44, paddingVertical:6, borderRadius:16, paddingHorizontal: t.spacing.scalePx[1] },
   button: { minHeight: t.components.buttonPrimary.heightPx, borderRadius: t.components.buttonPrimary.radiusPx,
     ...elevationStyle('level1', t.colors.carbon), justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: t.spacing.mobileHorizontalMarginPx, paddingVertical: t.spacing.scalePx[2] },
@@ -80,5 +81,5 @@ const styles = StyleSheet.create({
   disabledWash: { ...StyleSheet.absoluteFill, borderRadius: t.components.buttonPrimary.radiusPx },
   loadingFrame: { position: 'relative' },
   spinnerFrame: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  label: { textAlign: 'center', flexShrink: 1 },
+  label: { fontWeight:'600', textAlign: 'center', flexShrink: 1 },
 });
