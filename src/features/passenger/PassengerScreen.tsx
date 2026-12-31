@@ -60,6 +60,7 @@ import { IncidentCard } from './IncidentCard';
 import type { IncidentDetails } from '../../map/incidentDetails';
 import { SearchEntranceRegistry } from './searchEntrance';
 import { useApproach } from '../../map/useApproach';
+import { vehicleIllustration } from '../../design/components/vehicleIllustration';
 import { DestinationSummary, JourneyClosure, JourneyStatus } from './PassengerJourneySummary';
 
 export interface PassengerBoundaries {
@@ -80,6 +81,7 @@ export interface PassengerScreenProps {
   readonly boundaries: PassengerBoundaries;
   /** Disable only when the host already applies every safe-area inset. */
   readonly inset?: boolean;
+  readonly onOpenSavedPlacesHandled?: () => void;
 }
 
 const confirmationPillTop = 12;
@@ -92,7 +94,7 @@ const homeCardCrownTop = 40;
 const homeCardCrownHeight = panelGeometry.crownHeight;
 const homeShortcutSize = 44;
 
-export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }: PassengerScreenProps) {
+export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true, onOpenSavedPlacesHandled }: PassengerScreenProps) {
   const flow = usePassengerFlow(gateway);
   const theme = useVimaTheme();
   const presentation = usePassengerPresentation();
@@ -225,11 +227,14 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const assignment = (flow.phase === 'assigned' || flow.phase === 'completed') ? flow.trip?.assignment : undefined;
   const tripSample = flow.trip?.requestState === 'IN_PROGRESS' && flow.connection === 'online' ? assignment?.sample : undefined;
   const approaching = useApproach(flow.trip?.quote.route, tripSample?.coordinate, tripSample?.capturedAt, flow.trip?.quote.destination.coordinate);
-  const modelImage = assignment?.vehicle.name.trim().toLowerCase() === 'honda city 2020' &&
-    assignment.vehicle.color.trim().toLowerCase() === 'azul marino'
-    ? require('../../../assets/driver/honda-city-2020-blue.webp') as ImageSourcePropType : undefined;
+  const modelImage = assignment && vehicleIllustration(assignment.vehicle);
   const vehicleImage = boundaries.vehicleImage ?? modelImage;
   const homeNormal = flow.phase === 'home' && flow.field === null && flow.destination === null;
+  useFocusEffect(useCallback(() => {
+    if (!onOpenSavedPlacesHandled || !flow.activeReady) return;
+    if (homeNormal) setHomePanel('favorites');
+    onOpenSavedPlacesHandled();
+  }, [flow.activeReady, homeNormal, onOpenSavedPlacesHandled]));
   const navVisible = homeNormal;
   const navHeight = navVisible ? bottomNavigationHeight(bottomInset) : 0;
   const routingOnMap = !!gateway.routeComparison;

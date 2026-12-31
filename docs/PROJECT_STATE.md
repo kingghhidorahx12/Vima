@@ -1,5 +1,12 @@
 # Estado real del proyecto
 
+## Perfil, Cuenta Driver y actividad · 30 de diciembre de 2026
+
+- Perfil agrupa actividad, preferencias, permisos y sesión. Viajes y Pagos abren sus pantallas existentes. Lugares guardados abre el gestor de Casa, Trabajo y Favoritos desde el mapa tras recuperar el estado del pasajero. Al abrirlo no se crea un viaje ni se cambia su destino.
+- Cuenta Driver muestra la condición habilitada en el modo productivo, el estado de disponibilidad y la ilustración del Honda City solo cuando coincide modelo y color. Un acceso lleva al resumen de cobros. El recibo aparece antes de la valoración y la referencia de incidencia se puede copiar.
+- Siguen pendientes un contrato de edición del nombre que mantenga sincronizado el perfil de conductor, la cuenta vinculada visible, el registro de fotos verificadas y un canal de soporte para corrección de datos.
+- Suite final de 570 pruebas aprobada. TypeScript, lint de archivos afectados y diff correctos. Falta verificar las pantallas en Android físico.
+
 ## Recuperación de sesión y GPS de recogida · 30 de diciembre de 2026
 
 - Passenger recupera el viaje activo antes de adquirir GPS para una nueva recogida. Si está sin conexión, la pantalla explica la espera y la recuperación se reanuda al volver internet.

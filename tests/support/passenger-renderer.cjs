@@ -115,10 +115,10 @@ function createHarness(boundaryOverrides = {}, { reduced = false, insets = { top
   return { projection, animations, delays, repeats, cancellations, mounted, client, QueryClientProvider: query.QueryClientProvider,
     kv, nativeHeights, load,
     setAppState(state) { native.AppState.currentState = state; for (const listener of appStateListeners) listener(state); },
-    back: () => back?.(), async render(gateway) {
+    back: () => back?.(), async render(gateway, options = {}) {
     let tree;
     await renderer.act(async () => { tree = renderer.create(React.createElement(query.QueryClientProvider, { client },
-      React.createElement(Screen, { gateway, mapConfig: fakeMapConfig, boundaries })), { createNodeMock(element) {
+      React.createElement(Screen, { gateway, mapConfig: fakeMapConfig, boundaries, ...options })), { createNodeMock(element) {
         if (element.type === 'TextInput') { mounted.inputFocused = true; return {
           blur() { mounted.blur++; mounted.inputFocused = false; }, focus() { mounted.inputFocused = true; },
         }; }

@@ -233,16 +233,16 @@ function ActivityDetail({ item, view, onBack, onRate }: { onRate: Rate; item: Tr
       <DetailField label="Origen" value={item.origin} />
       <DetailField label="Destino" value={item.destination} />
     </AccessCard>
-    {view === "trips" && item.status === "COMPLETED" ? <RatingCard key={item.id} rating={item.rating} onRate={onRate} /> : null}
     {item.cash ? <Receipt cash={item.cash} /> : null}
+    {view === "trips" && item.status === "COMPLETED" ? <RatingCard key={item.id} rating={item.rating} onRate={onRate} /> : null}
   </AccessFrame>;
 }
 
-function DetailField({ label, value }: { label: string; value: string }) {
+function DetailField({ label, value, selectable }: { label: string; value: string; selectable?: boolean }) {
   const { roles } = useVimaTheme();
   return <View style={styles.field}>
     <VimaText variant="caption" style={{ color: roles.textSecondary }}>{label}</VimaText>
-    <VimaText variant="bodyMedium">{value}</VimaText>
+    <VimaText variant="bodyMedium" selectable={selectable}>{value}</VimaText>
   </View>;
 }
 
@@ -257,7 +257,7 @@ function Receipt({ cash }: { cash: CashReceipt }) {
     <View style={[styles.divider, { backgroundColor: roles.border }]} />
     <DetailField label="Distancia registrada" value={`${kilometers.format(cash.distanceMeters / 1000)} km`} />
     <DetailField label="Duración registrada" value={minutes ? `${minutes} min ${seconds} s` : `${seconds} s`} />
-    {cash.disputeId ? <DetailField label="Referencia de la incidencia" value={cash.disputeId} /> : null}
+    {cash.disputeId ? <DetailField label="Referencia de la incidencia" value={cash.disputeId} selectable /> : null}
   </AccessCard>;
 }
 

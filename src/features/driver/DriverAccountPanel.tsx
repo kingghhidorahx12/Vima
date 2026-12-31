@@ -2,11 +2,12 @@ import { RideAlerts } from '../auth/RideAlerts';
 import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { MatchingClient } from '../../services/matching/client';
+import { vehicleIllustration } from '../../design/components/vehicleIllustration';
 import { driverPresentation } from './driverPresentation';
 import { cashActivity, fuelCostMinor, type CashFilter } from './cashActivity';
 import { JourneyLoading } from '../../motion/JourneyLoading';
-import { useCallback, useState } from 'react';
-import { BackHandler, Pressable, TextInput, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { BackHandler, Image, Pressable, TextInput, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { VimaText } from '../../design/primitives';
 import { VimaButton } from '../../design/components/VimaButton';
@@ -25,11 +26,14 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
     return () => subscription.remove();
   }, [onClose]));
+  const scroll = useRef<ScrollView>(null);
+  const cashOffset = useRef(0);
   const profile = state.profile; const initials = profile.driver.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  const modelImage = vehicleIllustration(profile.vehicle);
   const card = { backgroundColor: theme.roles.elevatedSurface, borderColor: theme.roles.border };
   return <ElementEntrance testID="driver-account-panel" timing={motionTimings.state}
     style={[styles.page, { backgroundColor: theme.roles.background }]}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <VimaText variant="h2" style={{textAlign:"center"}}>Mi cuenta de conductor</VimaText>
       <View style={[styles.card, card]}>
         <HorizonBanner /><View style={{alignItems:"center",gap:8}}><View style={[styles.avatar, { backgroundColor: theme.roles.positiveWash }]}>
@@ -37,13 +41,21 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
           <View style={{alignItems:"center"}}><VimaText variant="h3" style={{textAlign:"center"}}>{profile.driver.name}</VimaText>
             <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>{profile.driver.rating == null ? 'Nuevo conductor · Sin valoraciones' : `Calificación ${profile.driver.rating}`}</VimaText></View></View>
       </View>
+      {cashClient && accountId ? <VimaButton secondary compact icon="payment" label="Ver mis cobros"
+        onPress={() => scroll.current?.scrollTo({ y: cashOffset.current, animated: !policy.reducedMotion })} /> : null}
       <View style={[styles.card, card]}><View style={styles.identity}><VimaGlyph name="car" color={theme.roles.control} />
         <VimaText variant="bodyMedium">Mi vehículo</VimaText></View>
-        <VimaText variant="caption" style={{color:theme.roles.textSecondary}}>Último estado · {driverPresentation(state).title}</VimaText>
+        {modelImage && <View style={styles.vehicleArt}>
+          <Image source={modelImage} resizeMode="contain" accessibilityLabel="Ilustración del modelo del vehículo" style={styles.model} />
+          <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ilustración del modelo</VimaText>
+        </View>}
+        {cashClient && accountId && <VimaText variant="bodySmall" style={{ color: theme.roles.positiveStrong }}>Cuenta habilitada para conducir</VimaText>}
+        <VimaText variant="caption" style={{color:theme.roles.textSecondary}}>Disponibilidad · {driverPresentation(state).title}</VimaText>
         <VimaText variant="bodySmall">{profile.vehicle.name} · {profile.vehicle.color}</VimaText>
         <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText></View>
       {cashClient && accountId ? <RideAlerts owner={accountId} /> : null}
-      {cashClient && accountId ? <View style={[styles.card, card]}><CashHistory key={accountId} accountId={accountId} client={cashClient} /></View> : null}
+      {cashClient && accountId ? <View onLayout={event => { cashOffset.current = event.nativeEvent.layout.y; }}
+        style={[styles.card, card]}><CashHistory key={accountId} accountId={accountId} client={cashClient} /></View> : null}
       <View style={[styles.card, card]}><VimaText variant="bodyMedium">Ajustes</VimaText>
         <VimaButton secondary icon={control.name === 'dark' ? 'sun' : 'moon'} label={control.name === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'} onPress={control.toggleTheme} />
         <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>
@@ -57,6 +69,8 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
 }
 const styles = StyleSheet.create({ page: { flex: 1, padding: 16, gap: 12 }, content: { gap: 16, paddingVertical: 8 },
   fill: { flex: 1 }, card: { ...passengerSurfaces.card, padding: 16, gap: 12 }, identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vehicleArt: { alignItems: 'center', gap: 4 },
+  model: { width: '86%', height: 130 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });
 

@@ -1,13 +1,13 @@
 import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { JourneyLoading } from '../../motion/JourneyLoading';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
 import { VimaText } from '../../design/primitives';
 import { VimaButton } from '../../design/components/VimaButton';
-import { VimaGlyph } from '../../design/components/VimaGlyph';
+import { VimaGlyph, type VimaGlyphName } from '../../design/components/VimaGlyph';
 import { useVimaTheme, useVimaThemeControl } from '../../design/themes';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { productAuthClient, ProductAuthClientError, type ProductAccount } from '../../services/auth/productSession';
@@ -67,7 +67,15 @@ export function ProductAccountScreen() {
           <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Cuenta de pasajero</VimaText></View>
       </View>
     </AccessCard>
-    <VimaText variant="h3" style={{textAlign:"center"}}>Ajustes</VimaText>
+    <ProfileSection title="Tu actividad">
+      <ProfileLink icon="clock" title="Viajes" detail="Historial y valoraciones" disabled={busy}
+        onPress={() => router.replace('/trips' as Href)} />
+      <ProfileLink icon="payment" title="Pagos" detail="Recibos de efectivo" disabled={busy}
+        onPress={() => router.replace('/payments' as Href)} />
+      <ProfileLink icon="star" title="Lugares guardados" detail="Edita Casa, Trabajo y Favoritos" disabled={busy}
+        onPress={() => router.dismissTo({ pathname: '/passenger', params: { panel: 'saved' } } as Href)} />
+    </ProfileSection>
+    <VimaText variant="h3" accessibilityRole="header" style={styles.heading}>Preferencias</VimaText>
     <AccessCard>
       <AccessAction label="Cambiar apariencia" disabled={busy} onPress={control.toggleTheme} style={styles.row}>
         <VimaGlyph name={control.name === 'dark' ? 'sun' : 'moon'} color={theme.roles.control} />
@@ -83,6 +91,12 @@ export function ProductAccountScreen() {
           </VimaText></View></View>
     </AccessCard>
     <RideAlerts owner={account.accountId} />
+    <ProfileSection title="Permisos">
+      <ProfileLink icon="recenter" title="Ajustes del dispositivo" detail="Ubicación y notificaciones de Vima" disabled={busy}
+        onPress={() => { void Linking.openSettings().catch(() =>
+          Alert.alert('Ajustes de Vima', 'Abre Ajustes del dispositivo y busca Vima en Aplicaciones.')); }} />
+    </ProfileSection>
+    <VimaText variant="h3" accessibilityRole="header" style={styles.heading}>Cuenta y sesión</VimaText>
     <AccessCard>{canDrive ? <AccessAction label="Cambiar a modo conductor" disabled={busy || confirmLogout} onPress={() => {
       router.dismissAll(); router.replace('/driver' as Href);
     }} style={styles.row}>
@@ -104,7 +118,33 @@ export function ProductAccountScreen() {
     <AboutVima />
   </AccessFrame>;
 }
-const styles = StyleSheet.create({ fill: { flex: 1 }, identity: { alignItems: "center", gap: 8 },
+function ProfileSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return <>
+    <VimaText variant="h3" accessibilityRole="header" style={styles.heading}>{title}</VimaText>
+    <AccessCard>{children}</AccessCard>
+  </>;
+}
+
+function ProfileLink({ icon, title, detail, disabled, onPress }: {
+  icon: VimaGlyphName; title: string; detail: string; disabled: boolean; onPress: () => void;
+}) {
+  const { roles } = useVimaTheme();
+  return <AccessAction label={title} onPress={onPress} disabled={disabled} style={styles.row}>
+    <View style={[styles.shortcutIcon, { backgroundColor: roles.positiveWash }]}>
+      <VimaGlyph name={icon} color={roles.positiveStrong} />
+    </View>
+    <View style={styles.fill}>
+      <VimaText variant="bodyMedium">{title}</VimaText>
+      <VimaText variant="bodySmall" style={{ color: roles.textSecondary }}>{detail}</VimaText>
+    </View>
+    <VimaGlyph name="chevron" color={roles.controlMuted} />
+  </AccessAction>;
+}
+
+const styles = StyleSheet.create({
+  heading: {textAlign:'center'},
+  shortcutIcon:{width:40,height:40,borderRadius:14,alignItems:'center',justifyContent:'center'},
+  fill: { flex: 1 }, identity: { alignItems: "center", gap: 8 },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }, divider: { height: 1 },
 });

@@ -265,7 +265,16 @@ test('account shows real name, theme setting and confirmed product logout; unsup
     assert.match(info, /Acerca de Vima/); assert.match(info, /Versión del APK · 2\.3\.4/);
     assert.match(info, /Desarrollo/); assert.doesNotMatch(info, /última versión/i);
     const labels = tree.root.findByType('ScrollView' as never).findAllByType('Pressable' as never).map(n => n.props.accessibilityLabel);
-    assert.equal(labels.some(label => /foto|editar|pago|soporte|conductor/i.test(label ?? '')), false);
+    assert.equal(labels.some(label => /foto|editar perfil|soporte|conductor/i.test(label ?? '')), false);
+    for (const [label, route] of [['Viajes', '/trips'], ['Pagos', '/payments']] as const) {
+      const shortcut = tree.root.findByType('ScrollView' as never).findAllByType('Pressable' as never)
+        .find(node => node.props.accessibilityLabel === label);
+      assert.ok(shortcut);
+      await h.act(async () => shortcut.props.onPress());
+      assert.deepEqual(h.calls.at(-1), ['replace', route]);
+    }
+    await h.act(async () => button(tree, 'Lugares guardados').props.onPress());
+    assert.deepEqual(h.calls.at(-1), ['dismissTo', { pathname: '/passenger', params: { panel: 'saved' } }]);
     await h.act(async () => button(tree, 'Cambiar apariencia').props.onPress()); assert.ok(h.calls.some((c: unknown[]) => c[0] === 'theme'));
     await h.act(async () => button(tree, 'Cerrar sesión').props.onPress()); assert.equal(loggedOut, 0);
     await h.act(async () => button(tree, 'Confirmar cierre de sesión').props.onPress());

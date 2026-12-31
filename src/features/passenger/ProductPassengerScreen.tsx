@@ -28,7 +28,11 @@ interface ProductPassengerSession { api: ApiClient; identity: MatchingIdentity;
   auth: ReturnType<typeof productAuthClient>; generation: number }
 
 /** Product account bootstrap. QA credentials remain behind LiveAccountGate. */
-export default function ProductPassengerScreen() {
+interface PassengerEntryOptions {
+  onOpenSavedPlacesHandled?: () => void;
+}
+
+export default function ProductPassengerScreen({ onOpenSavedPlacesHandled }: PassengerEntryOptions = {}) {
   const router = useRouter();
   const [session, setSession] = useState<ProductPassengerSession>();
   const [stage, setStage] = useState<'account' | 'identity'>('account');
@@ -88,13 +92,13 @@ export default function ProductPassengerScreen() {
     void Promise.resolve().then(() => { if (mounted) return connect(); });
     return () => { mounted = false; cancelConnect(); };
   }, [cancelConnect, connect]);
-  if (session) return <ProductSessionBoundary session={session} />;
+  if (session) return <ProductSessionBoundary session={session} onOpenSavedPlacesHandled={onOpenSavedPlacesHandled} />;
   return <RestorationSurface stage={stage} error={error}
     onRetry={!busy ? () => { void connect(); } : undefined} onBack={() => { cancelConnect(); router.replace('/auth' as Href); }} />;
 }
 
 /** Invalidating auth removes the protected subtree before navigation effects run. */
-function ProductSessionBoundary({ session }: { session: ProductPassengerSession }) {
+function ProductSessionBoundary({ session, onOpenSavedPlacesHandled }: PassengerEntryOptions & { session: ProductPassengerSession }) {
   const state = useSyncExternalStore(session.auth.subscribe, session.auth.getSnapshot, session.auth.getSnapshot);
   const router = useRouter();
   const [cache] = useState(() => new QueryClient({ defaultOptions: { mutations: { retry: false } } }));
@@ -109,11 +113,11 @@ function ProductSessionBoundary({ session }: { session: ProductPassengerSession 
       : state.reason === 'storage' ? '/auth?notice=session_storage' : '/auth') as Href);
   }, [valid, state.status, state.reason, router, cache]);
   useEffect(() => () => { void cache.cancelQueries(); cache.clear(); }, [cache]);
-  return valid ? <QueryClientProvider client={cache}><SharedPoints api={session.api}><AuthenticatedPassenger session={session} /></SharedPoints></QueryClientProvider>
+  return valid ? <QueryClientProvider client={cache}><SharedPoints api={session.api}><AuthenticatedPassenger session={session} onOpenSavedPlacesHandled={onOpenSavedPlacesHandled} /></SharedPoints></QueryClientProvider>
     : <RestorationSurface closing={state.reason === 'logout'} />;
 }
 
-function AuthenticatedPassenger({ session }: { session: ProductPassengerSession }) {
+function AuthenticatedPassenger({ session, onOpenSavedPlacesHandled }: PassengerEntryOptions & { session: ProductPassengerSession }) {
   useRideAlerts(session.identity.accountId);
   const router = useRouter();
   const [scope] = useState(() => productRoleApi(session.api, () => session.auth.getSnapshot().generation === session.generation &&
@@ -125,7 +129,7 @@ function AuthenticatedPassenger({ session }: { session: ProductPassengerSession 
       mobilePersonalPlaces, mobileInstallationId, process.env.EXPO_PUBLIC_VIMA_API_BASE_URL,
       { matching: createMatchingClient(scope.api, { context: 'passenger' }), accountId: session.identity.accountId, available: session.identity.matchingAvailable, compareRoutes: true });
   });
-  return <PassengerScreen gateway={gateway} mapConfig={passengerMapConfig} boundaries={{ call() {}, safety() {},
+  return <PassengerScreen gateway={gateway} mapConfig={passengerMapConfig} onOpenSavedPlacesHandled={onOpenSavedPlacesHandled} boundaries={{ call() {}, safety() {},
     tripSafety: trip => {
       const message = tripSummary(trip);
       if (!message) return;

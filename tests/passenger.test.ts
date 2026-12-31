@@ -1172,6 +1172,28 @@ test('Home previews a destination and keeps full details, saved slots and direct
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }
 });
 
+test('Profile opens the existing saved places manager without setting a trip destination', async () => {
+  const fixture = createPassengerFixtureGateway(clock);
+  const h = createHarness();
+  let handled = 0;
+  const tree: ReactTestRenderer = await h.render(fixture.gateway, {
+    onOpenSavedPlacesHandled: () => { handled++; },
+  });
+  try {
+    await settle(h);
+    assert.equal(handled, 1);
+    assert.ok(text(tree).includes('Agregar favorito'));
+    assert.ok(text(tree).includes('Casa'));
+    assert.ok(text(tree).includes('Trabajo'));
+    assert.equal(nativeNode(tree, 'PassengerMapContent').props.destination, null);
+    await h.act(async () => press(tree, 'Volver'));
+    assert.ok(text(tree).includes('¿A dónde vamos?'));
+    assert.equal(handled, 1);
+  } finally {
+    await h.act(async () => tree.unmount()); h.client.clear(); fixture.controls.dispose();
+  }
+});
+
 test('Casa and Trabajo reuse current location and reverse address through the existing saved-slot path', async () => {
   const fixture = createPassengerFixtureGateway(clock);
   const h = createHarness();
