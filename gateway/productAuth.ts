@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { durableJson } from './durableJson.ts';
 import { parseDriverAdmin, validDriverPermission, type DriverPermission } from './driverAuthority.ts';
 import { join } from 'node:path';
@@ -191,6 +191,10 @@ export function createProductAuth(options: ProductAuthOptions) {
     if (!session || !user) throw new ProductAuthError(401, 'unauthorized');
     return { session, user };
   };
+  const accountView = (user: User) => ({
+    accountId: user.accountId, displayName: user.name, capabilities: capabilities(user),
+    ...(user.googleHash ? { signInProvider: 'google' as const } : { signInProvider: 'phone' as const }),
+  });
   const issue = async (next: State, user: User) => {
     const accessToken = token(); const refreshToken = token(); const created = now(); const id = randomUUID();
     next.sessions = next.sessions.filter(item => !item.revokedAt && item.refreshExpiresAt > created);
@@ -410,7 +414,82 @@ export function createProductAuth(options: ProductAuthOptions) {
     },
     async me(header: string | undefined) {
       await ready; const { user } = accessSession(header);
-      return { accountId: user.accountId, displayName: user.name, capabilities: capabilities(user) };
+      return accountView(user);
+    },
+    async updateDisplayName(header: string | undefined, input: unknown) {
+      await ready;
+      const body = fields(input, ['name']);
+      const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+      if (name.length < 2 || name.length > 100 || /[\u0000-\u001f<>]/.test(name))
+        throw new ProductAuthError(400, 'invalid_name');
+      return run(async () => {
+        const { user } = accessSession(header);
+        if (user.name === name) return accountView(user);
+        const next = structuredClone(state);
+        const updated = next.users.find(item => item.accountId === user.accountId)!;
+        updated.name = name;
+        if (updated.driver) {
+          const profile = updated.driver.profile;
+          updated.driver = { ...updated.driver, profile: { ...profile, driver: { ...profile.driver, name } } };
+        }
+        await save(next);
+        return accountView(updated);
+      });
+    },
+    async requestVehicleCorrection(header: string | undefined, input: unknown) {
+      await ready;
+      const body = fields(input, ['details']);
+      const details = typeof body.details === 'string' ? body.details.trim().replace(/\s+/g, ' ') : '';
+      if (details.length < 5 || details.length > 500 || /[\u0000-\u001f<>]/.test(details))
+        throw new ProductAuthError(400, 'invalid_vehicle_correction');
+      return run(async () => {
+        const { user } = accessSession(header);
+        if (!capabilities(user).includes('driver')) throw new ProductAuthError(403, 'driver_not_authorized');
+        const queue = join(options.runtimeDir, 'vehicle-corrections');
+        const filename = join(queue, user.accountId + '.json');
+        await mkdir(queue, { recursive: true, mode: 0o700 });
+        const current = await readFile(filename, 'utf8').then(raw => JSON.parse(raw) as { id: string; details: string; createdAt: number },
+          error => { if (error.code !== 'ENOENT') throw error; return undefined; });
+        if (current?.details === details) return { id: current.id };
+        if (current && now() - current.createdAt < 60_000) throw new ProductAuthError(429, 'vehicle_correction_recent');
+        const id = randomUUID();
+        await durableJson(filename, { id, accountId: user.accountId, details, createdAt: now() });
+        return { id };
+      });
+    },
+    async latestVehicleCorrection(header: string | undefined) {
+      await ready;
+      const { user } = accessSession(header);
+      if (!capabilities(user).includes('driver')) throw new ProductAuthError(403, 'driver_not_authorized');
+      const filename = join(options.runtimeDir, 'vehicle-corrections', user.accountId + '.json');
+      return readFile(filename, 'utf8').then(raw => ({ id: (JSON.parse(raw) as { id: string }).id }),
+        error => { if (error.code !== 'ENOENT') throw error; return { id: null }; });
+    },
+    async driverVehiclePhoto(header: string | undefined) {
+      await ready;
+      const { user } = accessSession(header);
+      if (!capabilities(user).includes('driver')) throw new ProductAuthError(403, 'driver_not_authorized');
+      const plate = user.driver!.profile.vehicle.plate.toUpperCase().replace(/[\s-]/g, '');
+      if (!/^[A-Z0-9]{3,12}$/.test(plate)) return { jpeg: null };
+      const directory = join(options.runtimeDir, 'vehicle-photos', user.accountId);
+      const filename = join(directory, plate + '.jpg');
+      const readPhoto = (path: string | URL) => readFile(path).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+      let photo = await readPhoto(filename);
+      if (!photo && user.accountId === options.driverPilotAccountId) {
+        // A private deploy may seed the verified pilot photo once. The volume wins on later deploys.
+        const seed = await readPhoto(new URL('./private-media/' + plate + '.jpg', import.meta.url));
+        if (seed && seed.length <= 384_000 && seed[0] === 0xff && seed[1] === 0xd8) {
+          await mkdir(directory, { recursive: true, mode: 0o700 });
+          await writeFile(filename, seed, { flag: 'wx', mode: 0o600 }).catch(error => {
+            if (error.code !== 'EEXIST') throw error;
+          });
+          photo = await readPhoto(filename);
+        }
+      }
+      return { jpeg: photo && photo.length <= 384_000 && photo[0] === 0xff && photo[1] === 0xd8 ? photo.toString('base64') : null };
     },
     async handle(request: IncomingMessage, path: string, read: () => Promise<unknown>, reply: (status: number, body: unknown) => void) {
       await ready;
@@ -425,6 +504,18 @@ export function createProductAuth(options: ProductAuthOptions) {
       if (request.method === 'POST' && path === '/v1/auth/register') { reply(201, await this.register(await read())); return true; }
       if (request.method === 'POST' && path === '/v1/auth/refresh') { reply(200, await this.refresh(await read())); return true; }
       if (request.method === 'POST' && path === '/v1/auth/logout') { reply(200, await this.logout(request.headers.authorization)); return true; }
+      if (request.method === 'POST' && path === '/v1/auth/profile/name') {
+        reply(200, await this.updateDisplayName(request.headers.authorization, await read())); return true;
+      }
+      if (request.method === 'POST' && path === '/v1/auth/vehicle/correction') {
+        reply(200, await this.requestVehicleCorrection(request.headers.authorization, await read())); return true;
+      }
+      if (request.method === 'GET' && path === '/v1/auth/vehicle/correction') {
+        reply(200, await this.latestVehicleCorrection(request.headers.authorization)); return true;
+      }
+      if (request.method === 'GET' && path === '/v1/auth/vehicle/photo') {
+        reply(200, await this.driverVehiclePhoto(request.headers.authorization)); return true;
+      }
       if (request.method === 'GET' && path === '/v1/auth/me') { reply(200, await this.me(request.headers.authorization)); return true; }
       return false;
     },

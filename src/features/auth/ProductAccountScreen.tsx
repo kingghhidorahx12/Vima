@@ -1,7 +1,7 @@
 import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { JourneyLoading } from '../../motion/JourneyLoading';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Storage from 'expo-sqlite/kv-store';
@@ -21,6 +21,11 @@ export function ProductAccountScreen() {
   const control = useVimaThemeControl(); const policy = useMotionPolicy();
   const [account, setAccount] = useState<ProductAccount>(); const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0); const [busy, setBusy] = useState(false);
+  const [nameDraft, setNameDraft] = useState<string>();
+  const [nameError, setNameError] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const nameSave = useRef<AbortController | null>(null);
+  useEffect(() => () => nameSave.current?.abort(), []);
   const [confirmLogout, setConfirmLogout] = useState(false); const lock = useRef(false);
   useEffect(() => {
     let active = true; const controller = new AbortController();
@@ -49,6 +54,25 @@ export function ProductAccountScreen() {
     client.clear(); router.dismissAll();
     router.replace(unconfirmed ? '/auth?notice=local_logout' as Href : '/auth' as Href);
   };
+  const saveName = async () => {
+    if (nameSave.current || nameDraft === undefined || !account) return;
+    const name = nameDraft.trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 100 || /[\u0000-\u001f<>]/.test(name)) {
+      setNameError('Escribe un nombre válido de entre 2 y 100 caracteres.');
+      return;
+    }
+    const controller = new AbortController();
+    nameSave.current = controller;
+    setNameError(''); setSavingName(true);
+    try {
+      const updated = await productAuthClient().updateDisplayName(name, controller.signal);
+      if (!controller.signal.aborted) { setAccount(updated); setNameDraft(undefined); }
+    } catch {
+      if (!controller.signal.aborted) setNameError('No pudimos confirmar el cambio. Reintenta con el mismo nombre.');
+    } finally {
+      if (!controller.signal.aborted) { nameSave.current = null; setSavingName(false); }
+    }
+  };
   if (!account) return <AccessFrame title="Mi perfil" passengerTab="Perfil">
     {error ? <><AccessNotice>{error}</AccessNotice><VimaButton label="Reintentar" onPress={() => {
       setError(''); setAttempt(value => value + 1);
@@ -64,8 +88,21 @@ export function ProductAccountScreen() {
           <VimaText variant="h2" style={{ color: theme.roles.positiveStrong }}>{initials}</VimaText>
         </View>
         <View style={{alignItems:"center"}}><VimaText variant="h3" style={{textAlign:"center"}}>{account.displayName}</VimaText>
-          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Cuenta de pasajero</VimaText></View>
+          <VimaText variant="bodySmall" style={{ color: theme.roles.textSecondary }}>Cuenta de pasajero</VimaText>
+          {account.signInProvider && <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>
+            {account.signInProvider === 'google' ? 'Google vinculado' : 'Cuenta vinculada por teléfono'}
+          </VimaText>}
+        </View>
       </View>
+      {nameDraft === undefined ? <VimaButton secondary compact label="Editar nombre" disabled={busy || confirmLogout}
+        onPress={() => { setNameDraft(account.displayName); setNameError(''); }} /> : <>
+        <VimaText variant="caption">Nombre visible en Vima</VimaText>
+        <TextInput accessibilityLabel="Nombre visible en Vima" value={nameDraft} onChangeText={setNameDraft} editable={!savingName}
+          autoCapitalize="words" maxLength={100} style={[styles.input, {color:theme.roles.textPrimary,borderColor:theme.roles.border}]} />
+        {nameError && <AccessNotice>{nameError}</AccessNotice>}
+        <VimaButton label="Guardar nombre" loading={savingName} onPress={() => { void saveName(); }} />
+        <VimaButton secondary compact label="Cancelar edición" disabled={savingName} onPress={() => setNameDraft(undefined)} />
+      </>}
     </AccessCard>
     <ProfileSection title="Tu actividad">
       <ProfileLink icon="clock" title="Viajes" detail="Historial y valoraciones" disabled={busy}
@@ -97,7 +134,7 @@ export function ProductAccountScreen() {
           Alert.alert('Ajustes de Vima', 'Abre Ajustes del dispositivo y busca Vima en Aplicaciones.')); }} />
     </ProfileSection>
     <VimaText variant="h3" accessibilityRole="header" style={styles.heading}>Cuenta y sesión</VimaText>
-    <AccessCard>{canDrive ? <AccessAction label="Cambiar a modo conductor" disabled={busy || confirmLogout} onPress={() => {
+    <AccessCard>{canDrive ? <AccessAction label="Cambiar a modo conductor" disabled={busy || confirmLogout || savingName} onPress={() => {
       router.dismissAll(); router.replace('/driver' as Href);
     }} style={styles.row}>
       <VimaGlyph name="car" color={theme.roles.positiveStrong} />
@@ -113,7 +150,7 @@ export function ProductAccountScreen() {
       <VimaText variant="bodySmall">Podrás volver a entrar con la misma cuenta.</VimaText>
       <VimaButton danger label="Confirmar cierre de sesión" loading={busy} onPress={() => { void logout(); }} />
       <VimaButton secondary label="Conservar sesión" disabled={busy} onPress={() => setConfirmLogout(false)} />
-    </AccessCard> : <VimaButton secondary danger label="Cerrar sesión" onPress={() => setConfirmLogout(true)} />}
+    </AccessCard> : <VimaButton secondary danger label="Cerrar sesión" disabled={savingName} onPress={() => setConfirmLogout(true)} />}
     {error ? <AccessNotice>{error}</AccessNotice> : null}
     <AboutVima />
   </AccessFrame>;
@@ -142,6 +179,7 @@ function ProfileLink({ icon, title, detail, disabled, onPress }: {
 }
 
 const styles = StyleSheet.create({
+  input: {minHeight:48,borderWidth:1,borderRadius:12,paddingHorizontal:12,fontSize:16},
   heading: {textAlign:'center'},
   shortcutIcon:{width:40,height:40,borderRadius:14,alignItems:'center',justifyContent:'center'},
   fill: { flex: 1 }, identity: { alignItems: "center", gap: 8 },

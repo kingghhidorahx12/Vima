@@ -2,6 +2,23 @@
  * Input JSON via stdin; credentials come only from the container environment. */
 const { Buffer } = require('node:buffer');
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === 'vehicle-corrections') {
+    const { join } = require('node:path');
+    const { readdir, readFile } = require('node:fs/promises');
+    const runtime = process.env.VIMA_GEO_RUNTIME_DIR;
+    if (!runtime?.startsWith('/data/')) throw new Error('The Gateway volume was not found.');
+    const directory = join(runtime, 'vehicle-corrections');
+    const files = await readdir(directory).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return [];
+    });
+    const rows = [];
+    for (const file of files) {
+      if (/^[0-9a-f-]{36}\.json$/.test(file)) rows.push(JSON.parse(await readFile(join(directory, file), 'utf8')));
+    }
+    process.stdout.write(JSON.stringify(rows) + '\n');
+    return;
+  }
   if (process.argv.length > 3 || process.argv[2] && !['status','operations','rollback-passenger-auth'].includes(process.argv[2])) throw new Error('Unknown administration command.');
   const secret = process.env.VIMA_DRIVER_ADMIN_SECRET;
   if (!secret || secret.length < 32) throw new Error('Driver administration is not configured in this container.');

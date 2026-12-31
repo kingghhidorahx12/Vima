@@ -140,6 +140,14 @@ test('only exact product auth methods are routed publicly; matching remains bear
     const registered = await call('/v1/auth/register', 'POST', { registrationToken: verified.body.registrationToken, name: 'Pasajera QA' });
     assert.equal(registered.status, 201); const access = registered.body.session.accessToken as string;
     assert.equal((await call('/v1/auth/me', 'GET', undefined, access)).body.capabilities[0], 'passenger');
+    assert.equal((await call('/v1/auth/profile/name', 'POST', {name:'Nombre Nuevo'})).status,401);
+    const changed = await call('/v1/auth/profile/name','POST',{name:'Nombre Nuevo'},access);
+    assert.equal(changed.status,200);
+    assert.equal(changed.body.displayName,'Nombre Nuevo');
+    assert.equal(changed.body.accountId,registered.body.session.accountId);
+    assert.equal((await call('/v1/auth/me','GET',undefined,access)).body.displayName,'Nombre Nuevo');
+    assert.equal((await call('/v1/auth/vehicle/photo','GET',undefined,access)).status,403);
+    assert.equal((await call('/v1/auth/vehicle/correction','POST',{details:'Cambiar datos'},access)).status,403);
     const catalogPath='/v1/geospatial/catalog-points';
     assert.equal((await call(catalogPath)).status,401);
     assert.equal((await call(catalogPath+'?version=2')).status,401);

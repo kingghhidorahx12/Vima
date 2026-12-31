@@ -26,8 +26,8 @@ import { useDriverMap } from '../../features/driver/useDriverMap';
 import { createDriverLocationSession, type DriverLocationStopReason } from '../../dev/driver/locationSession';
 import { driverOperationId } from '../../services/matching/operationId';
 
-export function DriverSurface({ navigate, client, accountId, available, product, restricted, onLeave, onSession }: { navigate?: import('../../services/geospatial/client').GeospatialClient['route']; client: MatchingClient; accountId: string;
-  available: boolean; product?: boolean; restricted?: boolean; onLeave?: () => void; onSession?: () => void }) {
+export function DriverSurface({ navigate, client, accountId, available, product, restricted, profileApi, onLeave, onSession }: { navigate?: import('../../services/geospatial/client').GeospatialClient['route']; client: MatchingClient; accountId: string;
+  available: boolean; product?: boolean; restricted?: boolean; profileApi?: import('../../services/api/client').ApiClient; onLeave?: () => void; onSession?: () => void }) {
   const theme = useVimaTheme();
   const queryClient = useQueryClient(); const key = ['driver', accountId];
   const state = useQuery({ queryKey: key, queryFn: ({ signal }) => client.driver(signal), enabled: available, retry: false,
@@ -230,7 +230,7 @@ export function DriverSurface({ navigate, client, accountId, available, product,
       <VimaButton secondary compact icon="shield" label="Seguridad" onPress={onSafety} />
     </View>}
     {accountOpen && data ? <View testID="driver-account-overlay" style={styles.account} accessibilityViewIsModal>
-      <DriverAccountPanel key={accountId} accountId={accountId} cashClient={product && !restricted ? client : undefined} state={data} onClose={closeAccount} onLeave={onLeave} onSession={onSession} /></View> : null}
+      <DriverAccountPanel key={accountId} accountId={accountId} cashClient={product && !restricted ? client : undefined} state={data} profileApi={restricted ? undefined : profileApi} onClose={closeAccount} onLeave={onLeave} onSession={onSession} /></View> : null}
     </View></KeyboardAvoidingView></SafeAreaView>;
 }
 const styles = StyleSheet.create({ account: { ...StyleSheet.absoluteFill, zIndex: 30 }, fill: { flex: 1 }, dragArea: { height: 24, alignItems: 'center', justifyContent: 'center' },

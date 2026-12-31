@@ -5,7 +5,8 @@ import { RequestTimeoutError, withCancellation, withDeadline } from '../api/dead
 export const PRODUCT_SESSION_STORAGE_KEY = 'vima.product-session.v1';
 export interface ProductSession { accountId: string; displayName: string; capabilities: readonly ProductCapability[];
   accessToken: string; refreshToken: string; accessExpiresAt: number }
-export interface ProductAccount { accountId: string; displayName: string; capabilities: readonly ProductCapability[] }
+export interface ProductAccount { accountId: string; displayName: string; capabilities: readonly ProductCapability[];
+  signInProvider?: 'google' | 'phone'; }
 interface ProductSessionStorage { read(): Promise<string | null>; write(value: string): Promise<void>; clear(): Promise<void> }
 const secureStorage: ProductSessionStorage = {
   async read() { const store = await import('expo-secure-store'); return store.getItemAsync(PRODUCT_SESSION_STORAGE_KEY,
@@ -16,6 +17,14 @@ const secureStorage: ProductSessionStorage = {
     { keychainAccessible: store.WHEN_UNLOCKED_THIS_DEVICE_ONLY }); },
 };
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+function accountValue(raw: unknown): ProductAccount {
+  if (!object(raw) || typeof raw.accountId !== 'string' || typeof raw.displayName !== 'string' ||
+      !validProductCapabilities(raw.capabilities)) throw new ProductAuthClientError(502, 'invalid_auth_response');
+  const signInProvider = raw.signInProvider === 'google' || raw.signInProvider === 'phone' ? raw.signInProvider : undefined;
+  return { accountId: raw.accountId, displayName: raw.displayName, capabilities: [...raw.capabilities],
+    ...(signInProvider ? { signInProvider } : {}) };
+}
+
 function sessionValue(value: unknown, now: number, allowExpiredAccess = false): ProductSession {
   if (!object(value) || typeof value.accountId !== 'string' || !/^[0-9a-f-]{36}$/.test(value.accountId) ||
     typeof value.displayName !== 'string' || !value.displayName.trim() || !validProductCapabilities(value.capabilities) || typeof value.accessToken !== 'string' ||
@@ -293,12 +302,7 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
       try {
         // Retry only the read itself. Token rotation, storage and writes never enter this retry.
         const readAccount = (timeoutMs?: number) => api.request({ path: '/v1/auth/me', method: 'GET', signal,
-          ...(timeoutMs ? { timeoutMs } : {}), decode: raw => {
-          if (!object(raw) || typeof raw.accountId !== 'string' || typeof raw.displayName !== 'string' ||
-            !validProductCapabilities(raw.capabilities))
-            throw new ProductAuthClientError(502, 'invalid_auth_response');
-          return { accountId: raw.accountId, displayName: raw.displayName, capabilities: [...raw.capabilities] };
-        } });
+          ...(timeoutMs ? { timeoutMs } : {}), decode: accountValue });
         // Split the existing 12 s cold-start read budget. A response can arrive on the second connection.
         const account = coldStart ? await readAccount(6000).catch(error => {
           if (signal?.aborted || generation !== identityGeneration || !(error instanceof AccountReadTimeout)) throw error;
@@ -321,6 +325,14 @@ export function createProductAuthClient(baseUrl: string, storage: ProductSession
         }
         throw error;
       }
+    },
+    async updateDisplayName(name: string, signal?: AbortSignal): Promise<ProductAccount> {
+      const generation = identityGeneration;
+      const account = await api.request({ path: '/v1/auth/profile/name', method: 'POST', body: { name }, signal, decode: accountValue });
+      if (signal?.aborted || generation !== identityGeneration || !session) throw new Error('auth_cancelled');
+      if (account.accountId !== session.accountId) throw new ProductAuthClientError(502, 'invalid_auth_response');
+      currentAccount = account;
+      return account;
     },
     async logout() {
       identityGeneration++;

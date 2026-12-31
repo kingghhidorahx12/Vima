@@ -1,12 +1,13 @@
 import { RideAlerts } from '../auth/RideAlerts';
 import { HorizonBanner } from '../../motion/JourneyHorizon';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ApiClient } from '../../services/api/client';
 import type { MatchingClient } from '../../services/matching/client';
 import { vehicleIllustration } from '../../design/components/vehicleIllustration';
 import { driverPresentation } from './driverPresentation';
 import { cashActivity, fuelCostMinor, type CashFilter } from './cashActivity';
 import { JourneyLoading } from '../../motion/JourneyLoading';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Pressable, TextInput, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { VimaText } from '../../design/primitives';
@@ -20,7 +21,7 @@ import { motionTimings } from '../../motion/timing';
 import type { DriverState } from '../../services/matching/contracts';
 
 /** Presentation of an already-authorized Driver snapshot. Never grants a role or edits its profile. */
-export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLeave, onSession }: { accountId?: string; cashClient?: MatchingClient; state: DriverState; onClose: () => void; onLeave?: () => void; onSession?: () => void }) {
+export function DriverAccountPanel({ accountId, cashClient, profileApi, state, onClose, onLeave, onSession }: { accountId?: string; cashClient?: MatchingClient; profileApi?: ApiClient; state: DriverState; onClose: () => void; onLeave?: () => void; onSession?: () => void }) {
   const theme = useVimaTheme(); const control = useVimaThemeControl(); const policy = useMotionPolicy();
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
@@ -45,14 +46,17 @@ export function DriverAccountPanel({ accountId, cashClient, state, onClose, onLe
         onPress={() => scroll.current?.scrollTo({ y: cashOffset.current, animated: !policy.reducedMotion })} /> : null}
       <View style={[styles.card, card]}><View style={styles.identity}><VimaGlyph name="car" color={theme.roles.control} />
         <VimaText variant="bodyMedium">Mi vehículo</VimaText></View>
-        {modelImage && <View style={styles.vehicleArt}>
+        {profileApi && accountId ? <VerifiedVehiclePhoto key={accountId + '/' + profile.vehicle.plate} api={profileApi}
+          accountId={accountId} plate={profile.vehicle.plate} fallback={modelImage} /> : modelImage && <View style={styles.vehicleArt}>
           <Image source={modelImage} resizeMode="contain" accessibilityLabel="Ilustración del modelo del vehículo" style={styles.model} />
           <VimaText variant="caption" style={{ color: theme.roles.textSecondary }}>Ilustración del modelo</VimaText>
         </View>}
         {cashClient && accountId && <VimaText variant="bodySmall" style={{ color: theme.roles.positiveStrong }}>Cuenta habilitada para conducir</VimaText>}
         <VimaText variant="caption" style={{color:theme.roles.textSecondary}}>Disponibilidad · {driverPresentation(state).title}</VimaText>
         <VimaText variant="bodySmall">{profile.vehicle.name} · {profile.vehicle.color}</VimaText>
-        <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText></View>
+        <VimaText variant="bodyMedium" selectable>{profile.vehicle.plate}</VimaText>
+        {profileApi && <VehicleCorrection key={accountId} api={profileApi} accountId={accountId ?? state.accountId} />}
+      </View>
       {cashClient && accountId ? <RideAlerts owner={accountId} /> : null}
       {cashClient && accountId ? <View onLayout={event => { cashOffset.current = event.nativeEvent.layout.y; }}
         style={[styles.card, card]}><CashHistory key={accountId} accountId={accountId} client={cashClient} /></View> : null}
@@ -73,6 +77,86 @@ const styles = StyleSheet.create({ page: { flex: 1, padding: 16, gap: 12 }, cont
   model: { width: '86%', height: 130 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });
+
+function VerifiedVehiclePhoto({ api, accountId, plate, fallback }: {
+  api: ApiClient; accountId: string; plate: string; fallback: ReturnType<typeof vehicleIllustration>;
+}) {
+  const { roles } = useVimaTheme();
+  const photo = useQuery({
+    queryKey: ['driver-private-vehicle-photo', accountId, plate], gcTime: 0, staleTime: 0, retry: false,
+    queryFn: ({ signal }) => api.request({ path: '/v1/auth/vehicle/photo', method: 'GET', signal, decode(raw) {
+      const jpeg = (raw as { jpeg?: unknown } | null)?.jpeg;
+      if (jpeg === null) return null;
+      if (typeof jpeg !== 'string' || jpeg.length > 512_000 || !/^\/9j\/[A-Za-z0-9+/=]+$/.test(jpeg)) throw new Error('invalid_vehicle_photo');
+      return { uri: 'data:image/jpeg;base64,' + jpeg };
+    } }),
+  });
+  const [broken, setBroken] = useState<string>();
+  const verified = photo.data && photo.data.uri !== broken ? photo.data : undefined;
+  const source = verified ?? fallback;
+  return <View style={styles.vehicleArt}>
+    {source && <Image source={source} resizeMode="contain" style={styles.model}
+      onError={verified ? () => setBroken(verified.uri) : undefined}
+      accessibilityLabel={verified ? 'Foto registrada de tu vehículo' : 'Ilustración del modelo del vehículo'} />}
+    <VimaText variant="caption" style={{color:roles.textSecondary}}>
+      {photo.isPending ? 'Buscando foto registrada…' : verified ? 'Foto registrada'
+        : photo.isError || broken ? 'Foto no disponible en este momento'
+        : fallback ? 'Ilustración del modelo · Foto pendiente' : 'Foto pendiente'}
+    </VimaText>
+  </View>;
+}
+
+function correctionId(raw: unknown): string | null {
+  const id = (raw as { id?: unknown } | null)?.id;
+  if (id === null) return null;
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('invalid_correction_receipt');
+  return id;
+}
+
+function VehicleCorrection({ api, accountId }: { api: ApiClient; accountId: string }) {
+  const { roles } = useVimaTheme();
+  const [details, setDetails] = useState<string>();
+  const queryClient = useQueryClient();
+  const key = ['driver-vehicle-correction', accountId] as const;
+  const previous = useQuery({ queryKey: key, gcTime: 0, retry: false,
+    queryFn: ({ signal }) => api.request({ path: '/v1/auth/vehicle/correction', method: 'GET', signal, decode: correctionId }) });
+  const receipt = previous.data;
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const submit = async () => {
+    if (pending.current || !details || details.trim().length < 5) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setSending(true); setError('');
+    try {
+      const id = await api.request({ path: '/v1/auth/vehicle/correction', method: 'POST', body: { details },
+        signal: controller.signal, decode: correctionId });
+      if (!id) throw new Error('invalid_correction_receipt');
+      if (!controller.signal.aborted) {
+        await queryClient.cancelQueries({ queryKey: key, exact: true });
+        if (!controller.signal.aborted) { queryClient.setQueryData(key, id); setDetails(undefined); }
+      }
+    } catch {
+      if (!controller.signal.aborted) setError('No pudimos confirmar la solicitud. Espera un momento y reintenta.');
+    } finally {
+      if (!controller.signal.aborted) { pending.current = null; setSending(false); }
+    }
+  };
+  return details === undefined ? <>
+    {receipt && <VimaText variant="caption" accessibilityLiveRegion="polite" selectable>Solicitud guardada · {receipt}</VimaText>}
+    <VimaButton compact secondary label="Solicitar corrección del vehículo" onPress={() => setDetails('')} />
+  </> : <>
+    <VimaText variant="bodySmall">Indica qué dato debe revisar el administrador. Tu vehículo registrado seguirá visible mientras lo revisa.</VimaText>
+    <TextInput accessibilityLabel="Datos del vehículo por corregir" multiline maxLength={500} value={details}
+      editable={!sending} onChangeText={setDetails} style={{minHeight:76,padding:12,borderWidth:1,borderRadius:12,
+        borderColor:roles.border,color:roles.textPrimary,textAlignVertical:'top'}} />
+    {error && <VimaText variant="bodySmall" accessibilityLiveRegion="polite" style={{color:roles.danger}}>{error}</VimaText>}
+    <VimaButton label="Enviar a revisión" loading={sending} disabled={details.trim().length < 5} onPress={() => { void submit(); }} />
+    <VimaButton compact secondary label="Cancelar corrección" disabled={sending} onPress={() => { setDetails(undefined); setError(''); }} />
+  </>;
+}
 
 function CashHistory({client, accountId}: {client: MatchingClient; accountId: string}) {
   const { roles } = useVimaTheme();

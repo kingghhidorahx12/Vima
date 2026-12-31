@@ -107,7 +107,7 @@ export function ProductDriverScreen() {
   </AccessFrame>;
   return <QueryClientProvider client={session.cache}><SharedPoints api={session.scope.api}><View style={styles.fill}>
     <DriverSurface navigate={restricted ? undefined : session.navigate} product restricted={restricted} client={session.matching} accountId={session.id} available
-      onLeave={() => { void leave(); }} onSession={() => { void leave('/account'); }} />
+      profileApi={session.scope.api} onLeave={() => { void leave(); }} onSession={() => { void leave('/account'); }} />
     {error ? <View style={styles.notice}><AccessNotice>{error}</AccessNotice><VimaButton secondary label="Entendido" onPress={() => setError('')} /></View> : null}
     {leaving ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><RestorationSurface stage={leaving} /></View> : null}
   </View></SharedPoints></QueryClientProvider>;

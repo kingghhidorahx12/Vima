@@ -50,6 +50,31 @@ async function fixture(eta = async () => syntheticRoute) {
   };
 }
 
+test('account edits persist and only the approved owner can request vehicle corrections', async () => {
+  const f = await fixture();
+  try {
+    await f.admin('approve');
+    const driver = `Bearer ${f.driver.accessToken}`;
+    const passenger = `Bearer ${f.passenger.accessToken}`;
+    await assert.rejects(f.auth.updateDisplayName(undefined, {name:'Nombre Nuevo'}), {status:401});
+    await assert.rejects(f.auth.updateDisplayName(driver, {name:'<x>'}), {code:'invalid_name'});
+    const updated = await f.auth.updateDisplayName(driver, {name:'  María   López '});
+    assert.equal(updated.displayName, 'María López');
+    assert.equal(updated.accountId, f.d.accountId);
+    assert.equal(f.auth.authConfig.profile(f.d.accountId).driver.name, 'María López');
+    assert.deepEqual(await f.auth.driverVehiclePhoto(driver), {jpeg:null});
+    await assert.rejects(f.auth.driverVehiclePhoto(passenger), {status:403});
+    await assert.rejects(f.auth.requestVehicleCorrection(passenger,{details:'Cambiar color registrado'}), {status:403});
+    const correction = await f.auth.requestVehicleCorrection(driver,{details:'Cambiar color registrado'});
+    assert.deepEqual(await f.auth.requestVehicleCorrection(driver,{details:'Cambiar color registrado'}), correction);
+    await assert.rejects(f.auth.requestVehicleCorrection(driver,{details:'Cambiar placa actual'}), {status:429});
+    await f.restart();
+    assert.deepEqual(await f.auth.latestVehicleCorrection(driver), correction);
+    assert.equal((await f.auth.me(driver)).displayName, 'María López');
+    assert.deepEqual(f.auth.authConfig.profile(f.d.accountId).vehicle, vehicle);
+  } finally { await f.close(); }
+});
+
 test('D1 migrates v1 with exact backup, preserves tokens, and rollback retains current refresh/revocation state', async () => {
   const f = await fixture();
   try {

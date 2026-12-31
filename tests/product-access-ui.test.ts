@@ -265,7 +265,8 @@ test('account shows real name, theme setting and confirmed product logout; unsup
     assert.match(info, /Acerca de Vima/); assert.match(info, /Versión del APK · 2\.3\.4/);
     assert.match(info, /Desarrollo/); assert.doesNotMatch(info, /última versión/i);
     const labels = tree.root.findByType('ScrollView' as never).findAllByType('Pressable' as never).map(n => n.props.accessibilityLabel);
-    assert.equal(labels.some(label => /foto|editar perfil|soporte|conductor/i.test(label ?? '')), false);
+    assert.equal(labels.some(label => /foto|soporte|conductor/i.test(label ?? '')), false);
+    assert.ok(labels.includes('Editar nombre'));
     for (const [label, route] of [['Viajes', '/trips'], ['Pagos', '/payments']] as const) {
       const shortcut = tree.root.findByType('ScrollView' as never).findAllByType('Pressable' as never)
         .find(node => node.props.accessibilityLabel === label);
@@ -279,6 +280,26 @@ test('account shows real name, theme setting and confirmed product logout; unsup
     await h.act(async () => button(tree, 'Cerrar sesión').props.onPress()); assert.equal(loggedOut, 0);
     await h.act(async () => button(tree, 'Confirmar cierre de sesión').props.onPress());
     assert.equal(loggedOut, 1); assert.deepEqual(h.calls.slice(-3), [['clear'], ['dismiss'], ['replace', '/auth']]);
+  } finally { await h.act(async () => tree.unmount()); }
+});
+
+test('editing the account name displays the server result and the linked provider', async () => {
+  const submitted: string[] = [];
+  const h = harness({
+    current: async () => ({...account, signInProvider:'google'}),
+    updateDisplayName: async (name: string) => {
+      submitted.push(name);
+      return {...account, displayName:name, signInProvider:'google'};
+    },
+  });
+  const tree: ReactTestRenderer = await h.renderAccount();
+  try {
+    assert.ok(tree.root.findAllByType('Text' as never).some(node => node.props.children === 'Google vinculado'));
+    await h.act(async () => button(tree,'Editar nombre').props.onPress());
+    await h.act(async () => tree.root.findByType('TextInput' as never).props.onChangeText('  Nombre   Nuevo '));
+    await h.act(async () => button(tree,'Guardar nombre').props.onPress());
+    assert.deepEqual(submitted,['Nombre Nuevo']);
+    assert.ok(tree.root.findAllByType('Text' as never).some(node => node.props.children === 'Nombre Nuevo'));
   } finally { await h.act(async () => tree.unmount()); }
 });
 

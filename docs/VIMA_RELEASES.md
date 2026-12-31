@@ -1,4 +1,10 @@
 # Vima · Publicaciones
+## 31 diciembre 2026 · Perfil y revisión vehicular
+
+- Gateway Railway ad1b6a43-d450-44c0-afd4-a5965d4b9847 en SUCCESS. /ready correcto y consulta anónima de foto rechazada con 401. Paquete de Gateway sin fotografías ni datos locales.
+- OTA Android 01a2cbf7-9282-75a7-b7fd-4bf2a53ffe5e en product-access-preview, runtime 0.0.5. SHA-256 servido coincide con Hermes local ca3a4cca5b63ab877a0b88e15e25a09047bbbac96761d007b6b04fb808ff6f99.
+- 572 pruebas de la suite y 28 focales aprobadas. Validar en Android el guardado del nombre, el folio de corrección y la recuperación al reabrir Cuenta Driver.
+
 
 ## 30 diciembre 2026 · Android 0.0.5 (4)
 
