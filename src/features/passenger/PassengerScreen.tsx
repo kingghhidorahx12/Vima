@@ -10,7 +10,7 @@ import { usePersonalPoints, pointTypes } from '../../services/storage/personalPo
 import { pickupDistanceMeters, pickupAdjustmentMaxMeters, withinPickupArea } from '../../services/geospatial/pickup';
 import { PinArt } from '../../map/PinArt';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, AppState, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Keyboard, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { VimaMapRef } from '../../map/VimaMap';
 import type { RecenterIntent } from '../../map/Camera';
@@ -68,7 +68,7 @@ export interface PassengerBoundaries {
   readonly payments?: () => void;
   readonly tripSafety?: (trip: import('./model').PassengerTrip) => void;
   readonly communicationAvailable?: boolean;
-  readonly renderRestoration?: (state: { ready: boolean; error?: Error; retry: () => void }) => ReactNode;
+  readonly renderRestoration?: (state: { ready: boolean; error?: Error; offline: boolean; retry: () => void }) => ReactNode;
   readonly schedule?: (quote: RideQuote | undefined) => void;
   readonly call: (assignment: Assignment) => void;
   readonly safety: (assignment: Assignment) => void;
@@ -419,16 +419,16 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   }
   useEffect(() => { if (!quickEnabled) { holding.current=false; dragRevision.current++; } }, [quickEnabled]);
   useEffect(() => {
-    if (!focused || busy || pickingMap || gateway.source !== 'server') return;
+    if (!flow.activeReady || !focused || busy || pickingMap || gateway.source !== 'server') return;
     refreshGps.current();
     const sub = AppState?.addEventListener?.('change', state => { if (state === 'active') refreshGps.current(); });
     return () => sub?.remove();
-  }, [focused, busy, pickingMap, gateway.source]);
+  }, [flow.activeReady, focused, busy, pickingMap, gateway.source]);
   useEffect(()=>{
-    if(!focused || busy || pickingMap || gateway.source!=='server' || flow.locationIssue === 'permission' || flow.locationIssue === 'services' || flow.locationAvailable || flow.locationLoading) return;
+    if(!flow.activeReady || !focused || busy || pickingMap || gateway.source!=='server' || flow.locationIssue === 'permission' || flow.locationIssue === 'services' || flow.locationAvailable || flow.locationLoading) return;
     const timer=setTimeout(()=>{if(AppState.currentState==='active') refreshGps.current();},10000);
     return ()=>clearTimeout(timer);
-  },[focused,busy,pickingMap,gateway.source,flow.locationIssue,flow.locationAvailable,flow.locationLoading]);
+  },[flow.activeReady,focused,busy,pickingMap,gateway.source,flow.locationIssue,flow.locationAvailable,flow.locationLoading]);
   const bottomFootprint = Math.max(0, height - usefulHeight);
   const controlsBottomGap = homeFloatingSearch ? 16 : t.spacing.scalePx[2]!;
   const controlsRoom = usefulHeight - topOcclusion - controlsBottomGap;
@@ -797,9 +797,20 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             onPress={() => { dismissKeyboard(); moving.current = false; setAdjustFrom(undefined); setSelectedCoordinate(null); setSearchAction('map'); }} />
           {flow.field === 'destination' && personal.points && !flow.savedPicker &&
             <VimaButton style={styles.fill} compact secondary label="Agregar punto de interés" disabled={flow.pending} onPress={addPlace} />}
-          {flow.field==='origin' && !flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'GPS…' : 'Mi ubicación'}
+          {flow.field==='origin' && !flow.savedPicker ? <VimaButton style={styles.fill} compact icon="recenter" secondary label={flow.locationLoading ? 'Buscando GPS…' : flow.locationIssue ? 'Reintentar GPS' : 'Mi ubicación'}
             disabled={flow.pending || flow.locationLoading} onPress={() => { dismissKeyboard(); void flow.chooseFreshLocation(); }} /> : null}
         </View>
+        {flow.field === 'origin' && !flow.savedPicker && !flow.locationLoading && flow.locationIssue && <>
+          <VimaText variant="bodySmall" accessibilityLiveRegion="polite" style={[styles.center,{color:theme.roles.textSecondary}]}>
+            {flow.locationIssue === 'permission' ? 'Permite la ubicación precisa en Ajustes o elige tu recogida en el mapa.'
+              : flow.locationIssue === 'services' ? 'Activa la ubicación del teléfono o elige tu recogida en el mapa.'
+              : flow.locationIssue === 'accuracy' ? 'La señal es imprecisa. Intenta al aire libre o elige tu recogida en el mapa.'
+              : 'Vima no recibió una posición a tiempo. Reintenta o elige tu recogida en el mapa.'}
+          </VimaText>
+          {flow.locationIssue === 'permission' && <VimaButton compact secondary label="Abrir ajustes de Vima" onPress={() => {
+            void Linking.openSettings().catch(() => Alert.alert('Permiso de ubicación', 'Abre Ajustes del teléfono, busca Vima y permite la ubicación precisa.'));
+          }} />}
+        </>}
         {personal.points && !flow.savedPicker ? <>
           {visiblePoints.length ? <VimaText variant="bodyMedium">Puntos de interés</VimaText> : null}
           {catalog.canPublish && personal.points.length > 0 ? <VimaText variant="caption" style={styles.center}>
@@ -1235,7 +1246,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <PassengerBottomNavigation visible={navVisible} bottomInset={bottomInset} onHome={goHome}
       onTrips={boundaries.trips} onPayments={boundaries.payments} onProfile={boundaries.account} />
     <VimaLaunchSurface active={focused} ready={(mapReady || mapFailed) && settledSheetHeight !== undefined && mapWidth > 0} />
-    {boundaries.renderRestoration?.({ ready: flow.activeReady, error: flow.activeError, retry: flow.retry })}
+    {boundaries.renderRestoration?.({ ready: flow.activeReady, error: flow.activeError, offline: flow.connection === 'offline', retry: flow.retry })}
   </View>;
 }
 

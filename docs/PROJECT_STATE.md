@@ -1,5 +1,12 @@
 # Estado real del proyecto
 
+## Recuperación de sesión y GPS de recogida · 30 de diciembre de 2026
+
+- Passenger recupera el viaje activo antes de adquirir GPS para una nueva recogida. Si está sin conexión, la pantalla explica la espera y la recuperación se reanuda al volver internet.
+- Android con permiso aproximado indica cómo habilitar la ubicación precisa. El selector de origen permite abrir Ajustes, reintentar el GPS o marcar la recogida en el mapa. Se mantienen los umbrales de precisión y frescura existentes.
+- 569 pruebas aprobadas. TypeScript, lint de archivos afectados, diff y aislamiento de paquetes Hermes Android/iOS correctos.
+- Pruebas físicas pendientes. Verificar con un viaje activo al abrir la app sin red, el regreso de la conexión y la recuperación tras cambiar de aproximada a precisa. Medir en el teléfono cada etapa de arranque y primera lectura válida.
+
 ## Identidad visual y cierre con conexión intermitente · 30 de diciembre de 2026
 
 - Inicio de la app, restauración y mapa comparten marca y paisaje día/noche. Se mantiene el splash nativo instalado. El acceso con Google y el recibo usan el paisaje en formato horizontal. Indicador Vima, ruta de espera sin porcentajes ficticios, pausas en segundo plano y compatibilidad con movimiento reducido.

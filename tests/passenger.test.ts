@@ -458,6 +458,31 @@ test('destination is editable while locating; late automatic origin never overwr
   }
 });
 
+test('denied GPS offers settings and can recover pickup without reopening Vima', async () => {
+  let granted = false;
+  const fixture = createPassengerFixtureGateway(clock);
+  const locate: PassengerGateway['locate'] = async (_, unavailable) => {
+    if (granted) return fixturePlaces[0]!;
+    unavailable?.('permission');
+    return null;
+  };
+  const h = createHarness();
+  const tree: ReactTestRenderer = await h.render({ ...fixture.gateway, locate });
+  try {
+    await settle(h);
+    await h.act(async () => press(tree, 'Origen'));
+    assert.ok(text(tree).includes('Permite la ubicación precisa'));
+    assert.ok(text(tree).includes('Abrir ajustes de Vima'));
+    granted = true;
+    await h.act(async () => press(tree, 'Reintentar GPS'));
+    await settle(h);
+    assert.equal(nativeNode(tree, 'PassengerMapContent').props.origin.id, fixturePlaces[0]!.id);
+    assert.ok(!text(tree).includes('Abrir ajustes de Vima'));
+  } finally {
+    await h.act(async () => tree.unmount()); h.client.clear(); fixture.controls.dispose();
+  }
+});
+
 test('geolocation failure permits manual origin without a permission requirement', async () => {
   const fixture = createPassengerFixtureGateway(clock, { locate: async () => { throw new Error('Device location unavailable'); } });
   const harness = createHarness();

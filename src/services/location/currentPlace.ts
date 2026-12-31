@@ -15,7 +15,11 @@ export async function locateCoordinates(signal?: AbortSignal, unavailable?: Para
   ensureActive(signal);
   const permission = existing?.granted || existing?.status==='denied' ? existing : await Location.requestForegroundPermissionsAsync();
   ensureActive(signal);
-  if (!permission.granted) { unavailable?.('permission'); return null; }
+  // Android approximate access cannot supply the precision required for pickup.
+  if (!permission.granted || permission.android?.accuracy === 'coarse') {
+    unavailable?.('permission');
+    return null;
+  }
   if (Location.hasServicesEnabledAsync && !await Location.hasServicesEnabledAsync()) {
     ensureActive(signal);
     unavailable?.('services');

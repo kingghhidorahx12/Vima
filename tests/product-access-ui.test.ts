@@ -341,11 +341,21 @@ test('Passenger presentation reveals restored state only after the existing acti
   let release!: (value: null) => void;
   const active = new Promise<null>(resolve => { release = resolve; });
   const fixture = createPassengerFixtureGateway({ after: () => () => {}, delay: async () => {} });
-  const h = createHarness({ renderRestoration: ({ ready }: { ready: boolean }) => ready ? null : React.createElement('View', { testID: 'restore-before-home' }) });
-  const tree: ReactTestRenderer = await h.render({ ...fixture.gateway, source: 'server', activeRequest: () => active });
+  let gpsCalls = 0;
+  fixture.controls.setConnection('offline');
+  const h = createHarness({ renderRestoration: ({ ready, offline }: { ready: boolean; offline: boolean }) =>
+    ready ? null : React.createElement('View', { testID: 'restore-before-home', accessibilityState: { disabled: offline } }) });
+  const tree: ReactTestRenderer = await h.render({ ...fixture.gateway, source: 'server', activeRequest: () => active,
+    locate: async () => { gpsCalls++; return fixture.gateway.locate(); } });
   try {
-    assert.ok(tree.root.findByProps({ testID: 'restore-before-home' }));
+    const restore = () => tree.root.findByProps({ testID: 'restore-before-home' });
+    assert.equal(restore().props.accessibilityState.disabled, true);
+    assert.equal(gpsCalls, 0);
+    await h.act(async () => fixture.controls.setConnection('online'));
+    assert.equal(restore().props.accessibilityState.disabled, false);
+    assert.equal(gpsCalls, 0);
     await h.act(async () => release(null));
+    assert.equal(gpsCalls, 1);
     assert.equal(tree.root.findAllByProps({ testID: 'restore-before-home' }).length, 0);
     assert.equal(h.mounted.map, 1); assert.equal(h.mounted.sheet, 1);
   } finally { await h.act(async () => tree.unmount()); fixture.controls.dispose(); }

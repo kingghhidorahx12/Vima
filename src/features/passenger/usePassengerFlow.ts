@@ -71,7 +71,8 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const [selectionError, setSelectionError] = useState<Error>();
   const [resolving, setResolving] = useState(false);
   const [locationIssue, setLocationIssue] = useState<'permission' | 'services' | 'accuracy' | 'timeout'>();
-  const location = useQuery({ queryKey: ['passenger', gateway.scope, 'location'], queryFn: async ({ signal }) => { try {
+  // Restore any existing trip before asking for a new pickup location.
+  const location = useQuery({ enabled: activeReady && !tripId, networkMode: 'always', queryKey: ['passenger', gateway.scope, 'location'], queryFn: async ({ signal }) => { try {
       let issue: typeof locationIssue;
       const result = await gateway.locate(signal, reason => { issue = reason; });
       if (!signal.aborted) setLocationIssue(result ? undefined : issue);
@@ -301,7 +302,7 @@ export function usePassengerFlow(gateway: PassengerGateway) {
   const automatic = originStatus === 'automatic' && origin?.id.startsWith('current-location:');
   const refreshLocation = () => location.refetch({ cancelRefetch: false });
   const chooseFreshLocation = async () => {
-    if (pending || !field || savedPicker) return;
+    if (pending || field !== 'origin' || savedPicker) return;
     cancelSelection();
     const controller = new AbortController();
     selection.current = controller;
@@ -309,9 +310,9 @@ export function usePassengerFlow(gateway: PassengerGateway) {
     try {
       const fix = await refreshLocation();
       if (controller.signal.aborted) return;
-      if (!fix.data || fix.isError) { setSelectionError(new Error('GPS impreciso. Elige un punto en el mapa.')); return; }
-      if (field === 'origin') { setReferenceOrigin(undefined); setOrigin(undefined); }
-      else applyPlace(fix.data, field);
+      if (!fix.data || fix.isError) return;
+      setReferenceOrigin(undefined);
+      setOrigin(undefined);
       setField(null); setSearch(''); gateway.closePlaces?.(); searchCoordinator.clear();
     } finally {
       if (selection.current === controller) { selection.current = undefined; setResolving(false); }
