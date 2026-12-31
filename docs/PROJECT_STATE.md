@@ -4,7 +4,7 @@
 
 - Perfil permite guardar el nombre visible en la misma cuenta. El Gateway actualiza juntos el nombre de la cuenta y el perfil Driver existente. Perfil muestra el proveedor vinculado. El contrato mantiene la identidad de Google pseudonimizada y no expone el correo.
 - Cuenta Driver permite solicitar una corrección y recuperar el último folio. Reenviar el mismo texto recupera el mismo folio. El operador consulta las solicitudes desde el contenedor autorizado con node scripts/driver-admin.cjs vehicle-corrections. El envío no modifica el registro del vehículo.
-- La foto se consulta solo en Cuenta Driver del titular aprobado y corresponde a su placa actual. Si el servidor no tiene foto, la app conserva la ilustración del modelo cuando está disponible. La foto original del piloto no se incluyó en Git, APK ni Gateway. La revisión automática bloqueó su transferencia por mostrar placa y parte del domicilio.
+- La foto se consulta solo en Cuenta Driver del titular aprobado y corresponde a su placa actual. Con autorización expresa del titular se incluyó en el despliegue privado del Gateway. El primer acceso autorizado la guarda en el volumen. El archivo queda fuera de Git y del APK. Si el servidor no tiene foto, la app conserva la ilustración cuando está disponible. Falta confirmar que aparezca desde la sesión del titular.
 - Pasaron 572 pruebas de la suite y 28 pruebas focalizadas de HTTP e interfaz en la revisión final. TypeScript, lint de los archivos afectados, diff y aislamiento Hermes Android/iOS verificados. Falta validar el flujo autenticado en un teléfono.
 
 ## Perfil, Cuenta Driver y actividad · 30 de diciembre de 2026

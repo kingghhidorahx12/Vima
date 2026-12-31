@@ -64,6 +64,13 @@ test('account edits persist and only the approved owner can request vehicle corr
     assert.equal(f.auth.authConfig.profile(f.d.accountId).driver.name, 'María López');
     assert.deepEqual(await f.auth.driverVehiclePhoto(driver), {jpeg:null});
     await assert.rejects(f.auth.driverVehiclePhoto(passenger), {status:403});
+    const photoDirectory = join(f.directory, 'vehicle-photos', f.d.accountId);
+    const jpegHeader = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    await mkdir(photoDirectory, { recursive: true });
+    await writeFile(join(photoDirectory, 'TESTONLY.jpg'), jpegHeader);
+    assert.deepEqual(await f.auth.driverVehiclePhoto(driver), {jpeg:jpegHeader.toString('base64')});
+    await assert.rejects(f.auth.driverVehiclePhoto(undefined), {status:401});
+    await assert.rejects(f.auth.driverVehiclePhoto(passenger), {status:403});
     await assert.rejects(f.auth.requestVehicleCorrection(passenger,{details:'Cambiar color registrado'}), {status:403});
     const correction = await f.auth.requestVehicleCorrection(driver,{details:'Cambiar color registrado'});
     assert.deepEqual(await f.auth.requestVehicleCorrection(driver,{details:'Cambiar color registrado'}), correction);
