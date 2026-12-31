@@ -170,14 +170,32 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
   const [building,setBuilding]=useState<Coordinate>();
   const [entrance,setEntrance]=useState<Coordinate>();
   const [selection,setDetail]=useState<Place>();
-  const [quick,setQuick]=useState<{coordinate:Coordinate;above:boolean}>();
+  const [quick,setQuick]=useState<{coordinate:Coordinate;x:number;y:number}>();
   const holding = useRef(false);
   const [lifted,setLifted] = useState(false);
+  const dragRevision = useRef(0);
   const closeQuick=useCallback(()=>{
+    dragRevision.current++;
     holding.current=false;
     setLifted(false);
     setQuick(undefined);
   },[]);
+  function moveQuickPin(x:number, y:number, release:boolean) {
+    const map = nativeMap.current;
+    const revision = ++dragRevision.current;
+    if (!map || !Number.isFinite(x) || !Number.isFinite(y)) {
+      if (release) setLifted(false);
+      return;
+    }
+    void map.unproject([x,y]).then(position => {
+      if (revision !== dragRevision.current) return;
+      const coordinate = normalizeCoordinate(position);
+      setQuick(current => current && {coordinate, x, y});
+      if (release) setLifted(false);
+    }).catch(() => {
+      if (release && revision === dragRevision.current) closeQuick();
+    });
+  }
   const point=selection && catalog.points.find(p=>p.id===selection.id);
   const detail=selection?.id.startsWith('personal-') ? point : selection;
   const published=point && catalog.published.find(p=>p.id===point.id);
@@ -399,7 +417,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     setQuick(undefined);
     setLifted(false);
   }
-  useEffect(() => { if (!quickEnabled) holding.current=false; }, [quickEnabled]);
+  useEffect(() => { if (!quickEnabled) { holding.current=false; dragRevision.current++; } }, [quickEnabled]);
   useEffect(() => {
     if (!focused || busy || pickingMap || gateway.source !== 'server') return;
     refreshGps.current();
@@ -983,7 +1001,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
     <View testID="passenger-map-surface" collapsable={false} style={styles.primarySurface}
       onLayout={(event) => { setHeight(event.nativeEvent.layout.height); setMapWidth(event.nativeEvent.layout.width); setMapLayoutNavHeight(navHeight); }}>
       <PassengerRideShell trip={flow.trip} mapViewportStyle={[styles.mapViewport, { backgroundColor: theme.roles.background }]}
-        map={{ ref: nativeMap, compass: false, compactCredits: homeFloatingSearch ? {
+        map={{ ref: nativeMap, dragPan: !lifted, compass: false, compactCredits: homeFloatingSearch ? {
           top: topInset + 10, ready: focused && mapReady && !mapFailed && flow.activeReady && settledSheetHeight !== undefined,
         } : undefined,
           onRegionIsChanging: event => { if (Number.isFinite(event.nativeEvent.bearing)) setMapBearing(event.nativeEvent.bearing); },
@@ -1003,12 +1021,19 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             pendingCenter.current = null; setRecentering(false); setCentered(true);
             void semanticHaptics('pinCorrect');
           }
-        }, onTouchEnd: () => {
+        }, onTouchMove: event => {
+          if (!holding.current || !lifted) return;
+          const { locationX, locationY, touches } = event.nativeEvent;
+          if (touches.length > 1) return closeQuick();
+          moveQuickPin(locationX, locationY, false);
+        }, onTouchEnd: event => {
+          if (!holding.current) return;
           holding.current=false;
-          setLifted(false);
-        }, onTouchCancel: () => { if (holding.current) closeQuick(); },
+          if (lifted) moveQuickPin(event?.nativeEvent.locationX, event?.nativeEvent.locationY, true);
+        }, onTouchCancel: () => { if (holding.current || lifted) closeQuick(); },
         onTouchStart: event => {
           if ((event?.nativeEvent.touches?.length ?? 1)>1) closeQuick();
+          else if (lifted) closeQuick();
           else holding.current=quickEnabled;
           centerAttempt.current++; pendingCenter.current = null; setRecentering(false); dismissKeyboard();
           if (!reviewLocationsOnly && !followTrip) setMapUserControlled(true); },
@@ -1019,7 +1044,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             setIncident(null); setLayersOpen(false); setMapUserControlled(true);
             void semanticHaptics('buttonChip');
             setLifted(true);
-            setQuick({coordinate,above:(event.nativeEvent.point?.[1] ?? 0)>height*0.51});
+            setQuick({coordinate,x:event.nativeEvent.point[0],y:event.nativeEvent.point[1]});
           } : undefined,
           onPress: event => { setIncident(null); if (!privatePoint && searchAction === 'contribute-map') setSelectedCoordinate(normalizeCoordinate(event.nativeEvent.lngLat)); },
           onDidFinishLoadingMap: () => { setMapReady(true); setMapFailed(false); }, onDidFailLoadingMap: () => setMapFailed(true) }}
@@ -1124,7 +1149,7 @@ export function PassengerScreen({ gateway, mapConfig, boundaries, inset = true }
             </View>
           </View>
         </Modal>}
-        {quick && !lifted && quickEnabled && <MapQuickActions point={quick.coordinate} above={quick.above}
+        {quick && !lifted && quickEnabled && <MapQuickActions point={quick.coordinate} x={quick.x + passengerMapInset} y={quick.y} width={mapWidth} height={height}
           close={closeQuick} slots={flow.savedSlots} save={flow.storePlace} reverse={gateway.reversePlace}
           travel={()=>{ closeQuick(); setMapUserControlled(false); void flow.chooseMapCoordinate(quick.coordinate,'destination'); }}
           add={personal.points ? ()=>{ closeQuick(); addPlace(); setBuilding(quick.coordinate);

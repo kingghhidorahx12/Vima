@@ -1379,12 +1379,19 @@ test('quick map actions keep the pressed point and dismiss before a new selectio
     const map = () => nativeNode(tree,'NativeMapBoundary').props;
     await harness.act(async () => map().onDidFinishLoadingMap());
     const lngLat = [-99.82,19.82];
-    const hold = async () => {
+    const hold = async (drag=false) => {
       await harness.act(async () => map().onTouchStart());
       await harness.act(async () => map().onLongPress({nativeEvent:{lngLat,point:[120,200]}}));
       assert.equal(nativeNode(tree,'PassengerMapContent').props.manualSelection.lifted,true);
       assert.equal(tree.root.findAllByProps({accessibilityLabel:'Viajar aquí'}).length,0);
-      await harness.act(async () => map().onTouchEnd());
+      assert.equal(map().dragPan,false);
+      if (drag) {
+        harness.projection.unproject=([x]:number[])=>[-99.8,x!/10];
+        await harness.act(async () => map().onTouchMove({nativeEvent:{locationX:190,locationY:220,touches:[{}]}}));
+        assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,[-99.8,19]);
+      }
+      await harness.act(async () => map().onTouchEnd(drag ? {nativeEvent:{locationX:200,locationY:225}} : undefined));
+      assert.equal(map().dragPan,true);
       assert.equal(nativeNode(tree,'PassengerMapContent').props.manualSelection.pressed,true);
     };
     const tap = (label:string) => harness.act(async () => press(tree,label));
@@ -1399,6 +1406,9 @@ test('quick map actions keep the pressed point and dismiss before a new selectio
     await tap('Agregar a Favoritos');
     await settle(harness);
     assert.deepEqual((saved[0] as {coordinate:unknown}).coordinate,lngLat);
+    await tap('Cerrar');
+    await hold(true);
+    assert.deepEqual(nativeNode(tree,'PassengerMapContent').props.manualSelection.coordinate,[-99.8,20]);
     await tap('Cerrar');
     await hold();
     await tap('Agregar punto de interés');

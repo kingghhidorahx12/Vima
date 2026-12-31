@@ -21,6 +21,7 @@ export function MapPlacePin({ place, kind, nearby = false, lifted = false, press
   const { reducedMotion } = useMotionPolicy();
   const entrance = useMemo(() => pinEntrance(reducedMotion), [reducedMotion]);
   const [longitude, latitude] = place.coordinate;
+  const entranceKey = lifted ? 'held' : `${longitude},${latitude}`;
   const translateY = useSharedValue(entrance.fromY); const opacity = useSharedValue(0); const accent = useSharedValue(0);
   useEffect(() => {
     cancelAnimation(translateY); cancelAnimation(opacity); cancelAnimation(accent); accent.set(0);
@@ -34,7 +35,7 @@ export function MapPlacePin({ place, kind, nearby = false, lifted = false, press
     translateY.set(reducedMotion ? 0 : withSequence(fadeTo(entrance.settleY, entrance.enter), fadeTo(0, entrance.settle)));
     opacity.set(fadeTo(1, entrance.fade));
     return () => { cancelAnimation(translateY); cancelAnimation(opacity); cancelAnimation(accent); };
-  }, [lifted, pressed, accent, longitude, latitude, reducedMotion, entrance, opacity, translateY]);
+  }, [lifted, pressed, accent, entranceKey, reducedMotion, entrance, opacity, translateY]);
   const pulse = useSharedValue(1);
   const pulsed = useRef<string | undefined>(undefined);
   useEffect(() => {
