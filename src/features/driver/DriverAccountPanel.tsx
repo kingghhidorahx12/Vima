@@ -1,3 +1,5 @@
+import { ReportIssue, supportStatusLabels } from '../support/ReportIssue';
+import { isSupportStatus } from '../../services/matching/support';
 import { RideAlerts } from '../auth/RideAlerts';
 import { HorizonBanner } from '../../motion/JourneyHorizon';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -106,11 +108,12 @@ function VerifiedVehiclePhoto({ api, accountId, plate, fallback }: {
   </View>;
 }
 
-function correctionId(raw: unknown): string | null {
+function correctionReceipt(raw: unknown) {
   const id = (raw as { id?: unknown } | null)?.id;
   if (id === null) return null;
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('invalid_correction_receipt');
-  return id;
+  const status = (raw as { status?: unknown }).status;
+  return { id, status: isSupportStatus(status) ? status : 'open' as const };
 }
 
 function VehicleCorrection({ api, accountId }: { api: ApiClient; accountId: string }) {
@@ -119,7 +122,7 @@ function VehicleCorrection({ api, accountId }: { api: ApiClient; accountId: stri
   const queryClient = useQueryClient();
   const key = ['driver-vehicle-correction', accountId] as const;
   const previous = useQuery({ queryKey: key, gcTime: 0, retry: false,
-    queryFn: ({ signal }) => api.request({ path: '/v1/auth/vehicle/correction', method: 'GET', signal, decode: correctionId }) });
+    queryFn: ({ signal }) => api.request({ path: '/v1/auth/vehicle/correction', method: 'GET', signal, decode: correctionReceipt }) });
   const receipt = previous.data;
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -132,7 +135,7 @@ function VehicleCorrection({ api, accountId }: { api: ApiClient; accountId: stri
     setSending(true); setError('');
     try {
       const id = await api.request({ path: '/v1/auth/vehicle/correction', method: 'POST', body: { details },
-        signal: controller.signal, decode: correctionId });
+        signal: controller.signal, decode: correctionReceipt });
       if (!id) throw new Error('invalid_correction_receipt');
       if (!controller.signal.aborted) {
         await queryClient.cancelQueries({ queryKey: key, exact: true });
@@ -145,7 +148,9 @@ function VehicleCorrection({ api, accountId }: { api: ApiClient; accountId: stri
     }
   };
   return details === undefined ? <>
-    {receipt && <VimaText variant="caption" accessibilityLiveRegion="polite" selectable>Solicitud guardada · {receipt}</VimaText>}
+    {receipt && <VimaText variant="caption" accessibilityLiveRegion="polite" selectable>
+      {supportStatusLabels[receipt.status]} · {receipt.id}
+    </VimaText>}
     <VimaButton compact secondary label="Solicitar corrección del vehículo" onPress={() => setDetails('')} />
   </> : <>
     <VimaText variant="bodySmall">Indica qué dato debe revisar el administrador. Tu vehículo registrado seguirá visible mientras lo revisa.</VimaText>
@@ -217,6 +222,7 @@ function CashHistory({client, accountId}: {client: MatchingClient; accountId: st
       <VimaText variant="bodyMedium">{r.cash.outcome === 'pending' ? 'Pendiente' : r.cash.outcome === 'cash_problem' ? 'Con incidencia' : 'Recibido'} · {amount(r.cash.totalMinor)}</VimaText>
       <VimaText variant="caption">{(r.cash.distanceMeters/1000).toFixed(1)} km · {Math.round(r.cash.durationSeconds/60)} min</VimaText>
       {r.cash.disputeId && <VimaText selectable variant="caption">Folio · {r.cash.disputeId}</VimaText>}
+      <ReportIssue client={client} tripId={r.id} area="cash" />
     </View> : null)}
     {history.isError ? <VimaButton secondary label="Reintentar cobros" onPress={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())} /> :
       history.hasNextPage ? <VimaButton secondary disabled={history.isFetching} label="Ver más cobros" onPress={() => void history.fetchNextPage()} /> : null}

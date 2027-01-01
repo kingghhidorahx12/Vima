@@ -8,6 +8,8 @@ import { matchingDevTrace, matchingTraceError, type MatchingTrace } from './devT
 import { decodeTripHttpSnapshot } from './tripHttpSnapshot.ts';
 import { decodeTripHistoryPage, type TripHistoryView } from './tripHistory.ts';
 
+import { decodeSupportReceipt, type SupportArea } from './support.ts';
+
 interface MatchingClientOptions { context?: 'passenger' | 'driver'; trace?: MatchingTrace; now?: () => number; pollId?: () => string }
 let pollSequence = 0;
 
@@ -89,6 +91,11 @@ export function createMatchingClient(api: ApiClient, options: MatchingClientOpti
   };
   return {
     identity: (signal?: AbortSignal) => request({ path: '/v1/matching/session', method: 'GET', decode: decodeIdentity, signal }),
+    tripSupport: (id: string, area: SupportArea, signal?: AbortSignal, details?: string) => request({
+      path: '/v1/' + (options.context ?? 'passenger') + '/support/' + encodeURIComponent(id) + '/' + area,
+      method: details === undefined ? 'GET' : 'POST', ...(details === undefined ? {} : { body: { details } }),
+      decode: decodeSupportReceipt, signal,
+    }),
     driverCash: (cursor: string | null, signal?: AbortSignal) => request({
       path: '/v1/driver/history?view=cash' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
       method: 'GET', decode: raw => decodeTripHistoryPage(raw,'cash'), signal,

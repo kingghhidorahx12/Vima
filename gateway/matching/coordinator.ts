@@ -584,6 +584,18 @@ export class MatchingCoordinator {
       return {rating};
     });
   }
+  async authorizeSupport(p: Principal, id: string, area: 'trip' | 'cash') {
+    this.requireRole(p, p.role);
+    return this.lock(() => {
+      if (p.role === 'driver') this.authorize(p, 'work');
+      const r = this.state.requests[identifier(id)];
+      const ownsRecord = p.role === 'passenger' ? r?.owner === p.accountId : r?.assignment?.driverId === p.accountId;
+      if (!r || !ownsRecord) throw new MatchingError(404, 'request_not_found');
+      const hasReceipt = r.state === 'COMPLETED' || r.state === 'PAYMENT_PENDING';
+      if (!hasReceipt && (area === 'cash' || p.role === 'driver' || (r.state !== 'CANCELLED' && r.state !== 'NO_DRIVER_FOUND')))
+        throw new MatchingError(404, 'request_not_found');
+    });
+  }
   async driverCash(p: Principal, cursor?: TripHistoryCursor): Promise<TripHistoryPage> {
     this.requireRole(p, 'driver');
     return this.lock(() => {

@@ -1,5 +1,12 @@
 # Estado real del proyecto
 
+## Soporte de viajes y pagos · 31 de diciembre de 2026
+
+- Passenger puede abrir Ayuda en el detalle del viaje o pago. Driver puede abrir Ayuda desde el recibo de un cobro. El reporte tiene folio y estado privado. Se conserva el mismo folio al reintentar un envío idéntico.
+- La bandeja privada de terminal muestra reportes y correcciones vehiculares. Un administrador puede marcar los casos abiertos, en revisión o resueltos. Registrar soporte no cambia cobros, viajes ni la autorización del vehículo. Ver [operación de Soporte](SOPORTE_PILOTO.md).
+- Gateway Railway `aec6100a-38d3-429c-9bba-d9fc267766a6` en SUCCESS. Se comprobó disponibilidad, rechazo anónimo y ausencia de bandeja en la API pública. Se conserva la misma foto privada autorizada.
+- 572 pruebas aprobadas en la suite, 14 de autoridad y un caso focalizado de interfaz repetidos con los últimos ajustes. TypeScript, lint, diff y aislamiento de los paquetes Android/iOS correctos. Falta comprobar el reporte y su revisión desde los teléfonos del piloto.
+
 ## Perfil y revisión vehicular · 31 de diciembre de 2026
 
 - Perfil permite guardar el nombre visible en la misma cuenta. El Gateway actualiza juntos el nombre de la cuenta y el perfil Driver existente. Perfil muestra el proveedor vinculado. El contrato mantiene la identidad de Google pseudonimizada y no expone el correo.

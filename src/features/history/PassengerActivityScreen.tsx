@@ -12,7 +12,8 @@ import { useVimaTheme } from '../../design/themes';
 import { visualTokens as tokens } from '../../design/tokens';
 import { useMotionPolicy } from '../../motion/ReducedMotion';
 import { productAuthClient } from '../../services/auth/productSession';
-import { createMatchingClient } from '../../services/matching/client';
+import { ReportIssue } from '../support/ReportIssue';
+import { createMatchingClient, type MatchingClient } from '../../services/matching/client';
 import type { CashReceipt, TripHistoryItem, TripHistoryView } from '../../services/matching/tripHistory';
 import { AccessAction, AccessCard, AccessFrame, AccessNotice } from '../auth/AccessSurface';
 import { accessErrorMessage } from '../auth/accessModel';
@@ -153,7 +154,7 @@ function ActivityContent({ auth, accountId, generation, view, onBack }: {
         if (session.status !== 'authenticated' || session.generation !== generation) throw new Error('auth_cancelled');
         await matching.rateTrip(detail.id,rating,signal);
         if (!signal.aborted) void history.refetch();
-      }} item={detail} view={view} onBack={() => setDetailId(undefined)} />
+      }} matching={matching} item={detail} view={view} onBack={() => setDetailId(undefined)} />
     </Modal> : null}
   </AccessFrame>;
 }
@@ -223,7 +224,7 @@ function RatingCard({onRate, rating}: {onRate:Rate; rating?:number}) {
     {!final ? <VimaButton label={score ? 'Enviar valoración · ' + score + '/5' : 'Selecciona una valoración'} disabled={!score || busy} loading={busy} onPress={() => void send()} /> : null}
   </AccessCard>;
 }
-function ActivityDetail({ item, view, onBack, onRate }: { onRate: Rate; item: TripHistoryItem; view: TripHistoryView; onBack: () => void }) {
+function ActivityDetail({ item, view, onBack, onRate, matching }: { matching: MatchingClient; onRate: Rate; item: TripHistoryItem; view: TripHistoryView; onBack: () => void }) {
   const { roles } = useVimaTheme();
   return <AccessFrame title={view === 'cash' ? 'Detalle del pago' : 'Detalle del viaje'} onBack={onBack} passenger>
     <AccessCard>
@@ -234,6 +235,7 @@ function ActivityDetail({ item, view, onBack, onRate }: { onRate: Rate; item: Tr
       <DetailField label="Destino" value={item.destination} />
     </AccessCard>
     {item.cash ? <Receipt cash={item.cash} /> : null}
+    <AccessCard><ReportIssue key={item.id + '/' + view} client={matching} tripId={item.id} area={view === 'cash' ? 'cash' : 'trip'} /></AccessCard>
     {view === "trips" && item.status === "COMPLETED" ? <RatingCard key={item.id} rating={item.rating} onRate={onRate} /> : null}
   </AccessFrame>;
 }

@@ -4,6 +4,7 @@ import { durableJson } from './durableJson.ts';
 import { parseDriverAdmin, validDriverPermission, type DriverPermission } from './driverAuthority.ts';
 import { join } from 'node:path';
 import type { IncomingMessage } from 'node:http';
+import { isSupportStatus } from '../src/services/matching/support.ts';
 import type { AuthConfig } from './matching/auth.ts';
 import type { GoogleIdentity } from './googleIdentity.ts';
 
@@ -448,13 +449,13 @@ export function createProductAuth(options: ProductAuthOptions) {
         const queue = join(options.runtimeDir, 'vehicle-corrections');
         const filename = join(queue, user.accountId + '.json');
         await mkdir(queue, { recursive: true, mode: 0o700 });
-        const current = await readFile(filename, 'utf8').then(raw => JSON.parse(raw) as { id: string; details: string; createdAt: number },
+        const current = await readFile(filename, 'utf8').then(raw => JSON.parse(raw) as { id: string; details: string; createdAt: number; status?: unknown },
           error => { if (error.code !== 'ENOENT') throw error; return undefined; });
-        if (current?.details === details) return { id: current.id };
+        if (current?.details === details) return { id: current.id, status: isSupportStatus(current.status) ? current.status : 'open' };
         if (current && now() - current.createdAt < 60_000) throw new ProductAuthError(429, 'vehicle_correction_recent');
         const id = randomUUID();
-        await durableJson(filename, { id, accountId: user.accountId, details, createdAt: now() });
-        return { id };
+        await durableJson(filename, { id, accountId: user.accountId, details, createdAt: now(), status: 'open' });
+        return { id, status: 'open' as const };
       });
     },
     async latestVehicleCorrection(header: string | undefined) {
@@ -462,8 +463,33 @@ export function createProductAuth(options: ProductAuthOptions) {
       const { user } = accessSession(header);
       if (!capabilities(user).includes('driver')) throw new ProductAuthError(403, 'driver_not_authorized');
       const filename = join(options.runtimeDir, 'vehicle-corrections', user.accountId + '.json');
-      return readFile(filename, 'utf8').then(raw => ({ id: (JSON.parse(raw) as { id: string }).id }),
+      return readFile(filename, 'utf8').then(raw => {
+        const value = JSON.parse(raw) as { id: string; status?: unknown };
+        return { id: value.id, status: isSupportStatus(value.status) ? value.status : 'open' };
+      },
         error => { if (error.code !== 'ENOENT') throw error; return { id: null }; });
+    },
+    async reviewVehicleCorrection(input: unknown) {
+      await ready;
+      const body = fields(input, ['id', 'accountId', 'status', 'expectedStatus']);
+      const { accountId, id, status, expectedStatus } = body;
+      if (typeof accountId !== 'string' || !/^[a-f0-9-]{36}$/.test(accountId) ||
+          typeof id !== 'string' || !isSupportStatus(status) || !isSupportStatus(expectedStatus))
+        throw new ProductAuthError(400, 'invalid_support_review');
+      return run(async () => {
+        const filename = join(options.runtimeDir, 'vehicle-corrections', accountId + '.json');
+        const raw = await readFile(filename, 'utf8').catch(error => {
+          if (error.code === 'ENOENT') throw new ProductAuthError(404, 'support_report_not_found');
+          throw error;
+        });
+        const request = JSON.parse(raw) as { id: string; status?: unknown };
+        if (request.id !== id) throw new ProductAuthError(404, 'support_report_not_found');
+        const current = isSupportStatus(request.status) ? request.status : 'open';
+        if (current === status) return { id, status };
+        if (current !== expectedStatus) throw new ProductAuthError(409, 'support_status_changed');
+        await durableJson(filename, { ...request, status, updatedAt: now() });
+        return { id, status };
+      });
     },
     async driverVehiclePhoto(header: string | undefined) {
       await ready;

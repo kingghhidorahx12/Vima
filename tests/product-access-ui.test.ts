@@ -494,6 +494,11 @@ test('Passenger payments show real receipts, recover offline and clear details o
       requests.push(request.path);
       assert.equal(request.operationalContext, 'passenger');
       if (offline) throw new TypeError('offline');
+      if (request.path === '/v1/passenger/support/paid-trip/cash') {
+        if (request.method === 'GET') return request.decode(null);
+        assert.deepEqual(request.body, {details:'Revisar registro de efectivo'});
+        return request.decode({id:'2f8be537-c886-4b6d-a780-68519a0ca46f',status:'open'});
+      }
       return request.decode({ items: [{ id: 'paid-trip', createdAt: 1_800_000_000_000, origin: 'Recogida registrada',
         destination: 'Destino registrado', status: 'COMPLETED', cash: { totalMinor: 6850, currency: 'MXN',
           outcome: 'cash_received', distanceMeters: 700, durationSeconds: 129 } }], nextCursor: null });
@@ -519,6 +524,12 @@ test('Passenger payments show real receipts, recover offline and clear details o
     assert.equal(detail.props.animationType, 'none');
     assert.equal(detail.findAllByType('Pressable' as never).filter(node => node.props.accessibilityLabel === 'Volver').length, 1);
     assert.ok(textNode(tree, 'Recogida registrada'));
+    await h.act(async () => button(tree, 'Ayuda con este pago').props.onPress());
+    await waitFor(() => button(tree, 'Enviar reporte'));
+    await h.act(async () => tree.root.findByType('TextInput' as never).props.onChangeText('Revisar registro de efectivo'));
+    await h.act(async () => button(tree, 'Enviar reporte').props.onPress());
+    await waitFor(() => button(tree, 'Actualizar estado'));
+    assert.ok(textNode(tree, 'Abierto'));
     assert.ok(textNode(tree, '$68.50 MXN'));
     await h.act(async () => {
       session = { status: 'signed-out', reason: 'expired', generation: 4 };

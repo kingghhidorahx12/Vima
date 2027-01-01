@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { allowFields } from '../validation.ts';
 import { MatchingError, type AuthConfig } from './auth.ts';
+import type { createSupportReports } from '../supportReports.ts';
 import type { MatchingCoordinator } from './coordinator.ts';
 import { parseLifecycleCommand, parseTelemetry } from './lifecycle.ts';
 import type { Coordinate } from '../../src/map/models.ts';
@@ -8,8 +9,8 @@ import { parseTripHistoryCursor } from '../../src/services/matching/tripHistory.
 
 export async function matchingHttp(request: IncomingMessage, path: string, auth: AuthConfig | undefined,
   matching: MatchingCoordinator | undefined, read: () => Promise<unknown>, signal: AbortSignal,
-  reply: (status: number, value: unknown) => void): Promise<boolean> {
-  if (!/^\/v1\/(matching\/|driver\/|passenger\/(requests|history(?:\?|$)))/.test(path)) return false;
+  reply: (status: number, value: unknown) => void, support?: ReturnType<typeof createSupportReports>): Promise<boolean> {
+  if (!/^\/v1\/(matching\/|driver\/|passenger\/(requests|support\/|history(?:\?|$)))/.test(path)) return false;
   if (!auth) throw new MatchingError(503, 'matching_unavailable');
   const context = request.headers['x-vima-operational-context'];
   if (context !== undefined && context !== 'passenger' && context !== 'driver') throw new MatchingError(400, 'invalid_operational_context');
@@ -33,6 +34,16 @@ export async function matchingHttp(request: IncomingMessage, path: string, auth:
       reply(200, await matching.driverCash(principal, cursor)); return true;
     }
     reply(200, await matching.passengerHistory(principal, view, cursor)); return true;
+  }
+  const supportRoute = /^\/v1\/(?:passenger|driver)\/support\/([A-Za-z0-9-]{1,100})\/(trip|cash)$/.exec(url.pathname);
+  if (support && supportRoute && !url.search && (method === 'GET' || method === 'POST')) {
+    const id = supportRoute[1]!;
+    const area = supportRoute[2] === 'cash' ? 'cash' : 'trip';
+    const details = method === 'POST' ? allowFields(await read(), ['details']).details : undefined;
+    await matching.authorizeSupport(principal, id, area);
+    if (method === 'GET') reply(200, await support.get(principal, id, area));
+    else reply(200, await support.create(principal, id, area, details));
+    return true;
   }
   const poll = () => {
     if ([...url.searchParams.keys()].length !== 1 || !/^\d{1,16}$/.test(url.searchParams.get('afterRevision') ?? '')) throw new MatchingError(400, 'invalid_matching_input');

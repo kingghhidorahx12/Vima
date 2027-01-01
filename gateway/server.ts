@@ -21,6 +21,7 @@ import type { PricingConfiguration } from './pricing/config.ts';
 import { emptyPlaceMediaCatalog, type PlaceMediaCatalog } from './placeMedia.ts';
 import { MatchingCoordinator, type MatchingClock } from './matching/coordinator.ts';
 import { MatchingError, type AuthConfig } from './matching/auth.ts';
+import { createSupportReports } from './supportReports.ts';
 import { matchingHttp } from './matching/http.ts';
 import type { MatchingServerTrace } from './matching/trace.ts';
 import type { createProductAuth } from './productAuth.ts';
@@ -52,6 +53,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
   const now = options.now ?? Date.now;
   const state = createGatewayState(config, now);
   const sharing = tripSharing(now);
+  const support = productAuth ? createSupportReports(config.runtimeDir ?? '.runtime', now) : undefined;
   const alerts = productAuth && options.alertSender ? rideAlerts(now, options.alertSender) : undefined;
   const catalog = pointCatalog(config.runtimeDir ?? '.runtime',options.pointPublisherId);
   const contributions = createContributionRepository(config.runtimeDir ?? '.runtime', options.localPlaces ?? [], now);
@@ -148,7 +150,7 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
           : await catalog.publish(accountId,await readBody(request,config.maxBodyBytes));
         reply(200,result); return;
       }
-      if (await matchingHttp(request, path, auth, matching, () => readBody(request, config.maxBodyBytes), controller.signal, reply)) {
+      if (await matchingHttp(request, path, auth, matching, () => readBody(request, config.maxBodyBytes), controller.signal, reply, support)) {
         endpoint = 'matching'; count = 1; return;
       }
       if (request.method === 'GET' && path.startsWith('/v1/geospatial/discovery?')) {
@@ -316,6 +318,18 @@ export function createGateway(config: GatewayConfig, adapter: TomTomAdapter, opt
       const places = await catalog.list(options.pointPublisherId);
       return { generatedAt:now(), ...productAuth.operations(), ...matching.operations(),
         points:places.points.length, proposals:places.review?.length ?? 0, provider:adapter.usage?.() };
+    },
+    async supportInbox() {
+      if (!support) throw new MatchingError(503, 'product_administration_unavailable');
+      return support.inbox();
+    },
+    async reviewSupport(input: unknown) {
+      if (!support) throw new MatchingError(503, 'product_administration_unavailable');
+      return support.review(input);
+    },
+    async reviewVehicleCorrection(input: unknown) {
+      if (!productAuth) throw new MatchingError(503, 'product_administration_unavailable');
+      return productAuth.reviewVehicleCorrection(input);
     },
     async pilotStatus() {
       await matchingReady;

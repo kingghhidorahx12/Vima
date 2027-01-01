@@ -1,4 +1,10 @@
 # Vima · Publicaciones
+
+## 31 diciembre 2026 · Soporte de viajes y pagos
+
+- Gateway Railway `aec6100a-38d3-429c-9bba-d9fc267766a6` en SUCCESS. `/ready` correcto, consulta anónima de reportes rechazada y bandeja ausente de la API pública.
+- OTA Android `01a2cc64-ba43-7549-8413-36ea22245864` en `product-access-preview`, runtime 0.0.5. SHA-256 servido coincide con Hermes local `528eff6ec825803428d0e5d4cae5a5b925cd5aebbb309aed8ff5a79d101dade5`.
+- 572 pruebas aprobadas. Se repitieron las pruebas focalizadas de autoridad, revisión de correcciones y reporte desde Pagos. El procedimiento de la bandeja privada está en [Soporte del piloto](SOPORTE_PILOTO.md).
 ## 31 diciembre 2026 · Perfil y revisión vehicular
 
 - Foto del piloto en Gateway Railway `7ea9cefa-20da-4b65-80f7-c652ec952edf`, con autorización del titular. SUCCESS, `/ready` correcto, consulta anónima 401 y Cache-Control no-store. Pruebas Driver 14/14, incluida entrega al titular con archivo de prueba. Falta comprobar la visualización en el teléfono. Se mantiene la OTA del bloque.

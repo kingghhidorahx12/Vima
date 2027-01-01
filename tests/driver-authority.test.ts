@@ -76,7 +76,9 @@ test('account edits persist and only the approved owner can request vehicle corr
     assert.deepEqual(await f.auth.requestVehicleCorrection(driver,{details:'Cambiar color registrado'}), correction);
     await assert.rejects(f.auth.requestVehicleCorrection(driver,{details:'Cambiar placa actual'}), {status:429});
     await f.restart();
-    assert.deepEqual(await f.auth.latestVehicleCorrection(driver), correction);
+    assert.deepEqual(await f.auth.latestVehicleCorrection(driver), {...correction, status:'open'});
+    await f.auth.reviewVehicleCorrection({...correction, accountId:f.d.accountId, expectedStatus:'open', status:'reviewing'});
+    assert.deepEqual(await f.auth.latestVehicleCorrection(driver), {...correction, status:'reviewing'});
     assert.equal((await f.auth.me(driver)).displayName, 'María López');
     assert.deepEqual(f.auth.authConfig.profile(f.d.accountId).vehicle, vehicle);
   } finally { await f.close(); }
@@ -276,7 +278,10 @@ test('D1 failed durable authorization write publishes no permission and poisons 
 });
 
 test('D1 active Gateway enforces explicit context and current capacity with the original OTP session, never QA fallback', async () => {
-  const f = await fixture(); f.c.close();
+  const f = await fixture();
+  const cancelled = await f.c.create(f.p, f.quote.id, 'support-test-trip');
+  await f.c.cancel(f.p, cancelled.id, 'support-cancel-test', 'user');
+  f.c.close();
   const qaToken = 'd1-synthetic-qa-token-not-product-session';
   const server = createGateway({ ...gatewayConfig({}), runtimeDir: f.directory, rateLimit: 500 },
     { route: async () => syntheticRoute } as unknown as TomTomAdapter,
@@ -301,6 +306,26 @@ test('D1 active Gateway enforces explicit context and current capacity with the 
     assert.equal((await fetch(base + '/v1/passenger/quotes', { method: 'POST', headers: {
       Authorization: `Bearer ${f.driver.accessToken}`, 'X-Vima-Operational-Context': 'driver' }, body: '{}' })).status, 403);
     assert.equal((await call('/v1/passenger/requests/active', 'passenger')).status, 200);
+    const reportPath = '/v1/passenger/support/' + cancelled.id + '/trip';
+    const ownerHeaders = { Authorization: 'Bearer ' + f.passenger.accessToken, 'Content-Type':'application/json' };
+    assert.equal((await fetch(base + reportPath)).status, 401);
+    assert.equal((await call(reportPath, 'passenger')).status, 404);
+    assert.equal((await call(reportPath.replace('/trip', '/cash'), 'passenger', f.passenger.accessToken)).status, 404);
+    const send = () => fetch(base + reportPath, { method:'POST', headers:ownerHeaders, body:JSON.stringify({details:'Problema con la reserva'}) });
+    const first = await send();
+    assert.equal(first.status, 200);
+    const folio = await first.json() as {id:string;status:string};
+    assert.deepEqual(await (await send()).json(), folio);
+    assert.equal(folio.status, 'open');
+    assert.equal((await fetch(privateBase + '/support', {headers: ownerHeaders})).status, 401);
+    assert.equal((await fetch(base + '/support', {headers: ownerHeaders})).status, 404);
+    const adminHeaders = { Authorization: 'Bearer ' + secret };
+    const inbox = await (await fetch(privateBase + '/support', {headers: adminHeaders})).json() as { reports: {id:string}[] };
+    assert.equal(inbox.reports[0]?.id, folio.id);
+    const review = await fetch(privateBase + '/support', {method:'POST', headers:adminHeaders,
+      body:JSON.stringify({id:folio.id, expectedStatus:'open', status:'reviewing'})});
+    assert.equal(review.status, 200);
+    assert.deepEqual(await (await fetch(base + reportPath, {headers: ownerHeaders})).json(), {id:folio.id,status:'reviewing'});
     assert.equal((await call('/v1/driver/state', 'admin')).status, 400);
     assert.equal((await call('/v1/matching/session', 'driver')).status, 200);
     assert.equal((await administer('revoke')).status, 200);
